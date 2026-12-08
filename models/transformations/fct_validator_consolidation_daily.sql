@@ -71,8 +71,6 @@ WITH
           AND toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }} + (last_epoch + 1) * 384)) GLOBAL IN (SELECT day_start_date FROM days)
     ),
     source_states AS (
-        -- Queued sources at the snapshot they were queued in, processed sources at
-        -- the snapshot before their balance moved.
         SELECT epoch, `index` AS source_index, effective_balance, exit_epoch, slashed
         FROM {{ index .dep "{{external}}" "canonical_beacon_validators" "helpers" "from" }} FINAL
         WHERE meta_network_name = '{{ .env.NETWORK }}'
