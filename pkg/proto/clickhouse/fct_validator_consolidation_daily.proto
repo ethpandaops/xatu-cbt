@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Daily EIP-7251 consolidations: what joined and left the pending consolidation queue, and how long the consolidation churn made them wait
+
+message FctValidatorConsolidationDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // Last epoch snapshot of the day that was read: the day's last epoch, or the latest one for today
+  uint32 epoch = 13;
+  // Consolidations that joined the pending consolidation queue during the day
+  uint32 queued_count = 14;
+  // Effective balance of the queued consolidations' sources when they joined the queue, in Gwei: the consolidation churn they consumed
+  uint64 queued_effective_balance = 15;
+  // Consolidations that left the queue during the day (balance moved, or nothing for a slashed source)
+  uint32 processed_count = 16;
+  // Effective balance of the processed consolidations' sources just before processing, in Gwei, excluding slashed sources
+  uint64 processed_effective_balance = 17;
+  // Median epochs from joining the queue to the source's exit epoch, over consolidations queued during the day. Their balance moves 256 epochs after that. NULL when none were queued
+  google.protobuf.UInt32Value churn_wait_epochs_p50 = 18;
+  // Longest wait, in epochs, from joining the queue to the source's exit epoch, over consolidations queued during the day. NULL when none were queued
+  google.protobuf.UInt32Value churn_wait_epochs_max = 19;
+}
+
+// Request for listing fct_validator_consolidation_daily records
+message ListFctValidatorConsolidationDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch - Last epoch snapshot of the day that was read: the day's last epoch, or the latest one for today (optional)
+  UInt32Filter epoch = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by queued_count - Consolidations that joined the pending consolidation queue during the day (optional)
+  UInt32Filter queued_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by queued_effective_balance - Effective balance of the queued consolidations' sources when they joined the queue, in Gwei: the consolidation churn they consumed (optional)
+  UInt64Filter queued_effective_balance = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by processed_count - Consolidations that left the queue during the day (balance moved, or nothing for a slashed source) (optional)
+  UInt32Filter processed_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by processed_effective_balance - Effective balance of the processed consolidations' sources just before processing, in Gwei, excluding slashed sources (optional)
+  UInt64Filter processed_effective_balance = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by churn_wait_epochs_p50 - Median epochs from joining the queue to the source's exit epoch, over consolidations queued during the day. Their balance moves 256 epochs after that. NULL when none were queued (optional)
+  NullableUInt32Filter churn_wait_epochs_p50 = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by churn_wait_epochs_max - Longest wait, in epochs, from joining the queue to the source's exit epoch, over consolidations queued during the day. NULL when none were queued (optional)
+  NullableUInt32Filter churn_wait_epochs_max = 9 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_validator_consolidation_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 10 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctValidatorConsolidationDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 11 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 12 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_validator_consolidation_daily records
+message ListFctValidatorConsolidationDailyResponse {
+  // The list of fct_validator_consolidation_daily.
+  repeated FctValidatorConsolidationDaily fct_validator_consolidation_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_validator_consolidation_daily record by primary key
+message GetFctValidatorConsolidationDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_validator_consolidation_daily record
+message GetFctValidatorConsolidationDailyResponse {
+  FctValidatorConsolidationDaily item = 1;
+}
+
+// Query fct_validator_consolidation_daily data
+service FctValidatorConsolidationDailyService {
+  // List records | Daily EIP-7251 consolidations: what joined and left the pending consolidation queue, and how long the consolidation churn made them wait
+  rpc List(ListFctValidatorConsolidationDailyRequest) returns (ListFctValidatorConsolidationDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_consolidation_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctValidatorConsolidationDailyRequest) returns (GetFctValidatorConsolidationDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_consolidation_daily/{day_start_date}"
+    };
+  }
+}
