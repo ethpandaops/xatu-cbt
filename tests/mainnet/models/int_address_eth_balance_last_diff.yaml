@@ -1,0 +1,43 @@
+model: int_address_eth_balance_last_diff
+network: mainnet
+external_data:
+    # 1,000 balance diffs in blocks 20,000,000 to 20,000,008 across 499 addresses.
+    # Expected values below were computed from the parquet file outside ClickHouse.
+    canonical_execution_balance_diffs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/canonical_execution_balance_diffs.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per address, holding the to_value of its last diff
+      sql: |
+        SELECT
+          count() AS addresses,
+          toString(sum(balance)) AS total_balance,
+          sum(block_number) AS total_block_number,
+          sum(transaction_index) AS total_transaction_index
+        FROM int_address_eth_balance_last_diff FINAL
+      expected:
+        addresses: 499
+        total_balance: "4127311117920095836222139"
+        total_block_number: 9980002045
+        total_transaction_index: 51747
+    # 0x9522...afe5 changes balance 268 times across the nine blocks, so an
+    # earlier diff winning shows up here.
+    - name: The busiest address keeps its last diff
+      sql: |
+        SELECT block_number, transaction_index, toString(balance) AS balance
+        FROM int_address_eth_balance_last_diff FINAL
+        WHERE address = '0x95222290dd7278aa3ddd389cc1e1d165cc4bafe5'
+      expected:
+        block_number: 20000008
+        transaction_index: 139
+        balance: "18741018810940337069"
+    # WETH holds the largest balance, which needs more than 64 bits of wei.
+    - name: WETH keeps its last diff at full precision
+      sql: |
+        SELECT block_number, transaction_index, toString(balance) AS balance
+        FROM int_address_eth_balance_last_diff FINAL
+        WHERE address = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
+      expected:
+        block_number: 20000008
+        transaction_index: 88
+        balance: "2933664755071208864752269"
