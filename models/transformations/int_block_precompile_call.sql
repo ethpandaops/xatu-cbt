@@ -25,7 +25,7 @@ dependencies:
 -- the call, the first frame not entered by DELEGATECALL or CALLCODE (a proxy, not its implementation, and an EIP-7702
 -- account, not its delegate). code_address is the code that made the call: the target of the calling frame.
 -- For an EIP-7702 account both are the account itself: frames do not record the delegate whose code ran.
--- Both are empty for calls made by the constructor of a contract-creation transaction, since
+-- Both are empty for calls made by the constructor of a contract-creation transaction that failed, since
 -- int_transaction_call_frame stores that root frame without a target.
 --
 -- Frames cannot tell a failed precompile call from a successful one, and carry no input, so modexp moduli are not

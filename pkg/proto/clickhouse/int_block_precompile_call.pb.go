@@ -32,9 +32,9 @@ type IntBlockPrecompileCall struct {
 	BlockNumber uint64 `protobuf:"varint,12,opt,name=block_number,json=blockNumber,proto3" json:"block_number,omitempty"`
 	// The precompile called, lowercase 0x-prefixed
 	PrecompileAddress string `protobuf:"bytes,13,opt,name=precompile_address,json=precompileAddress,proto3" json:"precompile_address,omitempty"`
-	// The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for calls made by the constructor of a contract-creation transaction
+	// The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for calls made by the constructor of a contract-creation transaction that failed
 	CallerAddress string `protobuf:"bytes,14,opt,name=caller_address,json=callerAddress,proto3" json:"caller_address,omitempty"`
-	// The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. For an EIP-7702 account it is the account, not its delegate. Empty for calls made by the constructor of a contract-creation transaction
+	// The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. For an EIP-7702 account it is the account, not its delegate. Empty for calls made by the constructor of a contract-creation transaction that failed
 	CodeAddress string `protobuf:"bytes,15,opt,name=code_address,json=codeAddress,proto3" json:"code_address,omitempty"`
 	// Number of calls in the block, failed calls included
 	CallCount uint32 `protobuf:"varint,16,opt,name=call_count,json=callCount,proto3" json:"call_count,omitempty"`
@@ -149,9 +149,9 @@ type ListIntBlockPrecompileCallRequest struct {
 
 	// Filter by precompile_address - The precompile called, lowercase 0x-prefixed (PRIMARY KEY - required)
 	PrecompileAddress *StringFilter `protobuf:"bytes,1,opt,name=precompile_address,json=precompileAddress,proto3" json:"precompile_address,omitempty"`
-	// Filter by caller_address - The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for calls made by the constructor of a contract-creation transaction (ORDER BY column 2 - optional)
+	// Filter by caller_address - The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for calls made by the constructor of a contract-creation transaction that failed (ORDER BY column 2 - optional)
 	CallerAddress *StringFilter `protobuf:"bytes,2,opt,name=caller_address,json=callerAddress,proto3" json:"caller_address,omitempty"`
-	// Filter by code_address - The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. For an EIP-7702 account it is the account, not its delegate. Empty for calls made by the constructor of a contract-creation transaction (ORDER BY column 3 - optional)
+	// Filter by code_address - The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. For an EIP-7702 account it is the account, not its delegate. Empty for calls made by the constructor of a contract-creation transaction that failed (ORDER BY column 3 - optional)
 	CodeAddress *StringFilter `protobuf:"bytes,3,opt,name=code_address,json=codeAddress,proto3" json:"code_address,omitempty"`
 	// Filter by block_number - The block number (ORDER BY column 4 - optional)
 	BlockNumber *UInt64Filter `protobuf:"bytes,4,opt,name=block_number,json=blockNumber,proto3" json:"block_number,omitempty"`
