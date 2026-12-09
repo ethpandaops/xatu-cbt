@@ -1,0 +1,38 @@
+model: fct_execution_gas_dimension_daily
+network: sepolia
+external_data:
+    canonical_execution_transaction_gas:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_execution_gas_dimension_daily_canonical_execution_transaction_gas.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_execution_gas_dimension_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_execution_gas_dimension_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date FROM fct_execution_gas_dimension_daily FINAL GROUP BY day_start_date HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Every block is counted in exactly one day
+      sql: |
+        SELECT (SELECT sum(block_count) FROM fct_execution_gas_dimension_daily FINAL) - (SELECT count() FROM int_block_gas_dimension FINAL) AS bad_rows
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Annualised state bytes are the day's state bytes times 365
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_execution_gas_dimension_daily FINAL WHERE annualised_state_bytes != state_bytes * 365
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
