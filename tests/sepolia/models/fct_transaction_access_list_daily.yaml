@@ -1,0 +1,38 @@
+model: fct_transaction_access_list_daily
+network: sepolia
+external_data:
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_access_list_daily_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_access_list_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_transaction_access_list_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date FROM fct_transaction_access_list_daily FINAL GROUP BY day_start_date HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: The EIP-7981 charge is 1,280 per address and 2,048 per key
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_transaction_access_list_daily FINAL WHERE eip7981_data_gas != address_count * 1280 + storage_key_count * 2048
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Transactions with a list are typed transactions
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_transaction_access_list_daily FINAL WHERE access_list_transaction_count > typed_transaction_count
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
