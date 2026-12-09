@@ -8,7 +8,7 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 1m"
+  forwardfill: "@every 10s"
 tags:
   - execution
   - chainlink
@@ -16,11 +16,9 @@ tags:
 dependencies:
   - "{{external}}.canonical_execution_storage_diffs"
 ---
--- The aggregator behind each Chainlink feed in CHAINLINK_PRICE_FEEDS ("name:proxy:decimals,..."),
--- and when it took over. A feed's address is its proxy, and the proxy emits no event when its
--- aggregator changes, so each change is read from the proxy's storage: slot 2 holds its
--- current phase as [10 zero bytes][aggregator address][uint16 phase id], written first by the
--- proxy's constructor. Tail fill keeps every phase before a block stored once that block is.
+-- CHAINLINK_PRICE_FEEDS lists the feeds as name:proxy:decimals, comma separated, such as ETH/USD:0x5f4e...8419:8.
+-- A Chainlink proxy emits no event when its aggregator changes. Its storage slot 2 holds the current phase
+-- as [10 zero bytes][aggregator address][uint16 phase id], first written by the proxy's constructor.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH

@@ -5,11 +5,10 @@ interval:
   type: block
   max: 50000
 fill:
-  direction: "head"
+  direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 1m"
-  backfill: "@every 10s"
+  forwardfill: "@every 10s"
 tags:
   - execution
   - chainlink
@@ -17,9 +16,7 @@ tags:
 dependencies:
   - "{{external}}.canonical_execution_logs"
 ---
--- Every answer a Chainlink aggregator published, from its AnswerUpdated(int256 indexed current,
--- uint256 indexed roundId, uint256 updatedAt) events. Aggregators do not say which feed they serve;
--- int_chainlink_feed_aggregator maps a feed's proxy to the aggregator behind it over time.
+-- Chainlink aggregator event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt).
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 SELECT

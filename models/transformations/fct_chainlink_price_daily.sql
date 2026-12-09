@@ -19,10 +19,6 @@ dependencies:
   - "{{transformation}}.int_chainlink_feed_aggregator"
   - "{{transformation}}.int_execution_block_by_date"
 ---
--- Open, high, low and close of each feed in CHAINLINK_PRICE_FEEDS ("name:proxy:decimals,...")
--- per UTC day of block time, from the answers of the aggregator behind the feed's proxy at
--- the time. Each run recomputes the whole days from the one holding the block before its
--- range up to, but not including, the day holding its last block.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH
@@ -44,9 +40,9 @@ WITH
     day_blocks AS (
         SELECT block_number, toDate(block_date_time) AS day
         FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
-        WHERE block_number BETWEEN greatest({{ .bounds.start }}, 20001) - 20000 AND {{ .bounds.end }}
-            AND toDate(block_date_time) >= (SELECT min_day FROM day_bounds)
+        WHERE toDate(block_date_time) >= (SELECT min_day FROM day_bounds)
             AND toDate(block_date_time) < (SELECT end_day FROM day_bounds)
+            AND block_number > 0
     ),
     phases AS (
         SELECT
