@@ -197,12 +197,12 @@ func (c *ModelCache) ResolveTestDependencies(testConfig *testdef.TestDefinition)
 	// Warn about any missing external tables (non-fatal - assertions will catch actual problems)
 	c.warnMissingExternalData(externalTables, externalDependents, testConfig.ExternalData)
 
-	// Build parquet URL map from explicitly provided external data
-	parquetURLs := make(map[string]string)
-	for _, tableName := range externalTables {
-		if extData, ok := testConfig.ExternalData[tableName]; ok {
-			parquetURLs[tableName] = extData.URL
-		}
+	// Build parquet URL map from explicitly provided external data. Tables outside
+	// the dependency graph load too: an external model's bounds query can read
+	// another table, as canonical_beacon_block_withdrawal reads canonical_beacon_block.
+	parquetURLs := make(map[string]string, len(testConfig.ExternalData))
+	for tableName, extData := range testConfig.ExternalData {
+		parquetURLs[tableName] = extData.URL
 	}
 
 	// Topologically sort transformations
