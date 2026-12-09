@@ -31,8 +31,10 @@ dependencies:
 -- Rows are deduplicated by withdrawal_index, which is unique on chain, keeping the
 -- latest slot: a slot loaded under two block roots counts once, and so does a
 -- withdrawal that Cannon also wrote for an orphaned Gloas payload before it was
--- paid (on Sepolia and devnets before December 2026). Amounts are converted from
--- Gwei to wei to match the diffs.
+-- paid (on Sepolia and devnets before December 2026, up to 11 slots apart). Each
+-- run reads 768 s past its bounds and leaves out withdrawals paid after them, so
+-- the run covering the paid slot counts them, whatever order runs happen in.
+-- Amounts are converted from Gwei to wei to match the diffs.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 SELECT
@@ -52,8 +54,9 @@ FROM (
             slot
         ) AS paid
     FROM {{ index .dep "{{external}}" "canonical_beacon_block_withdrawal" "helpers" "from" }} FINAL
-    WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
+    WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }}) + 768
         AND meta_network_name = '{{ .env.NETWORK }}'
     GROUP BY withdrawal_index
 )
+WHERE paid.2 <= fromUnixTimestamp({{ .bounds.end }})
 GROUP BY paid.1, paid.2, paid.3
