@@ -24,10 +24,13 @@ dependencies:
 -- caller_address is the execution context, as geth's callTracer reports it: walking up from the frame that made
 -- the call, the first frame not entered by DELEGATECALL or CALLCODE (a proxy, not its implementation, and an EIP-7702
 -- account, not its delegate). code_address is the code that made the call: the target of the calling frame.
--- Either is empty only when that frame has no target, as happens for some transactions that create a contract.
+-- For an EIP-7702 account both are the account itself: frames do not record the delegate whose code ran.
+-- Both are empty for calls made by the constructor of a contract-creation transaction, since
+-- int_transaction_call_frame stores that root frame without a target.
 --
 -- Frames cannot tell a failed precompile call from a successful one, and carry no input, so modexp moduli are not
--- here. Calls sent directly by a transaction (depth 0) are left out.
+-- here. Calls sent directly by a transaction (depth 0) are left out. Blocks missing from int_transaction_call_frame
+-- are missing here too, and read as no calls.
 --
 -- On mainnet, structlog frames hold precompile calls only from block 23,272,871: earlier frames miss nearly all
 -- of them, so blocks before it are not written and must be read as missing, not as zero. 0x100 is P-256
@@ -59,74 +62,82 @@ frames AS (
         depth,
         lower(ifNull(target_address, '')) AS target,
         call_type,
-        gas
+        gas,
+        depth > 0
+            AND (has(precompiles, target) OR (target = p256_verify AND block_number >= osaka_block)) AS is_precompile_call
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
 ),
+-- Calls collapsed per calling frame, since a frame can call a precompile thousands of times.
 calls AS (
     SELECT
         block_number,
         transaction_hash,
-        transaction_index,
-        call_frame_id,
+        any(transaction_index) AS transaction_index,
         assumeNotNull(parent_call_frame_id) AS parent_id,
-        depth,
         target AS precompile_address,
-        gas
+        count() AS call_count,
+        min(call_frame_id) AS first_call_frame_id,
+        sum(gas) AS gas
     FROM frames
-    WHERE depth > 0
-        AND (has(precompiles, target) OR (target = p256_verify AND block_number >= osaka_block))
+    WHERE is_precompile_call
+    GROUP BY block_number, transaction_hash, parent_id, precompile_address
 ),
--- The call tree of every transaction that called a precompile, to walk up from each call.
-trees AS (
+-- The code and execution context of every frame that called a precompile, resolved once per frame inside its
+-- transaction's call tree. A frame has at most depth ancestors, so depth + 1 steps always reach the context.
+contexts AS (
     SELECT
         block_number,
         transaction_hash,
-        groupArray(call_frame_id) AS ids,
-        groupArray(ifNull(parent_call_frame_id, 0)) AS parents,
-        groupArray(target) AS targets,
-        groupArray(call_type) AS call_types
-    FROM frames
-    WHERE (block_number, transaction_hash) GLOBAL IN (SELECT block_number, transaction_hash FROM calls)
-    GROUP BY block_number, transaction_hash
-),
-resolved AS (
-    SELECT
-        c.block_number AS block_number,
-        c.transaction_hash AS transaction_hash,
-        c.transaction_index AS transaction_index,
-        c.call_frame_id AS call_frame_id,
-        c.precompile_address AS precompile_address,
-        c.gas AS gas,
-        t.targets[indexOf(t.ids, c.parent_id)] AS code_address,
-        -- A frame has at most depth ancestors, so depth steps always reach the context.
-        arrayFold(
-            (state, step) -> if(
-                state.2,
-                state,
-                if(
-                    t.call_types[indexOf(t.ids, state.1)] IN ('DELEGATECALL', 'CALLCODE'),
-                    (t.parents[indexOf(t.ids, state.1)], false),
-                    (state.1, true)
-                )
+        arrayJoin(arrayMap(
+            frame_id -> (
+                frame_id,
+                targets[indexOf(ids, frame_id)],
+                targets[indexOf(ids, arrayFold(
+                    (state, step) -> if(
+                        state.2,
+                        state,
+                        if(
+                            call_types[indexOf(ids, state.1)] IN ('DELEGATECALL', 'CALLCODE'),
+                            (parents[indexOf(ids, state.1)], false),
+                            (state.1, true)
+                        )
+                    ),
+                    range(depths[indexOf(ids, frame_id)] + 1),
+                    (frame_id, false)
+                ).1)]
             ),
-            range(c.depth),
-            (c.parent_id, false)
-        ).1 AS context_id,
-        t.targets[indexOf(t.ids, context_id)] AS caller_address
-    FROM calls AS c
-    GLOBAL INNER JOIN trees AS t
-        ON c.block_number = t.block_number AND c.transaction_hash = t.transaction_hash
+            calling_ids
+        )) AS resolved,
+        resolved.1 AS parent_id,
+        resolved.2 AS code_address,
+        resolved.3 AS caller_address
+    FROM (
+        SELECT
+            block_number,
+            transaction_hash,
+            groupArray(call_frame_id) AS ids,
+            groupArray(ifNull(parent_call_frame_id, 0)) AS parents,
+            groupArray(depth) AS depths,
+            groupArray(target) AS targets,
+            groupArray(call_type) AS call_types,
+            groupUniqArrayIf(assumeNotNull(parent_call_frame_id), is_precompile_call) AS calling_ids
+        FROM frames
+        WHERE (block_number, transaction_hash) GLOBAL IN (SELECT block_number, transaction_hash FROM calls)
+        GROUP BY block_number, transaction_hash
+    )
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
-    block_number,
-    precompile_address,
-    caller_address,
-    code_address,
-    toUInt32(count()) AS call_count,
-    toUInt32(uniqExact(transaction_hash)) AS transaction_count,
-    argMin(transaction_hash, (transaction_index, call_frame_id)) AS first_transaction_hash,
-    sum(gas) AS gas
-FROM resolved
+    c.block_number AS block_number,
+    c.precompile_address AS precompile_address,
+    x.caller_address AS caller_address,
+    x.code_address AS code_address,
+    toUInt32(sum(c.call_count)) AS call_count,
+    toUInt32(uniqExact(c.transaction_hash)) AS transaction_count,
+    argMin(c.transaction_hash, (c.transaction_index, c.first_call_frame_id)) AS first_transaction_hash,
+    sum(c.gas) AS gas
+FROM calls AS c
+GLOBAL INNER JOIN contexts AS x
+    ON c.block_number = x.block_number AND c.transaction_hash = x.transaction_hash AND c.parent_id = x.parent_id
 GROUP BY block_number, precompile_address, caller_address, code_address

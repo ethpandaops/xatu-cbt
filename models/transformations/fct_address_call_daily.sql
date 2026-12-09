@@ -26,7 +26,8 @@ dependencies:
 -- address, so each address also gets a row with an empty call_type that counts every call type together. Counts
 -- add up across days, since a transaction sits in one block.
 --
--- Traces can hold a row more than once, so calls and transactions are counted distinct.
+-- Traces are read with FINAL, since older blocks hold earlier ingests of the same traces. Calls that reverted
+-- count too.
 --
 -- Each run recomputes every day its bounds touch, over the whole day, so a day split across runs is complete
 -- once its last run has finished, and the latest run's rows replace the earlier ones.
@@ -54,16 +55,15 @@ SELECT
     t.address AS address,
     if(grouping(t.call_type) = 1, '', t.call_type) AS call_type,
     toUInt32(uniqExact(t.block_number, t.transaction_index)) AS transaction_count,
-    toUInt32(uniqExact(t.block_number, t.transaction_index, t.internal_index)) AS call_count,
+    toUInt32(count()) AS call_count,
     max(t.block_number) AS last_block_number
 FROM (
     SELECT
         block_number,
         transaction_index,
-        internal_index,
         assumeNotNull(action_to) AS address,
         upper(replaceAll(action_call_type, '_', '')) AS call_type
-    FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }}
+    FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN (SELECT min(block_number) FROM day_blocks) AND (SELECT max(block_number) FROM day_blocks)
         AND action_type = 'call'
         AND action_to IS NOT NULL

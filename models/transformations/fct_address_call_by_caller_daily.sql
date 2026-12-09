@@ -25,8 +25,8 @@ dependencies:
 -- sender. Calls into precompiles are not in the traces (int_block_precompile_call has them).
 --
 -- Transaction counts do not add up across callers or call types: one transaction can reach the same address from
--- several callers. fct_address_call_daily has the per-address counts. Traces can hold a row more than once, so
--- calls and transactions are counted distinct.
+-- several callers. fct_address_call_daily has the per-address counts. Traces are read with FINAL, since older
+-- blocks hold earlier ingests of the same traces. Calls that reverted count too.
 --
 -- Each run recomputes every day its bounds touch, over the whole day, so a day split across runs is complete
 -- once its last run has finished, and the latest run's rows replace the earlier ones.
@@ -55,17 +55,16 @@ SELECT
     t.caller_address AS caller_address,
     t.call_type AS call_type,
     toUInt32(uniqExact(t.block_number, t.transaction_index)) AS transaction_count,
-    toUInt32(uniqExact(t.block_number, t.transaction_index, t.internal_index)) AS call_count,
+    toUInt32(count()) AS call_count,
     max(t.block_number) AS last_block_number
 FROM (
     SELECT
         block_number,
         transaction_index,
-        internal_index,
         assumeNotNull(action_to) AS address,
         action_from AS caller_address,
         upper(replaceAll(action_call_type, '_', '')) AS call_type
-    FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }}
+    FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN (SELECT min(block_number) FROM day_blocks) AND (SELECT max(block_number) FROM day_blocks)
         AND action_type = 'call'
         AND action_to IS NOT NULL
