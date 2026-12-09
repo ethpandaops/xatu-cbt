@@ -1,0 +1,41 @@
+model: fct_blob_fee_daily
+network: sepolia
+external_data:
+    canonical_execution_receipt:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_blob_fee_daily_canonical_execution_receipt.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_blob_fee_daily_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_blob_fee_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_blob_fee_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date FROM fct_blob_fee_daily FINAL GROUP BY day_start_date HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Every blob transaction is counted once
+      sql: |
+        SELECT (SELECT sum(blob_transaction_count) FROM fct_blob_fee_daily FINAL) - (SELECT count() FROM int_transaction_blob_fee FINAL) AS bad_rows
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Reserve-price blocks are blob blocks
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_blob_fee_daily FINAL WHERE reserve_price_block_count > block_count OR min_blob_gas_price > max_blob_gas_price
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
