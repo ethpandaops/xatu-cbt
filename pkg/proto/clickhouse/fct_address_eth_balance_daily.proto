@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// End-of-day ETH balance and key exposure of every address holding at least 10 ETH, and of every address that has received a beacon chain withdrawal
+message FctAddressEthBalanceDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // UTC day the balance is at the end of
+  string day_start_date = 12;
+  // Address, lowercase 0x-prefixed
+  string address = 13;
+  // Balance in wei at the end of the day, including withdrawals
+  string balance = 14;
+  // contract: a contract was created at the address. signed: its key has signed a transaction or EIP-7702 authorization, so its public key is on chain. never_signed: neither, so only the hash of its public key is known
+  string key_exposure = 15;
+  // Block the address first signed in, null if it has not
+  google.protobuf.UInt32Value signed_block_number = 16;
+  // Block a contract was first created at the address in, null if none was
+  google.protobuf.UInt32Value created_block_number = 17;
+  // Whether the address has received a beacon chain withdrawal
+  bool withdrawal_address = 18;
+}
+
+// Request for listing fct_address_eth_balance_daily records
+message ListFctAddressEthBalanceDailyRequest {
+  // Filter by day_start_date - UTC day the balance is at the end of (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by address - Address, lowercase 0x-prefixed (ORDER BY column 2 - optional)
+  StringFilter address = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by balance - Balance in wei at the end of the day, including withdrawals (optional)
+  StringFilter balance = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by key_exposure - contract: a contract was created at the address. signed: its key has signed a transaction or EIP-7702 authorization, so its public key is on chain. never_signed: neither, so only the hash of its public key is known (optional)
+  StringFilter key_exposure = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by signed_block_number - Block the address first signed in, null if it has not (optional)
+  NullableUInt32Filter signed_block_number = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by created_block_number - Block a contract was first created at the address in, null if none was (optional)
+  NullableUInt32Filter created_block_number = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by withdrawal_address - Whether the address has received a beacon chain withdrawal (optional)
+  BoolFilter withdrawal_address = 8 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_address_eth_balance_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctAddressEthBalanceDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_address_eth_balance_daily records
+message ListFctAddressEthBalanceDailyResponse {
+  // The list of fct_address_eth_balance_daily.
+  repeated FctAddressEthBalanceDaily fct_address_eth_balance_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_address_eth_balance_daily record by primary key
+message GetFctAddressEthBalanceDailyRequest {
+  // UTC day the balance is at the end of
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_address_eth_balance_daily record
+message GetFctAddressEthBalanceDailyResponse {
+  FctAddressEthBalanceDaily item = 1;
+}
+
+// Query fct_address_eth_balance_daily data
+service FctAddressEthBalanceDailyService {
+  // List records | End-of-day ETH balance and key exposure of every address holding at least 10 ETH, and of every address that has received a beacon chain withdrawal
+  rpc List(ListFctAddressEthBalanceDailyRequest) returns (ListFctAddressEthBalanceDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_address_eth_balance_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctAddressEthBalanceDailyRequest) returns (GetFctAddressEthBalanceDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_address_eth_balance_daily/{day_start_date}"
+    };
+  }
+}
