@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 207: Who calls an address, and which contracts call precompiles
+-- Migration 208: Who calls an address, and which contracts call precompiles
 -- ============================================================================
 -- Adds:
 --   1. int_block_precompile_call - calls to precompiles per block, precompile,
@@ -13,8 +13,8 @@ CREATE TABLE int_block_precompile_call_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt64 COMMENT 'The block number' CODEC(DoubleDelta, ZSTD(1)),
     `precompile_address` LowCardinality(String) COMMENT 'The precompile called, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `caller_address` String COMMENT 'The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for a call made by a constructor' CODEC(ZSTD(1)),
-    `code_address` String COMMENT 'The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. Empty for a call made by a constructor' CODEC(ZSTD(1)),
+    `caller_address` String COMMENT 'The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty when that frame has no target, as for some transactions that create a contract' CODEC(ZSTD(1)),
+    `code_address` String COMMENT 'The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. Empty when that frame has no target' CODEC(ZSTD(1)),
     `call_count` UInt32 COMMENT 'Number of calls in the block, failed calls included' CODEC(ZSTD(1)),
     `transaction_count` UInt32 COMMENT 'Number of transactions in the block that made those calls' CODEC(ZSTD(1)),
     `first_transaction_hash` FixedString(66) COMMENT 'The first transaction in the block that made such a call' CODEC(ZSTD(1)),
@@ -39,7 +39,7 @@ CREATE TABLE fct_address_call_daily_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `day_start_date` Date COMMENT 'The UTC day' CODEC(DoubleDelta, ZSTD(1)),
     `address` String COMMENT 'The address called, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `call_type` LowCardinality(String) COMMENT 'CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL',
+    `call_type` LowCardinality(String) COMMENT 'CALL, STATICCALL, DELEGATECALL or CALLCODE, or empty for the row that counts every call type together. A transaction calling the address directly counts as CALL' CODEC(ZSTD(1)),
     `transaction_count` UInt32 COMMENT 'Number of transactions that called the address this way on the day, at any depth' CODEC(ZSTD(1)),
     `call_count` UInt32 COMMENT 'Number of calls made to the address this way on the day' CODEC(ZSTD(1)),
     `last_block_number` UInt64 COMMENT 'The last block of the day with such a call' CODEC(ZSTD(1))
@@ -50,7 +50,7 @@ CREATE TABLE fct_address_call_daily_local ON CLUSTER '{cluster}' (
 )
 PARTITION BY toStartOfMonth(day_start_date)
 ORDER BY (address, day_start_date, call_type)
-COMMENT 'Calls to every address per UTC day and call type, at any depth, from execution traces. Excludes calls into precompiles';
+COMMENT 'Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles';
 
 CREATE TABLE fct_address_call_daily ON CLUSTER '{cluster}' AS fct_address_call_daily_local ENGINE = Distributed(
     '{cluster}',
@@ -64,7 +64,7 @@ CREATE TABLE fct_address_call_by_caller_daily_local ON CLUSTER '{cluster}' (
     `day_start_date` Date COMMENT 'The UTC day' CODEC(DoubleDelta, ZSTD(1)),
     `address` String COMMENT 'The address called, lowercase 0x-prefixed' CODEC(ZSTD(1)),
     `caller_address` String COMMENT 'The execution context that made the call (the transaction sender for a direct call), lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `call_type` LowCardinality(String) COMMENT 'CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL',
+    `call_type` LowCardinality(String) COMMENT 'CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL' CODEC(ZSTD(1)),
     `transaction_count` UInt32 COMMENT 'Number of transactions in which the caller called the address this way on the day' CODEC(ZSTD(1)),
     `call_count` UInt32 COMMENT 'Number of such calls on the day' CODEC(ZSTD(1)),
     `last_block_number` UInt64 COMMENT 'The last block of the day with such a call' CODEC(ZSTD(1))

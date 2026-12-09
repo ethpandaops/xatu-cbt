@@ -14,9 +14,9 @@ message IntBlockPrecompileCall {
   uint64 block_number = 12;
   // The precompile called, lowercase 0x-prefixed
   string precompile_address = 13;
-  // The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for a call made by a constructor
+  // The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty when that frame has no target, as for some transactions that create a contract
   string caller_address = 14;
-  // The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. Empty for a call made by a constructor
+  // The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. Empty when that frame has no target
   string code_address = 15;
   // Number of calls in the block, failed calls included
   uint32 call_count = 16;
@@ -33,10 +33,10 @@ message ListIntBlockPrecompileCallRequest {
   // Filter by precompile_address - The precompile called, lowercase 0x-prefixed (PRIMARY KEY - required)
   StringFilter precompile_address = 1;
 
-  // Filter by caller_address - The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for a call made by a constructor (ORDER BY column 2 - optional)
+  // Filter by caller_address - The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty when that frame has no target, as for some transactions that create a contract (ORDER BY column 2 - optional)
   StringFilter caller_address = 2;
 
-  // Filter by code_address - The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. Empty for a call made by a constructor (ORDER BY column 3 - optional)
+  // Filter by code_address - The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. Empty when that frame has no target (ORDER BY column 3 - optional)
   StringFilter code_address = 3;
 
   // Filter by block_number - The block number (ORDER BY column 4 - optional)

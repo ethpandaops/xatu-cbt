@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Calls to every address per UTC day and call type, at any depth, from execution traces. Excludes calls into precompiles
+// Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles
 message FctAddressCallDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -17,7 +17,7 @@ message FctAddressCallDaily {
   string day_start_date = 12;
   // The address called, lowercase 0x-prefixed
   string address = 13;
-  // CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL
+  // CALL, STATICCALL, DELEGATECALL or CALLCODE, or empty for the row that counts every call type together. A transaction calling the address directly counts as CALL
   string call_type = 14;
   // Number of transactions that called the address this way on the day, at any depth
   uint32 transaction_count = 15;
@@ -35,7 +35,7 @@ message ListFctAddressCallDailyRequest {
   // Filter by day_start_date - The UTC day (ORDER BY column 2 - optional)
   StringFilter day_start_date = 2 [(google.api.field_behavior) = OPTIONAL];
 
-  // Filter by call_type - CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL (ORDER BY column 3 - optional)
+  // Filter by call_type - CALL, STATICCALL, DELEGATECALL or CALLCODE, or empty for the row that counts every call type together. A transaction calling the address directly counts as CALL (ORDER BY column 3 - optional)
   StringFilter call_type = 3 [(google.api.field_behavior) = OPTIONAL];
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
@@ -82,7 +82,7 @@ message GetFctAddressCallDailyResponse {
 
 // Query fct_address_call_daily data
 service FctAddressCallDailyService {
-  // List records | Calls to every address per UTC day and call type, at any depth, from execution traces. Excludes calls into precompiles
+  // List records | Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles
   rpc List(ListFctAddressCallDailyRequest) returns (ListFctAddressCallDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_address_call_daily"

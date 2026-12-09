@@ -1,37 +1,67 @@
 model: fct_address_call_daily
 network: mainnet
 external_data:
-    # Blocks 25,371,473 to 25,371,498, all on 2026-06-22: 49,961 traces in 11,061 transactions.
-    # Expected values below were computed from the parquet files outside ClickHouse.
+    # Blocks 25,376,570 to 25,376,609, across UTC midnight: 19 blocks on 2026-06-22 and 21 on 2026-06-23.
+    # 76,921 traces, a third of the blocks' rows written twice (103,271 rows), as raw traces sometimes are.
+    # Expected values below were computed from the parquet files outside ClickHouse, without the duplicates.
     canonical_execution_traces:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_token_contract_storage_state_by_block_daily_canonical_execution_traces.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/address_call_midnight_canonical_execution_traces.parquet
         network_column: meta_network_name
     canonical_execution_block:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_token_contract_storage_state_by_block_daily_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/address_call_midnight_canonical_execution_block.parquet
         network_column: meta_network_name
 assertions:
-    - name: One row per address and call type, counting distinct transactions and calls
+    - name: Per call type, each day counts its own blocks' distinct transactions and calls
       sql: |
         SELECT
-          count() AS rows,
-          uniqExact(day_start_date) AS days,
-          sum(transaction_count) AS transactions,
-          sum(call_count) AS calls,
-          sum(last_block_number) AS total_last_block_number
+          countIf(day_start_date = '2026-06-22') AS rows_22,
+          sumIf(transaction_count, day_start_date = '2026-06-22') AS transactions_22,
+          sumIf(call_count, day_start_date = '2026-06-22') AS calls_22,
+          sumIf(last_block_number, day_start_date = '2026-06-22') AS total_last_block_number_22,
+          countIf(day_start_date = '2026-06-23') AS rows_23,
+          sumIf(transaction_count, day_start_date = '2026-06-23') AS transactions_23,
+          sumIf(call_count, day_start_date = '2026-06-23') AS calls_23,
+          sumIf(last_block_number, day_start_date = '2026-06-23') AS total_last_block_number_23
         FROM fct_address_call_daily FINAL
+        WHERE call_type != ''
       expected:
-        rows: 12214
-        days: 1
-        transactions: 26384
-        calls: 49369
-        total_last_block_number: 309887347797
-    - name: USDC's implementation is reached by DELEGATECALL from the proxy
+        rows_22: 11594
+        transactions_22: 21821
+        calls_22: 32899
+        total_last_block_number_22: 294216073365
+        rows_23: 12574
+        transactions_23: 26312
+        calls_23: 43963
+        total_last_block_number_23: 319085372337
+    - name: For every call type together, each day counts each transaction once
       sql: |
-        SELECT toString(day_start_date) AS day, transaction_count, call_count, last_block_number
+        SELECT
+          countIf(day_start_date = '2026-06-22') AS rows_22,
+          sumIf(transaction_count, day_start_date = '2026-06-22') AS transactions_22,
+          sumIf(call_count, day_start_date = '2026-06-22') AS calls_22,
+          sumIf(last_block_number, day_start_date = '2026-06-22') AS total_last_block_number_22,
+          countIf(day_start_date = '2026-06-23') AS rows_23,
+          sumIf(transaction_count, day_start_date = '2026-06-23') AS transactions_23,
+          sumIf(call_count, day_start_date = '2026-06-23') AS calls_23,
+          sumIf(last_block_number, day_start_date = '2026-06-23') AS total_last_block_number_23
         FROM fct_address_call_daily FINAL
-        WHERE address = '0x43506849d7c04f9138d1a2050bbf3a0c054402dd' AND call_type = 'DELEGATECALL'
+        WHERE call_type = ''
       expected:
-        day: "2026-06-22"
-        transaction_count: 963
-        call_count: 2724
-        last_block_number: 25371498
+        rows_22: 11245
+        transactions_22: 20444
+        calls_22: 32899
+        total_last_block_number_22: 285359646960
+        rows_23: 12042
+        transactions_23: 24218
+        calls_23: 43963
+        total_last_block_number_23: 305585020939
+    # On 2026-06-23 USDT is called by 1,045 of these transactions and statically called by 132, 1,049 of them distinct.
+    - name: A transaction that both calls and statically calls an address counts once in the all-types row
+      sql: |
+        SELECT transaction_count, call_count, last_block_number
+        FROM fct_address_call_daily FINAL
+        WHERE address = '0xdac17f958d2ee523a2206206994597c13d831ec7' AND call_type = '' AND day_start_date = '2026-06-23'
+      expected:
+        transaction_count: 1049
+        call_count: 2066
+        last_block_number: 25376609

@@ -15,14 +15,15 @@ external_data:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_transaction_structlog_agg.parquet
         network_column: meta_network_name
 assertions:
-    - name: Calls per precompile and execution context match callTracer
+    - name: Calls and precompile gas per precompile and execution context match callTracer
       sql: |
         SELECT
           count() AS pairs,
           sum(calls) AS total_calls,
-          sum(cityHash64(precompile_address, caller_address) % 1000000 * calls) AS checksum
+          sum(cityHash64(precompile_address, caller_address) % 1000000 * calls) AS checksum,
+          sum(gas_used) AS total_gas
         FROM (
-          SELECT precompile_address, caller_address, sum(call_count) AS calls
+          SELECT precompile_address, caller_address, sum(call_count) AS calls, sum(gas) AS gas_used
           FROM int_block_precompile_call FINAL
           GROUP BY precompile_address, caller_address
         )
@@ -30,6 +31,7 @@ assertions:
         pairs: 57
         total_calls: 233
         checksum: 129249306
+        total_gas: 1069598
     - name: Transactions per block, precompile and execution context match callTracer
       sql: |
         SELECT count() AS rows, sum(transactions) AS total_transactions

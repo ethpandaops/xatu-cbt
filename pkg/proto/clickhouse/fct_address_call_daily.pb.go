@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Calls to every address per UTC day and call type, at any depth, from execution traces. Excludes calls into precompiles
+// Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles
 type FctAddressCallDaily struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -34,7 +34,7 @@ type FctAddressCallDaily struct {
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
 	// The address called, lowercase 0x-prefixed
 	Address string `protobuf:"bytes,13,opt,name=address,proto3" json:"address,omitempty"`
-	// CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL
+	// CALL, STATICCALL, DELEGATECALL or CALLCODE, or empty for the row that counts every call type together. A transaction calling the address directly counts as CALL
 	CallType string `protobuf:"bytes,14,opt,name=call_type,json=callType,proto3" json:"call_type,omitempty"`
 	// Number of transactions that called the address this way on the day, at any depth
 	TransactionCount uint32 `protobuf:"varint,15,opt,name=transaction_count,json=transactionCount,proto3" json:"transaction_count,omitempty"`
@@ -135,7 +135,7 @@ type ListFctAddressCallDailyRequest struct {
 	Address *StringFilter `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
 	// Filter by day_start_date - The UTC day (ORDER BY column 2 - optional)
 	DayStartDate *StringFilter `protobuf:"bytes,2,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Filter by call_type - CALL, STATICCALL, DELEGATECALL or CALLCODE. A transaction calling the address directly counts as CALL (ORDER BY column 3 - optional)
+	// Filter by call_type - CALL, STATICCALL, DELEGATECALL or CALLCODE, or empty for the row that counts every call type together. A transaction calling the address directly counts as CALL (ORDER BY column 3 - optional)
 	CallType *StringFilter `protobuf:"bytes,3,opt,name=call_type,json=callType,proto3" json:"call_type,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`

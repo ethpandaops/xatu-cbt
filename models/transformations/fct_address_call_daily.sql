@@ -8,7 +8,7 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 5m"
+  forwardfill: "@every 1h"
   backfill: "@every 30s"
 tags:
   - daily
@@ -22,8 +22,9 @@ dependencies:
 -- calls they made, and the last block that called it. A transaction that calls the address directly counts as a
 -- CALL. Calls into precompiles are not in the traces (int_block_precompile_call has them).
 --
--- Transaction counts do not add up across call types: one transaction can CALL a proxy and DELEGATECALL its
--- implementation. They do add up across days, since a transaction sits in one block.
+-- Transaction counts do not add up across call types, since one transaction can both CALL and STATICCALL an
+-- address, so each address also gets a row with an empty call_type that counts every call type together. Counts
+-- add up across days, since a transaction sits in one block.
 --
 -- Traces can hold a row more than once, so calls and transactions are counted distinct.
 --
@@ -51,7 +52,7 @@ SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     b.day_start_date AS day_start_date,
     t.address AS address,
-    t.call_type AS call_type,
+    if(grouping(t.call_type) = 1, '', t.call_type) AS call_type,
     toUInt32(uniqExact(t.block_number, t.transaction_index)) AS transaction_count,
     toUInt32(uniqExact(t.block_number, t.transaction_index, t.internal_index)) AS call_count,
     max(t.block_number) AS last_block_number
@@ -69,7 +70,7 @@ FROM (
         AND meta_network_name = '{{ .env.NETWORK }}'
 ) AS t
 GLOBAL INNER JOIN day_blocks AS b ON t.block_number = b.block_number
-GROUP BY day_start_date, address, call_type
+GROUP BY GROUPING SETS ((day_start_date, address, t.call_type), (day_start_date, address))
 SETTINGS
     max_bytes_before_external_group_by = 10000000000,
     distributed_aggregation_memory_efficient = 1

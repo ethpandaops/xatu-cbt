@@ -24,16 +24,15 @@ dependencies:
 -- caller_address is the execution context, as geth's callTracer reports it: walking up from the frame that made
 -- the call, the first frame not entered by DELEGATECALL or CALLCODE (a proxy, not its implementation, and an EIP-7702
 -- account, not its delegate). code_address is the code that made the call: the target of the calling frame.
--- A call made by a constructor has an empty caller or code address, since a CREATE frame has no target until it
--- returns.
+-- Either is empty only when that frame has no target, as happens for some transactions that create a contract.
 --
 -- Frames cannot tell a failed precompile call from a successful one, and carry no input, so modexp moduli are not
 -- here. Calls sent directly by a transaction (depth 0) are left out.
 --
 -- On mainnet, structlog frames hold precompile calls only from block 23,272,871: earlier frames miss nearly all
 -- of them, so blocks before it are not written and must be read as missing, not as zero. 0x100 is P-256
--- verification (EIP-7951) only from Osaka, block 23,935,694 on mainnet, and earlier calls to it reached an empty
--- account and are left out.
+-- verification (EIP-7951) only from Osaka (block 23,935,694 on mainnet, OSAKA_BLOCK_NUMBER elsewhere), and
+-- earlier calls to it reached an empty account and are left out.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     [
@@ -49,7 +48,7 @@ WITH
     ] AS precompiles,
     '0x0000000000000000000000000000000000000100' AS p256_verify,
     if('{{ .env.NETWORK }}' = 'mainnet', 23272871, 0) AS first_covered_block,
-    if('{{ .env.NETWORK }}' = 'mainnet', 23935694, 0) AS osaka_block,
+    if('{{ .env.NETWORK }}' = 'mainnet', 23935694, {{ default "0" .env.OSAKA_BLOCK_NUMBER }}) AS osaka_block,
 frames AS (
     SELECT
         block_number,
