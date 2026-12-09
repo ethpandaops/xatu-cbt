@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Hourly EIP-8037 execution and state gas against the gas target, and the state bytes paid for
+message FctExecutionGasDimensionHourly {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The hour (UTC)
+  uint32 hour_start_date_time = 12;
+  // Blocks in the period
+  uint32 block_count = 13;
+  // Blocks whose transactions reported no EIP-8037 gas split, left out of the figures below
+  uint32 no_split_block_count = 14;
+  // Blocks whose state gas exceeded their execution gas, so state set gas_used and the base fee
+  uint32 state_bottleneck_block_count = 15;
+  // Blocks where some transactions had no gas split, so their sums are short
+  uint32 incomplete_split_block_count = 16;
+  // Blocks with a complete split whose gas_used is not max(execution gas, state gas)
+  uint32 unreconciled_block_count = 17;
+  // Average block gas limit
+  uint64 avg_gas_limit = 18;
+  // Sum of the split blocks' gas_used, max(execution gas, state gas) per block
+  uint64 gas_used = 19;
+  // Sum of the execution dimension over the blocks, before refunds
+  uint64 execution_gas_used = 20;
+  // Sum of the state dimension over the blocks
+  uint64 state_gas_used = 21;
+  // Average of execution gas / (gas_limit / 2) per block, 1 being at the gas target
+  double avg_execution_target_utilisation = 22;
+  // Median of execution gas / (gas_limit / 2) per block
+  double p50_execution_target_utilisation = 23;
+  // 95th percentile of execution gas / (gas_limit / 2) per block
+  double p95_execution_target_utilisation = 24;
+  // Average of state gas / (gas_limit / 2) per block, 1 being at the gas target
+  double avg_state_target_utilisation = 25;
+  // Median of state gas / (gas_limit / 2) per block
+  double p50_state_target_utilisation = 26;
+  // 95th percentile of state gas / (gas_limit / 2) per block
+  double p95_state_target_utilisation = 27;
+  // New state bytes the split blocks paid for: state gas / 1530, the EIP-8037 cost per state byte
+  uint64 state_bytes = 28;
+  // state_bytes scaled to all the hour's blocks, x 24 x 365: the yearly state growth at this hour's rate
+  uint64 annualised_state_bytes = 29;
+}
+
+// Request for listing fct_execution_gas_dimension_hourly records
+message ListFctExecutionGasDimensionHourlyRequest {
+  // Filter by hour_start_date_time - The hour (UTC) (PRIMARY KEY - required)
+  UInt32Filter hour_start_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_count - Blocks in the period (optional)
+  UInt32Filter block_count = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by no_split_block_count - Blocks whose transactions reported no EIP-8037 gas split, left out of the figures below (optional)
+  UInt32Filter no_split_block_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by state_bottleneck_block_count - Blocks whose state gas exceeded their execution gas, so state set gas_used and the base fee (optional)
+  UInt32Filter state_bottleneck_block_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by incomplete_split_block_count - Blocks where some transactions had no gas split, so their sums are short (optional)
+  UInt32Filter incomplete_split_block_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by unreconciled_block_count - Blocks with a complete split whose gas_used is not max(execution gas, state gas) (optional)
+  UInt32Filter unreconciled_block_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_gas_limit - Average block gas limit (optional)
+  UInt64Filter avg_gas_limit = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas_used - Sum of the split blocks' gas_used, max(execution gas, state gas) per block (optional)
+  UInt64Filter gas_used = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by execution_gas_used - Sum of the execution dimension over the blocks, before refunds (optional)
+  UInt64Filter execution_gas_used = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by state_gas_used - Sum of the state dimension over the blocks (optional)
+  UInt64Filter state_gas_used = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_execution_target_utilisation - Average of execution gas / (gas_limit / 2) per block, 1 being at the gas target (optional)
+  google.protobuf.DoubleValue avg_execution_target_utilisation = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_execution_target_utilisation - Median of execution gas / (gas_limit / 2) per block (optional)
+  google.protobuf.DoubleValue p50_execution_target_utilisation = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p95_execution_target_utilisation - 95th percentile of execution gas / (gas_limit / 2) per block (optional)
+  google.protobuf.DoubleValue p95_execution_target_utilisation = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_state_target_utilisation - Average of state gas / (gas_limit / 2) per block, 1 being at the gas target (optional)
+  google.protobuf.DoubleValue avg_state_target_utilisation = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_state_target_utilisation - Median of state gas / (gas_limit / 2) per block (optional)
+  google.protobuf.DoubleValue p50_state_target_utilisation = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p95_state_target_utilisation - 95th percentile of state gas / (gas_limit / 2) per block (optional)
+  google.protobuf.DoubleValue p95_state_target_utilisation = 17 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by state_bytes - New state bytes the split blocks paid for: state gas / 1530, the EIP-8037 cost per state byte (optional)
+  UInt64Filter state_bytes = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by annualised_state_bytes - state_bytes scaled to all the hour's blocks, x 24 x 365: the yearly state growth at this hour's rate (optional)
+  UInt64Filter annualised_state_bytes = 19 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_execution_gas_dimension_hourly to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 20 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctExecutionGasDimensionHourly` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 21 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 22 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_execution_gas_dimension_hourly records
+message ListFctExecutionGasDimensionHourlyResponse {
+  // The list of fct_execution_gas_dimension_hourly.
+  repeated FctExecutionGasDimensionHourly fct_execution_gas_dimension_hourly = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_execution_gas_dimension_hourly record by primary key
+message GetFctExecutionGasDimensionHourlyRequest {
+  // The hour (UTC)
+  uint32 hour_start_date_time = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_execution_gas_dimension_hourly record
+message GetFctExecutionGasDimensionHourlyResponse {
+  FctExecutionGasDimensionHourly item = 1;
+}
+
+// Query fct_execution_gas_dimension_hourly data
+service FctExecutionGasDimensionHourlyService {
+  // List records | Hourly EIP-8037 execution and state gas against the gas target, and the state bytes paid for
+  rpc List(ListFctExecutionGasDimensionHourlyRequest) returns (ListFctExecutionGasDimensionHourlyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_execution_gas_dimension_hourly"
+    };
+  }
+  // Get record | Retrieve a single record by hour_start_date_time
+  rpc Get(GetFctExecutionGasDimensionHourlyRequest) returns (GetFctExecutionGasDimensionHourlyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_execution_gas_dimension_hourly/{hour_start_date_time}"
+    };
+  }
+}
