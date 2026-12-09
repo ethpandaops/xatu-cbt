@@ -1,0 +1,37 @@
+model: fct_builder_registry_daily
+network: sepolia
+external_data:
+    canonical_beacon_state_builder:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_registry_daily_canonical_beacon_state_builder.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_execution_request_builder_deposit:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_registry_daily_canonical_beacon_block_execution_request_builder_deposit.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_execution_payload_bid:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_registry_daily_canonical_beacon_block_execution_payload_bid.parquet
+        network_column: meta_network_name
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_registry_daily_canonical_beacon_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_builder_registry_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date FROM fct_builder_registry_daily FINAL GROUP BY day_start_date HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Active builders are builders
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_builder_registry_daily FINAL WHERE active_builder_count > builder_count OR active_balance > total_balance OR builder_count = 0
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
