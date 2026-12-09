@@ -1,0 +1,38 @@
+model: fct_transaction_out_of_gas_by_address_daily
+network: sepolia
+external_data:
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_out_of_gas_by_address_daily_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_out_of_gas_by_address_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_transaction_out_of_gas_by_address_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date and to_address
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date, to_address FROM fct_transaction_out_of_gas_by_address_daily FINAL GROUP BY day_start_date, to_address HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Out-of-gas failures are failures and failures are transactions
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_transaction_out_of_gas_by_address_daily FINAL WHERE NOT (out_of_gas_count <= failed_count AND failed_count <= transaction_count)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Only addresses with a failed transaction are kept
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_transaction_out_of_gas_by_address_daily FINAL WHERE failed_count = 0
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
