@@ -1,0 +1,28 @@
+model: int_execution_block_slot
+network: sepolia
+external_data:
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_execution_block_slot_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM int_execution_block_slot FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One slot per block and one block per slot
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT slot FROM int_execution_block_slot FINAL GROUP BY slot HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: A later block has a later slot
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT slot, lagInFrame(slot) OVER (ORDER BY block_number) AS previous_slot, row_number() OVER (ORDER BY block_number) AS n FROM int_execution_block_slot FINAL) WHERE n > 1 AND slot <= previous_slot
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
