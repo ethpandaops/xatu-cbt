@@ -1,0 +1,37 @@
+model: fct_address_call_daily
+network: mainnet
+external_data:
+    # Blocks 25,371,473 to 25,371,498, all on 2026-06-22: 49,961 traces in 11,061 transactions.
+    # Expected values below were computed from the parquet files outside ClickHouse.
+    canonical_execution_traces:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_token_contract_storage_state_by_block_daily_canonical_execution_traces.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_token_contract_storage_state_by_block_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per address and call type, counting distinct transactions and calls
+      sql: |
+        SELECT
+          count() AS rows,
+          uniqExact(day_start_date) AS days,
+          sum(transaction_count) AS transactions,
+          sum(call_count) AS calls,
+          sum(last_block_number) AS total_last_block_number
+        FROM fct_address_call_daily FINAL
+      expected:
+        rows: 12214
+        days: 1
+        transactions: 26384
+        calls: 49369
+        total_last_block_number: 309887347797
+    - name: USDC's implementation is reached by DELEGATECALL from the proxy
+      sql: |
+        SELECT toString(day_start_date) AS day, transaction_count, call_count, last_block_number
+        FROM fct_address_call_daily FINAL
+        WHERE address = '0x43506849d7c04f9138d1a2050bbf3a0c054402dd' AND call_type = 'DELEGATECALL'
+      expected:
+        day: "2026-06-22"
+        transaction_count: 963
+        call_count: 2724
+        last_block_number: 25371498

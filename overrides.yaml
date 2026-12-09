@@ -5,3 +5,15 @@
 #   overrides:
 #     some_model:
 #       enabled: false
+models:
+  overrides:
+    # Off until someone decides to run them: int_block_precompile_call backfills
+    # int_transaction_call_frame's range (about 2.5M blocks at about 4 s per
+    # 1,000), and the two address call models backfill canonical_execution_traces
+    # from genesis.
+    int_block_precompile_call:
+      enabled: false
+    fct_address_call_daily:
+      enabled: false
+    fct_address_call_by_caller_daily:
+      enabled: false
