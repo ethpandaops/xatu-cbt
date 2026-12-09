@@ -122,6 +122,36 @@ func BuildListFctExecutionGasDimensionHourlyQuery(req *ListFctExecutionGasDimens
 		}
 	}
 
+	// Add filter for column: no_split_block_count
+	if req.NoSplitBlockCount != nil {
+		switch filter := req.NoSplitBlockCount.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("no_split_block_count", "=", filter.Eq)
+		case *UInt32Filter_Ne:
+			qb.AddCondition("no_split_block_count", "!=", filter.Ne)
+		case *UInt32Filter_Lt:
+			qb.AddCondition("no_split_block_count", "<", filter.Lt)
+		case *UInt32Filter_Lte:
+			qb.AddCondition("no_split_block_count", "<=", filter.Lte)
+		case *UInt32Filter_Gt:
+			qb.AddCondition("no_split_block_count", ">", filter.Gt)
+		case *UInt32Filter_Gte:
+			qb.AddCondition("no_split_block_count", ">=", filter.Gte)
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("no_split_block_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("no_split_block_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("no_split_block_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: state_bottleneck_block_count
 	if req.StateBottleneckBlockCount != nil {
 		switch filter := req.StateBottleneckBlockCount.Filter.(type) {
@@ -429,7 +459,7 @@ func BuildListFctExecutionGasDimensionHourlyQuery(req *ListFctExecutionGasDimens
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "hour_start_date_time", "block_count", "state_bottleneck_block_count", "incomplete_split_block_count", "unreconciled_block_count", "avg_gas_limit", "gas_used", "execution_gas_used", "state_gas_used", "avg_execution_target_utilisation", "p50_execution_target_utilisation", "p95_execution_target_utilisation", "avg_state_target_utilisation", "p50_state_target_utilisation", "p95_state_target_utilisation", "state_bytes", "annualised_state_bytes"}
+		validFields := []string{"updated_date_time", "hour_start_date_time", "block_count", "no_split_block_count", "state_bottleneck_block_count", "incomplete_split_block_count", "unreconciled_block_count", "avg_gas_limit", "gas_used", "execution_gas_used", "state_gas_used", "avg_execution_target_utilisation", "p50_execution_target_utilisation", "p95_execution_target_utilisation", "avg_state_target_utilisation", "p50_state_target_utilisation", "p95_state_target_utilisation", "state_bytes", "annualised_state_bytes"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -441,7 +471,7 @@ func BuildListFctExecutionGasDimensionHourlyQuery(req *ListFctExecutionGasDimens
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "block_count", "state_bottleneck_block_count", "incomplete_split_block_count", "unreconciled_block_count", "avg_gas_limit", "gas_used", "execution_gas_used", "state_gas_used", "avg_execution_target_utilisation", "p50_execution_target_utilisation", "p95_execution_target_utilisation", "avg_state_target_utilisation", "p50_state_target_utilisation", "p95_state_target_utilisation", "state_bytes", "annualised_state_bytes"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "block_count", "no_split_block_count", "state_bottleneck_block_count", "incomplete_split_block_count", "unreconciled_block_count", "avg_gas_limit", "gas_used", "execution_gas_used", "state_gas_used", "avg_execution_target_utilisation", "p50_execution_target_utilisation", "p95_execution_target_utilisation", "avg_state_target_utilisation", "p50_state_target_utilisation", "p95_state_target_utilisation", "state_bytes", "annualised_state_bytes"}
 
 	return BuildParameterizedQuery("fct_execution_gas_dimension_hourly", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -461,7 +491,7 @@ func BuildGetFctExecutionGasDimensionHourlyQuery(req *GetFctExecutionGasDimensio
 	orderByClause := " ORDER BY hour_start_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "block_count", "state_bottleneck_block_count", "incomplete_split_block_count", "unreconciled_block_count", "avg_gas_limit", "gas_used", "execution_gas_used", "state_gas_used", "avg_execution_target_utilisation", "p50_execution_target_utilisation", "p95_execution_target_utilisation", "avg_state_target_utilisation", "p50_state_target_utilisation", "p95_state_target_utilisation", "state_bytes", "annualised_state_bytes"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "block_count", "no_split_block_count", "state_bottleneck_block_count", "incomplete_split_block_count", "unreconciled_block_count", "avg_gas_limit", "gas_used", "execution_gas_used", "state_gas_used", "avg_execution_target_utilisation", "p50_execution_target_utilisation", "p95_execution_target_utilisation", "avg_state_target_utilisation", "p50_state_target_utilisation", "p95_state_target_utilisation", "state_bytes", "annualised_state_bytes"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_execution_gas_dimension_hourly", columns, qb, orderByClause, 1, 0, options...)

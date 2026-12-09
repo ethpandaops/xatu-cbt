@@ -13,6 +13,7 @@ type FctExecutionGasDimensionHourlyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	HourStartDateTime uint32 `ch:"hour_start_date_time" json:"hour_start_date_time"`
 	BlockCount uint32 `ch:"block_count" json:"block_count"`
+	NoSplitBlockCount uint32 `ch:"no_split_block_count" json:"no_split_block_count"`
 	StateBottleneckBlockCount uint32 `ch:"state_bottleneck_block_count" json:"state_bottleneck_block_count"`
 	IncompleteSplitBlockCount uint32 `ch:"incomplete_split_block_count" json:"incomplete_split_block_count"`
 	UnreconciledBlockCount uint32 `ch:"unreconciled_block_count" json:"unreconciled_block_count"`
@@ -42,6 +43,7 @@ func (r *FctExecutionGasDimensionHourlyRow) ToProto() *FctExecutionGasDimensionH
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.HourStartDateTime = r.HourStartDateTime
 	p.BlockCount = r.BlockCount
+	p.NoSplitBlockCount = r.NoSplitBlockCount
 	p.StateBottleneckBlockCount = r.StateBottleneckBlockCount
 	p.IncompleteSplitBlockCount = r.IncompleteSplitBlockCount
 	p.UnreconciledBlockCount = r.UnreconciledBlockCount

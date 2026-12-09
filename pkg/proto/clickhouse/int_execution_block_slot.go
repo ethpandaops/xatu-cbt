@@ -11,36 +11,36 @@ import (
 func BuildListIntExecutionBlockSlotQuery(req *ListIntExecutionBlockSlotRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.BlockNumber == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field block_number is required")
+	if req.Slot == nil {
+		return SQLQuery{}, fmt.Errorf("primary key field slot is required")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.BlockNumber.Filter.(type) {
+	switch filter := req.Slot.Filter.(type) {
 	case *UInt64Filter_Eq:
-		qb.AddCondition("block_number", "=", filter.Eq)
+		qb.AddCondition("slot", "=", filter.Eq)
 	case *UInt64Filter_Ne:
-		qb.AddCondition("block_number", "!=", filter.Ne)
+		qb.AddCondition("slot", "!=", filter.Ne)
 	case *UInt64Filter_Lt:
-		qb.AddCondition("block_number", "<", filter.Lt)
+		qb.AddCondition("slot", "<", filter.Lt)
 	case *UInt64Filter_Lte:
-		qb.AddCondition("block_number", "<=", filter.Lte)
+		qb.AddCondition("slot", "<=", filter.Lte)
 	case *UInt64Filter_Gt:
-		qb.AddCondition("block_number", ">", filter.Gt)
+		qb.AddCondition("slot", ">", filter.Gt)
 	case *UInt64Filter_Gte:
-		qb.AddCondition("block_number", ">=", filter.Gte)
+		qb.AddCondition("slot", ">=", filter.Gte)
 	case *UInt64Filter_Between:
-		qb.AddBetweenCondition("block_number", filter.Between.Min, filter.Between.Max.GetValue())
+		qb.AddBetweenCondition("slot", filter.Between.Min, filter.Between.Max.GetValue())
 	case *UInt64Filter_In:
 		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("block_number", UInt64SliceToInterface(filter.In.Values))
+			qb.AddInCondition("slot", UInt64SliceToInterface(filter.In.Values))
 		}
 	case *UInt64Filter_NotIn:
 		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("block_number", UInt64SliceToInterface(filter.NotIn.Values))
+			qb.AddNotInCondition("slot", UInt64SliceToInterface(filter.NotIn.Values))
 		}
 	default:
 		// Unsupported filter type
@@ -78,6 +78,36 @@ func BuildListIntExecutionBlockSlotQuery(req *ListIntExecutionBlockSlotRequest, 
 					converted[i] = DateTimeValue{v}
 				}
 				qb.AddNotInCondition("updated_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: block_number
+	if req.BlockNumber != nil {
+		switch filter := req.BlockNumber.Filter.(type) {
+		case *UInt64Filter_Eq:
+			qb.AddCondition("block_number", "=", filter.Eq)
+		case *UInt64Filter_Ne:
+			qb.AddCondition("block_number", "!=", filter.Ne)
+		case *UInt64Filter_Lt:
+			qb.AddCondition("block_number", "<", filter.Lt)
+		case *UInt64Filter_Lte:
+			qb.AddCondition("block_number", "<=", filter.Lte)
+		case *UInt64Filter_Gt:
+			qb.AddCondition("block_number", ">", filter.Gt)
+		case *UInt64Filter_Gte:
+			qb.AddCondition("block_number", ">=", filter.Gte)
+		case *UInt64Filter_Between:
+			qb.AddBetweenCondition("block_number", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("block_number", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *UInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("block_number", UInt64SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -152,130 +182,6 @@ func BuildListIntExecutionBlockSlotQuery(req *ListIntExecutionBlockSlotRequest, 
 		}
 	}
 
-	// Add filter for column: slot
-	if req.Slot != nil {
-		switch filter := req.Slot.Filter.(type) {
-		case *UInt64Filter_Eq:
-			qb.AddCondition("slot", "=", filter.Eq)
-		case *UInt64Filter_Ne:
-			qb.AddCondition("slot", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
-			qb.AddCondition("slot", "<", filter.Lt)
-		case *UInt64Filter_Lte:
-			qb.AddCondition("slot", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
-			qb.AddCondition("slot", ">", filter.Gt)
-		case *UInt64Filter_Gte:
-			qb.AddCondition("slot", ">=", filter.Gte)
-		case *UInt64Filter_Between:
-			qb.AddBetweenCondition("slot", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("slot", UInt64SliceToInterface(filter.In.Values))
-			}
-		case *UInt64Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("slot", UInt64SliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: size
-	if req.Size != nil {
-		switch filter := req.Size.Filter.(type) {
-		case *NullableUInt64Filter_Eq:
-			qb.AddCondition("size", "=", filter.Eq)
-		case *NullableUInt64Filter_Ne:
-			qb.AddCondition("size", "!=", filter.Ne)
-		case *NullableUInt64Filter_Lt:
-			qb.AddCondition("size", "<", filter.Lt)
-		case *NullableUInt64Filter_Lte:
-			qb.AddCondition("size", "<=", filter.Lte)
-		case *NullableUInt64Filter_Gt:
-			qb.AddCondition("size", ">", filter.Gt)
-		case *NullableUInt64Filter_Gte:
-			qb.AddCondition("size", ">=", filter.Gte)
-		case *NullableUInt64Filter_Between:
-			qb.AddBetweenCondition("size", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt64Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("size", UInt64SliceToInterface(filter.In.Values))
-			}
-		case *NullableUInt64Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("size", UInt64SliceToInterface(filter.NotIn.Values))
-			}
-		case *NullableUInt64Filter_IsNull:
-			qb.AddIsNullCondition("size")
-		case *NullableUInt64Filter_IsNotNull:
-			qb.AddIsNotNullCondition("size")
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: gas_used
-	if req.GasUsed != nil {
-		switch filter := req.GasUsed.Filter.(type) {
-		case *UInt64Filter_Eq:
-			qb.AddCondition("gas_used", "=", filter.Eq)
-		case *UInt64Filter_Ne:
-			qb.AddCondition("gas_used", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
-			qb.AddCondition("gas_used", "<", filter.Lt)
-		case *UInt64Filter_Lte:
-			qb.AddCondition("gas_used", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
-			qb.AddCondition("gas_used", ">", filter.Gt)
-		case *UInt64Filter_Gte:
-			qb.AddCondition("gas_used", ">=", filter.Gte)
-		case *UInt64Filter_Between:
-			qb.AddBetweenCondition("gas_used", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("gas_used", UInt64SliceToInterface(filter.In.Values))
-			}
-		case *UInt64Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("gas_used", UInt64SliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: gas_limit
-	if req.GasLimit != nil {
-		switch filter := req.GasLimit.Filter.(type) {
-		case *UInt64Filter_Eq:
-			qb.AddCondition("gas_limit", "=", filter.Eq)
-		case *UInt64Filter_Ne:
-			qb.AddCondition("gas_limit", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
-			qb.AddCondition("gas_limit", "<", filter.Lt)
-		case *UInt64Filter_Lte:
-			qb.AddCondition("gas_limit", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
-			qb.AddCondition("gas_limit", ">", filter.Gt)
-		case *UInt64Filter_Gte:
-			qb.AddCondition("gas_limit", ">=", filter.Gte)
-		case *UInt64Filter_Between:
-			qb.AddBetweenCondition("gas_limit", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("gas_limit", UInt64SliceToInterface(filter.In.Values))
-			}
-		case *UInt64Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("gas_limit", UInt64SliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -301,7 +207,7 @@ func BuildListIntExecutionBlockSlotQuery(req *ListIntExecutionBlockSlotRequest, 
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "block_hash", "block_date_time", "slot", "size", "gas_used", "gas_limit"}
+		validFields := []string{"updated_date_time", "block_number", "block_hash", "block_date_time", "slot"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -309,11 +215,11 @@ func BuildListIntExecutionBlockSlotQuery(req *ListIntExecutionBlockSlotRequest, 
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY block_number"
+		orderByClause = " ORDER BY slot"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "slot", "size", "gas_used", "gas_limit"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "slot"}
 
 	return BuildParameterizedQuery("int_execution_block_slot", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -321,19 +227,19 @@ func BuildListIntExecutionBlockSlotQuery(req *ListIntExecutionBlockSlotRequest, 
 // BuildGetIntExecutionBlockSlotQuery constructs a parameterized SQL query from a GetIntExecutionBlockSlotRequest
 func BuildGetIntExecutionBlockSlotQuery(req *GetIntExecutionBlockSlotRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate primary key is provided
-	if req.BlockNumber == 0 {
-		return SQLQuery{}, fmt.Errorf("primary key field block_number is required")
+	if req.Slot == 0 {
+		return SQLQuery{}, fmt.Errorf("primary key field slot is required")
 	}
 
 	// Build query with primary key condition
 	qb := NewQueryBuilder()
-	qb.AddCondition("block_number", "=", req.BlockNumber)
+	qb.AddCondition("slot", "=", req.Slot)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY block_number"
+	orderByClause := " ORDER BY slot"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "slot", "size", "gas_used", "gas_limit"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "NULLIF(`block_hash`, repeat('\x00', 66)) AS `block_hash`", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "slot"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_execution_block_slot", columns, qb, orderByClause, 1, 0, options...)

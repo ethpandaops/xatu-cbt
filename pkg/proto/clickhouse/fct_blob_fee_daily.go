@@ -114,30 +114,30 @@ func BuildListFctBlobFeeDailyQuery(req *ListFctBlobFeeDailyRequest, options ...Q
 		}
 	}
 
-	// Add filter for column: reserve_price_block_count
-	if req.ReservePriceBlockCount != nil {
-		switch filter := req.ReservePriceBlockCount.Filter.(type) {
+	// Add filter for column: below_reserve_block_count
+	if req.BelowReserveBlockCount != nil {
+		switch filter := req.BelowReserveBlockCount.Filter.(type) {
 		case *UInt32Filter_Eq:
-			qb.AddCondition("reserve_price_block_count", "=", filter.Eq)
+			qb.AddCondition("below_reserve_block_count", "=", filter.Eq)
 		case *UInt32Filter_Ne:
-			qb.AddCondition("reserve_price_block_count", "!=", filter.Ne)
+			qb.AddCondition("below_reserve_block_count", "!=", filter.Ne)
 		case *UInt32Filter_Lt:
-			qb.AddCondition("reserve_price_block_count", "<", filter.Lt)
+			qb.AddCondition("below_reserve_block_count", "<", filter.Lt)
 		case *UInt32Filter_Lte:
-			qb.AddCondition("reserve_price_block_count", "<=", filter.Lte)
+			qb.AddCondition("below_reserve_block_count", "<=", filter.Lte)
 		case *UInt32Filter_Gt:
-			qb.AddCondition("reserve_price_block_count", ">", filter.Gt)
+			qb.AddCondition("below_reserve_block_count", ">", filter.Gt)
 		case *UInt32Filter_Gte:
-			qb.AddCondition("reserve_price_block_count", ">=", filter.Gte)
+			qb.AddCondition("below_reserve_block_count", ">=", filter.Gte)
 		case *UInt32Filter_Between:
-			qb.AddBetweenCondition("reserve_price_block_count", filter.Between.Min, filter.Between.Max.GetValue())
+			qb.AddBetweenCondition("below_reserve_block_count", filter.Between.Min, filter.Between.Max.GetValue())
 		case *UInt32Filter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("reserve_price_block_count", UInt32SliceToInterface(filter.In.Values))
+				qb.AddInCondition("below_reserve_block_count", UInt32SliceToInterface(filter.In.Values))
 			}
 		case *UInt32Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("reserve_price_block_count", UInt32SliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("below_reserve_block_count", UInt32SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -443,7 +443,7 @@ func BuildListFctBlobFeeDailyQuery(req *ListFctBlobFeeDailyRequest, options ...Q
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "block_count", "reserve_price_block_count", "blob_transaction_count", "blob_count", "sender_count", "min_blob_gas_price", "p50_blob_gas_price", "p95_blob_gas_price", "max_blob_gas_price", "blob_fee", "execution_fee", "p50_fee_cap_headroom", "p05_fee_cap_headroom"}
+		validFields := []string{"updated_date_time", "day_start_date", "block_count", "below_reserve_block_count", "blob_transaction_count", "blob_count", "sender_count", "min_blob_gas_price", "p50_blob_gas_price", "p95_blob_gas_price", "max_blob_gas_price", "blob_fee", "execution_fee", "p50_fee_cap_headroom", "p05_fee_cap_headroom"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -455,7 +455,7 @@ func BuildListFctBlobFeeDailyQuery(req *ListFctBlobFeeDailyRequest, options ...Q
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "reserve_price_block_count", "blob_transaction_count", "blob_count", "sender_count", "min_blob_gas_price", "p50_blob_gas_price", "p95_blob_gas_price", "max_blob_gas_price", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "p50_fee_cap_headroom", "p05_fee_cap_headroom"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "below_reserve_block_count", "blob_transaction_count", "blob_count", "sender_count", "min_blob_gas_price", "p50_blob_gas_price", "p95_blob_gas_price", "max_blob_gas_price", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "p50_fee_cap_headroom", "p05_fee_cap_headroom"}
 
 	return BuildParameterizedQuery("fct_blob_fee_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -475,7 +475,7 @@ func BuildGetFctBlobFeeDailyQuery(req *GetFctBlobFeeDailyRequest, options ...Que
 	orderByClause := " ORDER BY day_start_date"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "reserve_price_block_count", "blob_transaction_count", "blob_count", "sender_count", "min_blob_gas_price", "p50_blob_gas_price", "p95_blob_gas_price", "max_blob_gas_price", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "p50_fee_cap_headroom", "p05_fee_cap_headroom"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "below_reserve_block_count", "blob_transaction_count", "blob_count", "sender_count", "min_blob_gas_price", "p50_blob_gas_price", "p95_blob_gas_price", "max_blob_gas_price", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "p50_fee_cap_headroom", "p05_fee_cap_headroom"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_blob_fee_daily", columns, qb, orderByClause, 1, 0, options...)

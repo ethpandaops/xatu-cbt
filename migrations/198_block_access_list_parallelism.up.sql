@@ -17,7 +17,10 @@ CREATE TABLE int_block_access_list_parallelism_local ON CLUSTER '{cluster}' (
     `bal_item_limit_used` Float64 COMMENT 'bal_items / bal_item_limit' CODEC(ZSTD(1)),
     `dependent_transaction_count` UInt32 COMMENT 'Transactions that write a key an earlier transaction of the block wrote, the coinbase balance left out' CODEC(ZSTD(1)),
     `independent_transaction_share` Float64 COMMENT 'Share of transactions with no write-write conflict with an earlier one, an upper bound because BAL reads are not tied to a transaction' CODEC(ZSTD(1)),
+    `cross_sender_dependent_transaction_count` UInt32 COMMENT 'Dependent transactions, leaving out each transaction''s writes to its own sender''s nonce and balance' CODEC(ZSTD(1)),
+    `cross_sender_independent_transaction_share` Float64 COMMENT 'Share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out' CODEC(ZSTD(1)),
     `hottest_key_writer_count` UInt32 COMMENT 'Most transactions that wrote the same key' CODEC(ZSTD(1)),
+    `hottest_storage_key_writer_count` UInt32 COMMENT 'Most transactions that wrote the same storage slot' CODEC(ZSTD(1)),
     `max_transaction_gas_used` UInt64 COMMENT 'Gas the largest transaction used' CODEC(ZSTD(1)),
     `critical_path_share` Float64 COMMENT 'Largest transaction''s share of the transactions'' gas, so 1 / critical_path_share caps parallel speedup' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
@@ -48,9 +51,11 @@ CREATE TABLE fct_block_access_list_daily_local ON CLUSTER '{cluster}' (
     `avg_independent_transaction_share` Float64 COMMENT 'Average share of transactions with no write-write conflict with an earlier one' CODEC(ZSTD(1)),
     `p50_independent_transaction_share` Float64 COMMENT 'Median share of transactions with no write-write conflict with an earlier one' CODEC(ZSTD(1)),
     `p05_independent_transaction_share` Float64 COMMENT '5th percentile share of transactions with no write-write conflict with an earlier one' CODEC(ZSTD(1)),
+    `p50_cross_sender_independent_transaction_share` Float64 COMMENT 'Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out' CODEC(ZSTD(1)),
     `p50_critical_path_share` Float64 COMMENT 'Median share of block gas taken by the largest transaction' CODEC(ZSTD(1)),
     `p95_critical_path_share` Float64 COMMENT '95th percentile share of block gas taken by the largest transaction' CODEC(ZSTD(1)),
-    `max_hottest_key_writer_count` UInt32 COMMENT 'Most transactions of one block that wrote the same key' CODEC(ZSTD(1))
+    `max_hottest_key_writer_count` UInt32 COMMENT 'Most transactions of one block that wrote the same key' CODEC(ZSTD(1)),
+    `max_hottest_storage_key_writer_count` UInt32 COMMENT 'Most transactions of one block that wrote the same storage slot' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',

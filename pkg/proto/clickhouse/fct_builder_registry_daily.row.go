@@ -15,6 +15,7 @@ type FctBuilderRegistryDailyRow struct {
 	SnapshotEpoch uint32 `ch:"snapshot_epoch" json:"snapshot_epoch"`
 	BuilderCount uint32 `ch:"builder_count" json:"builder_count"`
 	ActiveBuilderCount uint32 `ch:"active_builder_count" json:"active_builder_count"`
+	NewBuilderCount uint32 `ch:"new_builder_count" json:"new_builder_count"`
 	TotalBalance uint64 `ch:"total_balance" json:"total_balance"`
 	ActiveBalance uint64 `ch:"active_balance" json:"active_balance"`
 	DepositCount uint32 `ch:"deposit_count" json:"deposit_count"`
@@ -39,6 +40,7 @@ func (r *FctBuilderRegistryDailyRow) ToProto() *FctBuilderRegistryDaily {
 	p.SnapshotEpoch = r.SnapshotEpoch
 	p.BuilderCount = r.BuilderCount
 	p.ActiveBuilderCount = r.ActiveBuilderCount
+	p.NewBuilderCount = r.NewBuilderCount
 	p.TotalBalance = r.TotalBalance
 	p.ActiveBalance = r.ActiveBalance
 	p.DepositCount = r.DepositCount

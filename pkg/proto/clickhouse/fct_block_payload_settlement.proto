@@ -24,8 +24,8 @@ message FctBlockPayloadSettlement {
   uint32 epoch_start_date_time = 15;
   // The beacon block root
   string block_root = 16;
-  // The winning builder's index, NULL for a self-build
-  google.protobuf.UInt64Value builder_index = 17;
+  // The winning builder's index, 0 for a self-build (see is_self_build)
+  uint64 builder_index = 17;
   // The proposer built the payload itself
   bool is_self_build = 18;
   // The execution block hash the bid committed to
@@ -62,8 +62,8 @@ message ListFctBlockPayloadSettlementRequest {
   UInt32Filter epoch = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
   UInt32Filter epoch_start_date_time = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by builder_index - The winning builder's index, NULL for a self-build (optional)
-  NullableUInt64Filter builder_index = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by builder_index - The winning builder's index, 0 for a self-build (see is_self_build) (optional)
+  UInt64Filter builder_index = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by is_self_build - The proposer built the payload itself (optional)
   BoolFilter is_self_build = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_hash - The execution block hash the bid committed to (optional)

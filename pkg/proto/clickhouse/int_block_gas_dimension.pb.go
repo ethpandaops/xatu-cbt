@@ -51,7 +51,7 @@ type IntBlockGasDimension struct {
 	ReceiptGasUsed uint64 `protobuf:"varint,21,opt,name=receipt_gas_used,json=receiptGasUsed,proto3" json:"receipt_gas_used,omitempty"`
 	// Largest state dimension of one transaction
 	MaxTransactionStateGasUsed uint64 `protobuf:"varint,22,opt,name=max_transaction_state_gas_used,json=maxTransactionStateGasUsed,proto3" json:"max_transaction_state_gas_used,omitempty"`
-	// The dimension that set gas_used: execution or state
+	// The dimension that set gas_used: execution or state, none when no transaction reported a split
 	Bottleneck string `protobuf:"bytes,23,opt,name=bottleneck,proto3" json:"bottleneck,omitempty"`
 	// Every transaction of the block reported both dimensions
 	SplitComplete bool `protobuf:"varint,24,opt,name=split_complete,json=splitComplete,proto3" json:"split_complete,omitempty"`
@@ -253,7 +253,7 @@ type ListIntBlockGasDimensionRequest struct {
 	ReceiptGasUsed *UInt64Filter `protobuf:"bytes,11,opt,name=receipt_gas_used,json=receiptGasUsed,proto3" json:"receipt_gas_used,omitempty"`
 	// Filter by max_transaction_state_gas_used - Largest state dimension of one transaction (optional)
 	MaxTransactionStateGasUsed *UInt64Filter `protobuf:"bytes,12,opt,name=max_transaction_state_gas_used,json=maxTransactionStateGasUsed,proto3" json:"max_transaction_state_gas_used,omitempty"`
-	// Filter by bottleneck - The dimension that set gas_used: execution or state (optional)
+	// Filter by bottleneck - The dimension that set gas_used: execution or state, none when no transaction reported a split (optional)
 	Bottleneck *StringFilter `protobuf:"bytes,13,opt,name=bottleneck,proto3" json:"bottleneck,omitempty"`
 	// Filter by split_complete - Every transaction of the block reported both dimensions (optional)
 	SplitComplete *BoolFilter `protobuf:"bytes,14,opt,name=split_complete,json=splitComplete,proto3" json:"split_complete,omitempty"`

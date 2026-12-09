@@ -18,8 +18,8 @@ message FctBlobFeeDaily {
   string day_start_date = 12;
   // Blocks with blob transactions
   uint32 block_count = 13;
-  // Blocks with blob transactions where the EIP-7918 reserve price condition held
-  uint32 reserve_price_block_count = 14;
+  // Blocks with blob transactions whose blob base fee was below the EIP-7918 reserve price
+  uint32 below_reserve_block_count = 14;
   // Blob transactions
   uint32 blob_transaction_count = 15;
   // Blobs
@@ -53,8 +53,8 @@ message ListFctBlobFeeDailyRequest {
   UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_count - Blocks with blob transactions (optional)
   UInt32Filter block_count = 3 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by reserve_price_block_count - Blocks with blob transactions where the EIP-7918 reserve price condition held (optional)
-  UInt32Filter reserve_price_block_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by below_reserve_block_count - Blocks with blob transactions whose blob base fee was below the EIP-7918 reserve price (optional)
+  UInt32Filter below_reserve_block_count = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by blob_transaction_count - Blob transactions (optional)
   UInt32Filter blob_transaction_count = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by blob_count - Blobs (optional)

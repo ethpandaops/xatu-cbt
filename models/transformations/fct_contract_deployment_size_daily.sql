@@ -28,7 +28,8 @@ dependencies:
 -- factory_deployment_count counts contracts created by another contract (CREATE or CREATE2 inside a call).
 --
 -- The block range is widened to the whole days it touches, so the day at the head is rewritten with its later
--- blocks and the ReplacingMergeTree keeps the latest row.
+-- blocks and the ReplacingMergeTree keeps the latest row. int_execution_block_by_date finds the blocks of
+-- those days.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     day_bounds AS (
@@ -44,8 +45,8 @@ WITH
             block_number,
             toDate(block_date_time) AS day_start_date
         FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
-        WHERE block_number BETWEEN {{ .bounds.start }} - 7200 AND {{ .bounds.end }} + 7200
-            AND toDate(block_date_time) BETWEEN (SELECT min_day FROM day_bounds) AND (SELECT max_day FROM day_bounds)
+        WHERE block_date_time >= (SELECT min_day FROM day_bounds)
+            AND block_date_time < (SELECT max_day FROM day_bounds) + INTERVAL 1 DAY
     ),
     contracts AS (
         SELECT

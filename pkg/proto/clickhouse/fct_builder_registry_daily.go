@@ -174,6 +174,36 @@ func BuildListFctBuilderRegistryDailyQuery(req *ListFctBuilderRegistryDailyReque
 		}
 	}
 
+	// Add filter for column: new_builder_count
+	if req.NewBuilderCount != nil {
+		switch filter := req.NewBuilderCount.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("new_builder_count", "=", filter.Eq)
+		case *UInt32Filter_Ne:
+			qb.AddCondition("new_builder_count", "!=", filter.Ne)
+		case *UInt32Filter_Lt:
+			qb.AddCondition("new_builder_count", "<", filter.Lt)
+		case *UInt32Filter_Lte:
+			qb.AddCondition("new_builder_count", "<=", filter.Lte)
+		case *UInt32Filter_Gt:
+			qb.AddCondition("new_builder_count", ">", filter.Gt)
+		case *UInt32Filter_Gte:
+			qb.AddCondition("new_builder_count", ">=", filter.Gte)
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("new_builder_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("new_builder_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("new_builder_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: total_balance
 	if req.TotalBalance != nil {
 		switch filter := req.TotalBalance.Filter.(type) {
@@ -439,7 +469,7 @@ func BuildListFctBuilderRegistryDailyQuery(req *ListFctBuilderRegistryDailyReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "snapshot_epoch", "builder_count", "active_builder_count", "total_balance", "active_balance", "deposit_count", "deposit_amount", "exit_request_count", "blocks_won", "winning_builder_count", "won_bid_value"}
+		validFields := []string{"updated_date_time", "day_start_date", "snapshot_epoch", "builder_count", "active_builder_count", "new_builder_count", "total_balance", "active_balance", "deposit_count", "deposit_amount", "exit_request_count", "blocks_won", "winning_builder_count", "won_bid_value"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -451,7 +481,7 @@ func BuildListFctBuilderRegistryDailyQuery(req *ListFctBuilderRegistryDailyReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "snapshot_epoch", "builder_count", "active_builder_count", "total_balance", "active_balance", "deposit_count", "deposit_amount", "exit_request_count", "blocks_won", "winning_builder_count", "toString(`won_bid_value`) AS `won_bid_value`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "snapshot_epoch", "builder_count", "active_builder_count", "new_builder_count", "total_balance", "active_balance", "deposit_count", "deposit_amount", "exit_request_count", "blocks_won", "winning_builder_count", "toString(`won_bid_value`) AS `won_bid_value`"}
 
 	return BuildParameterizedQuery("fct_builder_registry_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -471,7 +501,7 @@ func BuildGetFctBuilderRegistryDailyQuery(req *GetFctBuilderRegistryDailyRequest
 	orderByClause := " ORDER BY day_start_date"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "snapshot_epoch", "builder_count", "active_builder_count", "total_balance", "active_balance", "deposit_count", "deposit_amount", "exit_request_count", "blocks_won", "winning_builder_count", "toString(`won_bid_value`) AS `won_bid_value`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "snapshot_epoch", "builder_count", "active_builder_count", "new_builder_count", "total_balance", "active_balance", "deposit_count", "deposit_amount", "exit_request_count", "blocks_won", "winning_builder_count", "toString(`won_bid_value`) AS `won_bid_value`"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_builder_registry_daily", columns, qb, orderByClause, 1, 0, options...)

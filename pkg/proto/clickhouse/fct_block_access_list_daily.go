@@ -362,6 +362,8 @@ func BuildListFctBlockAccessListDailyQuery(req *ListFctBlockAccessListDailyReque
 
 	// Add filter for column: p05_independent_transaction_share
 
+	// Add filter for column: p50_cross_sender_independent_transaction_share
+
 	// Add filter for column: p50_critical_path_share
 
 	// Add filter for column: p95_critical_path_share
@@ -396,6 +398,36 @@ func BuildListFctBlockAccessListDailyQuery(req *ListFctBlockAccessListDailyReque
 		}
 	}
 
+	// Add filter for column: max_hottest_storage_key_writer_count
+	if req.MaxHottestStorageKeyWriterCount != nil {
+		switch filter := req.MaxHottestStorageKeyWriterCount.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("max_hottest_storage_key_writer_count", "=", filter.Eq)
+		case *UInt32Filter_Ne:
+			qb.AddCondition("max_hottest_storage_key_writer_count", "!=", filter.Ne)
+		case *UInt32Filter_Lt:
+			qb.AddCondition("max_hottest_storage_key_writer_count", "<", filter.Lt)
+		case *UInt32Filter_Lte:
+			qb.AddCondition("max_hottest_storage_key_writer_count", "<=", filter.Lte)
+		case *UInt32Filter_Gt:
+			qb.AddCondition("max_hottest_storage_key_writer_count", ">", filter.Gt)
+		case *UInt32Filter_Gte:
+			qb.AddCondition("max_hottest_storage_key_writer_count", ">=", filter.Gte)
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("max_hottest_storage_key_writer_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("max_hottest_storage_key_writer_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("max_hottest_storage_key_writer_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -421,7 +453,7 @@ func BuildListFctBlockAccessListDailyQuery(req *ListFctBlockAccessListDailyReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "block_count", "transaction_count", "avg_bal_items", "p50_bal_items", "p95_bal_items", "max_bal_items", "max_bal_item_limit_used", "avg_account_count", "avg_storage_slot_changed_count", "avg_storage_read_count", "avg_independent_transaction_share", "p50_independent_transaction_share", "p05_independent_transaction_share", "p50_critical_path_share", "p95_critical_path_share", "max_hottest_key_writer_count"}
+		validFields := []string{"updated_date_time", "day_start_date", "block_count", "transaction_count", "avg_bal_items", "p50_bal_items", "p95_bal_items", "max_bal_items", "max_bal_item_limit_used", "avg_account_count", "avg_storage_slot_changed_count", "avg_storage_read_count", "avg_independent_transaction_share", "p50_independent_transaction_share", "p05_independent_transaction_share", "p50_cross_sender_independent_transaction_share", "p50_critical_path_share", "p95_critical_path_share", "max_hottest_key_writer_count", "max_hottest_storage_key_writer_count"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -433,7 +465,7 @@ func BuildListFctBlockAccessListDailyQuery(req *ListFctBlockAccessListDailyReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "transaction_count", "avg_bal_items", "p50_bal_items", "p95_bal_items", "max_bal_items", "max_bal_item_limit_used", "avg_account_count", "avg_storage_slot_changed_count", "avg_storage_read_count", "avg_independent_transaction_share", "p50_independent_transaction_share", "p05_independent_transaction_share", "p50_critical_path_share", "p95_critical_path_share", "max_hottest_key_writer_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "transaction_count", "avg_bal_items", "p50_bal_items", "p95_bal_items", "max_bal_items", "max_bal_item_limit_used", "avg_account_count", "avg_storage_slot_changed_count", "avg_storage_read_count", "avg_independent_transaction_share", "p50_independent_transaction_share", "p05_independent_transaction_share", "p50_cross_sender_independent_transaction_share", "p50_critical_path_share", "p95_critical_path_share", "max_hottest_key_writer_count", "max_hottest_storage_key_writer_count"}
 
 	return BuildParameterizedQuery("fct_block_access_list_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -453,7 +485,7 @@ func BuildGetFctBlockAccessListDailyQuery(req *GetFctBlockAccessListDailyRequest
 	orderByClause := " ORDER BY day_start_date"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "transaction_count", "avg_bal_items", "p50_bal_items", "p95_bal_items", "max_bal_items", "max_bal_item_limit_used", "avg_account_count", "avg_storage_slot_changed_count", "avg_storage_read_count", "avg_independent_transaction_share", "p50_independent_transaction_share", "p05_independent_transaction_share", "p50_critical_path_share", "p95_critical_path_share", "max_hottest_key_writer_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "block_count", "transaction_count", "avg_bal_items", "p50_bal_items", "p95_bal_items", "max_bal_items", "max_bal_item_limit_used", "avg_account_count", "avg_storage_slot_changed_count", "avg_storage_read_count", "avg_independent_transaction_share", "p50_independent_transaction_share", "p05_independent_transaction_share", "p50_cross_sender_independent_transaction_share", "p50_critical_path_share", "p95_critical_path_share", "max_hottest_key_writer_count", "max_hottest_storage_key_writer_count"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_access_list_daily", columns, qb, orderByClause, 1, 0, options...)

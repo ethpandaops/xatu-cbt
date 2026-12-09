@@ -17,6 +17,7 @@ tags:
   - size
 dependencies:
   - "{{external}}.canonical_execution_block"
+  - "{{transformation}}.int_execution_block_by_date"
 ---
 -- Daily RLP size of execution blocks against the EIP-7934 cap, as gas limits rise.
 --
@@ -25,18 +26,25 @@ dependencies:
 -- collects it from v2.2.0, so blocks collected before that have none.
 --
 -- The block range is widened to the whole days it touches, so the day at the head is rewritten with its later
--- blocks and the ReplacingMergeTree keeps the latest row. A day holds at most 7200 blocks, which bounds the
--- block numbers read around the range.
+-- blocks and the ReplacingMergeTree keeps the latest row. int_execution_block_by_date finds the blocks of
+-- those days.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     day_bounds AS (
         SELECT
             toDate(min(block_date_time)) AS min_day,
             toDate(max(block_date_time)) AS max_day
-        FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
+        FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
-            AND meta_network_name = '{{ .env.NETWORK }}'
             AND block_number > 0
+    ),
+    block_range AS (
+        SELECT
+            min(block_number) AS min_block,
+            max(block_number) AS max_block
+        FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
+        WHERE block_date_time >= (SELECT min_day FROM day_bounds)
+            AND block_date_time < (SELECT max_day FROM day_bounds) + INTERVAL 1 DAY
     ),
     blocks AS (
         SELECT
@@ -44,9 +52,8 @@ WITH
             assumeNotNull(size) AS size,
             gas_used
         FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
-        WHERE block_number BETWEEN {{ .bounds.start }} - 7200 AND {{ .bounds.end }} + 7200
+        WHERE block_number BETWEEN (SELECT min_block FROM block_range) AND (SELECT max_block FROM block_range)
             AND meta_network_name = '{{ .env.NETWORK }}'
-            AND toDate(block_date_time) BETWEEN (SELECT min_day FROM day_bounds) AND (SELECT max_day FROM day_bounds)
             AND size IS NOT NULL
     )
 SELECT

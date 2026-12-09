@@ -8,8 +8,8 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 10s"
-  backfill: "@every 30s"
+  forwardfill: "@every 1m"
+  backfill: "@every 1m"
 tags:
   - execution
   - gas
@@ -27,13 +27,43 @@ dependencies:
 -- state-gas utilisation against its target can be read, the evidence the Hegota decision on recalibrating
 -- the cost per state byte (EIP-8368 or EIP-8372) waits on.
 --
--- A block with no transaction carrying the split is left out: it is before the fork, or the node that
--- traced it did not report the EIP-8037 fields. header_reconciles is only checked when every transaction of
--- the block reported a split, because sum() skips NULLs and a missing row would look like a mismatch.
+-- Every block with rows in canonical_execution_transaction_gas has a row here. split_transaction_count counts
+-- the rows that carry both dimensions: none before the fork, and none when the tracing node did not report the
+-- EIP-8037 fields, which some clients don't. bottleneck is 'none' for such a block, and the hourly and daily
+-- models count it apart rather than average it in. header_reconciles is only checked when every row of the
+-- block carries a split, because sum() skips NULLs and a missing value would look like a mismatch.
 --
 -- state_bytes divides the state gas by the EIP-8037 cost per state byte (1530), so it is the number of new
 -- state bytes the block paid for: 120 per new account, 64 per new storage slot, the code bytes of a deployment
 -- and 23 per new EIP-7702 delegation.
+--
+-- The external models only report their min and max block, and Cannon can still be writing between them,
+-- e.g. while it backfills. CBT never goes back to a processed range, so this first statement fails the task,
+-- and CBT retries it, while a block from the first one with gas rows in the range onwards used gas but has no
+-- gas rows yet.
+SELECT throwIf(
+    (
+        SELECT count()
+        FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
+        WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+            AND meta_network_name = '{{ .env.NETWORK }}'
+            AND gas_used > 0
+            AND block_number >= (
+                SELECT min(block_number)
+                FROM {{ index .dep "{{external}}" "canonical_execution_transaction_gas" "helpers" "from" }}
+                WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                    AND meta_network_name = '{{ .env.NETWORK }}'
+            )
+            AND block_number GLOBAL NOT IN (
+                SELECT block_number
+                FROM {{ index .dep "{{external}}" "canonical_execution_transaction_gas" "helpers" "from" }}
+                WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                    AND meta_network_name = '{{ .env.NETWORK }}'
+            )
+    ) > 0,
+    'canonical_execution_transaction_gas has a hole in this range, waiting for Cannon to write it'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     transaction_dimensions AS (
@@ -50,7 +80,6 @@ WITH
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
             AND meta_network_name = '{{ .env.NETWORK }}'
         GROUP BY block_number
-        HAVING split_transaction_count > 0
     ),
     blocks AS (
         SELECT
@@ -75,8 +104,8 @@ SELECT
     d.execution_gas_refund_sum AS execution_gas_refund,
     d.receipt_gas_sum AS receipt_gas_used,
     d.max_state_gas AS max_transaction_state_gas_used,
-    if(d.state_gas_sum > d.execution_gas_sum, 'state', 'execution') AS bottleneck,
-    d.split_transaction_count = d.transaction_count AS split_complete,
+    multiIf(d.split_transaction_count = 0, 'none', d.state_gas_sum > d.execution_gas_sum, 'state', 'execution') AS bottleneck,
+    d.split_transaction_count > 0 AND d.split_transaction_count = d.transaction_count AS split_complete,
     split_complete AND b.gas_used = greatest(d.execution_gas_sum, d.state_gas_sum) AS header_reconciles,
     round(d.execution_gas_sum / (b.gas_limit / 2), 6) AS execution_target_utilisation,
     round(d.state_gas_sum / (b.gas_limit / 2), 6) AS state_target_utilisation,

@@ -25,9 +25,11 @@ type FctBlockAccessListDailyRow struct {
 	AvgIndependentTransactionShare float64 `ch:"avg_independent_transaction_share" json:"avg_independent_transaction_share"`
 	P50IndependentTransactionShare float64 `ch:"p50_independent_transaction_share" json:"p50_independent_transaction_share"`
 	P05IndependentTransactionShare float64 `ch:"p05_independent_transaction_share" json:"p05_independent_transaction_share"`
+	P50CrossSenderIndependentTransactionShare float64 `ch:"p50_cross_sender_independent_transaction_share" json:"p50_cross_sender_independent_transaction_share"`
 	P50CriticalPathShare float64 `ch:"p50_critical_path_share" json:"p50_critical_path_share"`
 	P95CriticalPathShare float64 `ch:"p95_critical_path_share" json:"p95_critical_path_share"`
 	MaxHottestKeyWriterCount uint32 `ch:"max_hottest_key_writer_count" json:"max_hottest_key_writer_count"`
+	MaxHottestStorageKeyWriterCount uint32 `ch:"max_hottest_storage_key_writer_count" json:"max_hottest_storage_key_writer_count"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -54,8 +56,10 @@ func (r *FctBlockAccessListDailyRow) ToProto() *FctBlockAccessListDaily {
 	p.AvgIndependentTransactionShare = r.AvgIndependentTransactionShare
 	p.P50IndependentTransactionShare = r.P50IndependentTransactionShare
 	p.P05IndependentTransactionShare = r.P05IndependentTransactionShare
+	p.P50CrossSenderIndependentTransactionShare = r.P50CrossSenderIndependentTransactionShare
 	p.P50CriticalPathShare = r.P50CriticalPathShare
 	p.P95CriticalPathShare = r.P95CriticalPathShare
 	p.MaxHottestKeyWriterCount = r.MaxHottestKeyWriterCount
+	p.MaxHottestStorageKeyWriterCount = r.MaxHottestStorageKeyWriterCount
 	return p
 }

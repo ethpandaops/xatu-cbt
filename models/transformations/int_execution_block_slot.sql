@@ -31,10 +31,7 @@ SELECT
     block_number,
     block_hash,
     block_date_time,
-    assumeNotNull(slot_number) AS slot,
-    size,
-    gas_used,
-    gas_limit
+    assumeNotNull(slot_number) AS slot
 FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
 WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND meta_network_name = '{{ .env.NETWORK }}'

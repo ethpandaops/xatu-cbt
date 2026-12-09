@@ -39,8 +39,8 @@ message IntTransactionBlobFee {
   string execution_fee = 24;
   // The block's execution base fee, in wei
   uint64 base_fee_per_gas = 25;
-  // 2^13 x base_fee_per_gas > 2^17 x blob_gas_price, the EIP-7918 condition that pins the blob base fee to the execution base fee
-  bool reserve_price_binding = 26;
+  // 2^13 x base_fee_per_gas > 2^17 x blob_gas_price: the blob base fee is below the EIP-7918 reserve price, so the next block's excess blob gas stops falling
+  bool blob_fee_below_reserve = 26;
 }
 
 // Request for listing int_transaction_blob_fee records
@@ -77,8 +77,8 @@ message ListIntTransactionBlobFeeRequest {
   StringFilter execution_fee = 14;
   // Filter by base_fee_per_gas - The block's execution base fee, in wei (optional)
   UInt64Filter base_fee_per_gas = 15;
-  // Filter by reserve_price_binding - 2^13 x base_fee_per_gas > 2^17 x blob_gas_price, the EIP-7918 condition that pins the blob base fee to the execution base fee (optional)
-  BoolFilter reserve_price_binding = 16;
+  // Filter by blob_fee_below_reserve - 2^13 x base_fee_per_gas > 2^17 x blob_gas_price: the blob base fee is below the EIP-7918 reserve price, so the next block's excess blob gas stops falling (optional)
+  BoolFilter blob_fee_below_reserve = 16;
 
   // The maximum number of int_transaction_blob_fee to return.
   // If unspecified, at most 100 items will be returned.

@@ -8,7 +8,7 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 10s"
+  forwardfill: "@every 5m"
   backfill: "@every 30s"
 tags:
   - execution
@@ -23,6 +23,9 @@ dependencies:
 -- Re-signing the delegate an account already has leaves its code unchanged, so it has no code diff and no row
 -- here. canonical_execution_code_diffs holds each account once per transaction with its code before and after,
 -- so several authorisations for one account in one transaction show as their net effect.
+--
+-- canonical_execution_code_diffs only has rows where code changed, so a block without one is not a hole and
+-- no completeness check fits it. Holes Cannon leaves while it backfills show up as missing delegations.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     (code) -> startsWith(lower(code), '0xef0100') AND length(code) = 48 AS is_delegation,

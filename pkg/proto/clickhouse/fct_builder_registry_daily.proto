@@ -21,22 +21,24 @@ message FctBuilderRegistryDaily {
   uint32 builder_count = 14;
   // Active builders
   uint32 active_builder_count = 15;
+  // Builders in the snapshot whose deposit epoch falls in the day
+  uint32 new_builder_count = 16;
   // Builder balances, in Gwei
-  uint64 total_balance = 16;
+  uint64 total_balance = 17;
   // Active builder balances, in Gwei
-  uint64 active_balance = 17;
-  // EIP-8282 builder deposits in the day's blocks
-  uint32 deposit_count = 18;
+  uint64 active_balance = 18;
+  // EIP-8282 builder deposits, top-ups included, applied by the day's blocks
+  uint32 deposit_count = 19;
   // Builder deposit amounts, in Gwei
-  uint64 deposit_amount = 19;
-  // EIP-8282 builder exit requests in the day's blocks
-  uint32 exit_request_count = 20;
+  uint64 deposit_amount = 20;
+  // EIP-8282 builder exit requests applied by the day's blocks
+  uint32 exit_request_count = 21;
   // Canonical blocks won by a builder, self-builds left out
-  uint32 blocks_won = 21;
+  uint32 blocks_won = 22;
   // Distinct builders that won a block
-  uint32 winning_builder_count = 22;
+  uint32 winning_builder_count = 23;
   // Sum of the winning builder bids, in wei
-  string won_bid_value = 23;
+  string won_bid_value = 24;
 }
 
 // Request for listing fct_builder_registry_daily records
@@ -52,34 +54,36 @@ message ListFctBuilderRegistryDailyRequest {
   UInt32Filter builder_count = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by active_builder_count - Active builders (optional)
   UInt32Filter active_builder_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by new_builder_count - Builders in the snapshot whose deposit epoch falls in the day (optional)
+  UInt32Filter new_builder_count = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by total_balance - Builder balances, in Gwei (optional)
-  UInt64Filter total_balance = 6 [(google.api.field_behavior) = OPTIONAL];
+  UInt64Filter total_balance = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by active_balance - Active builder balances, in Gwei (optional)
-  UInt64Filter active_balance = 7 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by deposit_count - EIP-8282 builder deposits in the day's blocks (optional)
-  UInt32Filter deposit_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  UInt64Filter active_balance = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by deposit_count - EIP-8282 builder deposits, top-ups included, applied by the day's blocks (optional)
+  UInt32Filter deposit_count = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by deposit_amount - Builder deposit amounts, in Gwei (optional)
-  UInt64Filter deposit_amount = 9 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by exit_request_count - EIP-8282 builder exit requests in the day's blocks (optional)
-  UInt32Filter exit_request_count = 10 [(google.api.field_behavior) = OPTIONAL];
+  UInt64Filter deposit_amount = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by exit_request_count - EIP-8282 builder exit requests applied by the day's blocks (optional)
+  UInt32Filter exit_request_count = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by blocks_won - Canonical blocks won by a builder, self-builds left out (optional)
-  UInt32Filter blocks_won = 11 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter blocks_won = 12 [(google.api.field_behavior) = OPTIONAL];
   // Filter by winning_builder_count - Distinct builders that won a block (optional)
-  UInt32Filter winning_builder_count = 12 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter winning_builder_count = 13 [(google.api.field_behavior) = OPTIONAL];
   // Filter by won_bid_value - Sum of the winning builder bids, in wei (optional)
-  StringFilter won_bid_value = 13 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter won_bid_value = 14 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_builder_registry_daily to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 14 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 15 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctBuilderRegistryDaily` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 15 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 16 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 16 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 17 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_builder_registry_daily records

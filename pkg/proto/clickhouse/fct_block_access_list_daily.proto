@@ -42,12 +42,16 @@ message FctBlockAccessListDaily {
   double p50_independent_transaction_share = 24;
   // 5th percentile share of transactions with no write-write conflict with an earlier one
   double p05_independent_transaction_share = 25;
+  // Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out
+  double p50_cross_sender_independent_transaction_share = 26;
   // Median share of block gas taken by the largest transaction
-  double p50_critical_path_share = 26;
+  double p50_critical_path_share = 27;
   // 95th percentile share of block gas taken by the largest transaction
-  double p95_critical_path_share = 27;
+  double p95_critical_path_share = 28;
   // Most transactions of one block that wrote the same key
-  uint32 max_hottest_key_writer_count = 28;
+  uint32 max_hottest_key_writer_count = 29;
+  // Most transactions of one block that wrote the same storage slot
+  uint32 max_hottest_storage_key_writer_count = 30;
 }
 
 // Request for listing fct_block_access_list_daily records
@@ -83,24 +87,28 @@ message ListFctBlockAccessListDailyRequest {
   google.protobuf.DoubleValue p50_independent_transaction_share = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by p05_independent_transaction_share - 5th percentile share of transactions with no write-write conflict with an earlier one (optional)
   google.protobuf.DoubleValue p05_independent_transaction_share = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_cross_sender_independent_transaction_share - Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out (optional)
+  google.protobuf.DoubleValue p50_cross_sender_independent_transaction_share = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by p50_critical_path_share - Median share of block gas taken by the largest transaction (optional)
-  google.protobuf.DoubleValue p50_critical_path_share = 16 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.DoubleValue p50_critical_path_share = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by p95_critical_path_share - 95th percentile share of block gas taken by the largest transaction (optional)
-  google.protobuf.DoubleValue p95_critical_path_share = 17 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.DoubleValue p95_critical_path_share = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by max_hottest_key_writer_count - Most transactions of one block that wrote the same key (optional)
-  UInt32Filter max_hottest_key_writer_count = 18 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter max_hottest_key_writer_count = 19 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_hottest_storage_key_writer_count - Most transactions of one block that wrote the same storage slot (optional)
+  UInt32Filter max_hottest_storage_key_writer_count = 20 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_block_access_list_daily to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 19 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 21 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctBlockAccessListDaily` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 20 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 22 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 21 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 23 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_block_access_list_daily records

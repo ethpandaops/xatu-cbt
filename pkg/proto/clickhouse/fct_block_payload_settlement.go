@@ -223,32 +223,28 @@ func BuildListFctBlockPayloadSettlementQuery(req *ListFctBlockPayloadSettlementR
 	// Add filter for column: builder_index
 	if req.BuilderIndex != nil {
 		switch filter := req.BuilderIndex.Filter.(type) {
-		case *NullableUInt64Filter_Eq:
+		case *UInt64Filter_Eq:
 			qb.AddCondition("builder_index", "=", filter.Eq)
-		case *NullableUInt64Filter_Ne:
+		case *UInt64Filter_Ne:
 			qb.AddCondition("builder_index", "!=", filter.Ne)
-		case *NullableUInt64Filter_Lt:
+		case *UInt64Filter_Lt:
 			qb.AddCondition("builder_index", "<", filter.Lt)
-		case *NullableUInt64Filter_Lte:
+		case *UInt64Filter_Lte:
 			qb.AddCondition("builder_index", "<=", filter.Lte)
-		case *NullableUInt64Filter_Gt:
+		case *UInt64Filter_Gt:
 			qb.AddCondition("builder_index", ">", filter.Gt)
-		case *NullableUInt64Filter_Gte:
+		case *UInt64Filter_Gte:
 			qb.AddCondition("builder_index", ">=", filter.Gte)
-		case *NullableUInt64Filter_Between:
+		case *UInt64Filter_Between:
 			qb.AddBetweenCondition("builder_index", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt64Filter_In:
+		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("builder_index", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableUInt64Filter_NotIn:
+		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("builder_index", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableUInt64Filter_IsNull:
-			qb.AddIsNullCondition("builder_index")
-		case *NullableUInt64Filter_IsNotNull:
-			qb.AddIsNotNullCondition("builder_index")
 		default:
 			// Unsupported filter type
 		}

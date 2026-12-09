@@ -465,7 +465,7 @@ func BuildListFctBuilderPerformanceDailyQuery(req *ListFctBuilderPerformanceDail
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY day_start_date" + ", builder_index"
+		orderByClause = " ORDER BY day_start_date" + ", is_self_build" + ", builder_index"
 	}
 
 	// Build column list
@@ -486,7 +486,7 @@ func BuildGetFctBuilderPerformanceDailyQuery(req *GetFctBuilderPerformanceDailyR
 	qb.AddCondition("day_start_date", "=", req.DayStartDate)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY day_start_date, builder_index"
+	orderByClause := " ORDER BY day_start_date, is_self_build, builder_index"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "builder_index", "is_self_build", "blocks_won", "delivered_count", "withheld_count", "paid_count", "unpaid_count", "toString(`value`) AS `value`", "toString(`paid_value`) AS `paid_value`", "toString(`unpaid_value`) AS `unpaid_value`", "toString(`execution_payment`) AS `execution_payment`", "avg_settlement_delay_slots", "max_settlement_delay_slots"}

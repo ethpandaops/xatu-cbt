@@ -28,7 +28,10 @@ type IntBlockAccessListParallelismRow struct {
 	BalItemLimitUsed float64 `ch:"bal_item_limit_used" json:"bal_item_limit_used"`
 	DependentTransactionCount uint32 `ch:"dependent_transaction_count" json:"dependent_transaction_count"`
 	IndependentTransactionShare float64 `ch:"independent_transaction_share" json:"independent_transaction_share"`
+	CrossSenderDependentTransactionCount uint32 `ch:"cross_sender_dependent_transaction_count" json:"cross_sender_dependent_transaction_count"`
+	CrossSenderIndependentTransactionShare float64 `ch:"cross_sender_independent_transaction_share" json:"cross_sender_independent_transaction_share"`
 	HottestKeyWriterCount uint32 `ch:"hottest_key_writer_count" json:"hottest_key_writer_count"`
+	HottestStorageKeyWriterCount uint32 `ch:"hottest_storage_key_writer_count" json:"hottest_storage_key_writer_count"`
 	MaxTransactionGasUsed uint64 `ch:"max_transaction_gas_used" json:"max_transaction_gas_used"`
 	CriticalPathShare float64 `ch:"critical_path_share" json:"critical_path_share"`
 }
@@ -60,7 +63,10 @@ func (r *IntBlockAccessListParallelismRow) ToProto() *IntBlockAccessListParallel
 	p.BalItemLimitUsed = r.BalItemLimitUsed
 	p.DependentTransactionCount = r.DependentTransactionCount
 	p.IndependentTransactionShare = r.IndependentTransactionShare
+	p.CrossSenderDependentTransactionCount = r.CrossSenderDependentTransactionCount
+	p.CrossSenderIndependentTransactionShare = r.CrossSenderIndependentTransactionShare
 	p.HottestKeyWriterCount = r.HottestKeyWriterCount
+	p.HottestStorageKeyWriterCount = r.HottestStorageKeyWriterCount
 	p.MaxTransactionGasUsed = r.MaxTransactionGasUsed
 	p.CriticalPathShare = r.CriticalPathShare
 	return p

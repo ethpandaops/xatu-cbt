@@ -25,7 +25,8 @@ dependencies:
 -- The zero address is the delegate of a clear: its authorisation_count counts clears signed, and
 -- delegations_cleared on other delegates counts the accounts that cleared away from them.
 -- delegations_added counts accounts that now delegate to the contract, by a set or by a replace from another
--- delegate, and delegations_removed counts accounts that moved away from it.
+-- delegate, and delegations_removed counts accounts that moved away from it. authority_count leaves out an
+-- authorisation whose signature did not recover, which xatu stores with an empty authority.
 --
 -- The block range is widened to the whole days it touches, so the day at the head is rewritten with its later
 -- blocks and the ReplacingMergeTree keeps the latest row.
@@ -44,15 +45,15 @@ WITH
             block_number,
             toDate(block_date_time) AS day_start_date
         FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
-        WHERE block_number BETWEEN {{ .bounds.start }} - 7200 AND {{ .bounds.end }} + 7200
-            AND toDate(block_date_time) BETWEEN (SELECT min_day FROM day_bounds) AND (SELECT max_day FROM day_bounds)
+        WHERE block_date_time >= (SELECT min_day FROM day_bounds)
+            AND block_date_time < (SELECT max_day FROM day_bounds) + INTERVAL 1 DAY
     ),
     intents AS (
         SELECT
             d.day_start_date AS day_start_date,
             a.delegate AS delegate,
             toUInt32(count()) AS authorization_count,
-            toUInt32(uniqExact(a.authority)) AS authority_count,
+            toUInt32(uniqExactIf(a.authority, a.authority != '')) AS authority_count,
             toUInt32(uniqExact(a.transaction_hash)) AS transaction_count
         FROM {{ index .dep "{{transformation}}" "int_transaction_authorization" "helpers" "from" }} AS a FINAL
         GLOBAL INNER JOIN days AS d ON d.block_number = a.block_number
@@ -69,12 +70,12 @@ WITH
         FROM (
             SELECT block_number, assumeNotNull(delegate) AS delegate, 1 AS added, 0 AS removed, 0 AS cleared
             FROM {{ index .dep "{{transformation}}" "int_account_delegation" "helpers" "from" }} FINAL
-            WHERE block_number BETWEEN {{ .bounds.start }} - 7200 AND {{ .bounds.end }} + 7200
+            WHERE block_number BETWEEN (SELECT min(block_number) FROM days) AND (SELECT max(block_number) FROM days)
                 AND delegate IS NOT NULL
             UNION ALL
             SELECT block_number, assumeNotNull(previous_delegate) AS delegate, 0 AS added, 1 AS removed, toUInt8(change = 'clear') AS cleared
             FROM {{ index .dep "{{transformation}}" "int_account_delegation" "helpers" "from" }} FINAL
-            WHERE block_number BETWEEN {{ .bounds.start }} - 7200 AND {{ .bounds.end }} + 7200
+            WHERE block_number BETWEEN (SELECT min(block_number) FROM days) AND (SELECT max(block_number) FROM days)
                 AND previous_delegate IS NOT NULL
         ) AS e
         GLOBAL INNER JOIN days AS d ON d.block_number = e.block_number

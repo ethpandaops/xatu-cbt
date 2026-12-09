@@ -14,7 +14,7 @@ CREATE TABLE int_transaction_blob_fee_local ON CLUSTER '{cluster}' (
     `blob_fee` UInt256 COMMENT 'blob_gas_used x blob_gas_price, in wei' CODEC(ZSTD(1)),
     `execution_fee` UInt256 COMMENT 'gas_used x effective_gas_price, in wei' CODEC(ZSTD(1)),
     `base_fee_per_gas` UInt64 COMMENT 'The block''s execution base fee, in wei' CODEC(ZSTD(1)),
-    `reserve_price_binding` Bool COMMENT '2^13 x base_fee_per_gas > 2^17 x blob_gas_price, the EIP-7918 condition that pins the blob base fee to the execution base fee' CODEC(ZSTD(1))
+    `blob_fee_below_reserve` Bool COMMENT '2^13 x base_fee_per_gas > 2^17 x blob_gas_price: the blob base fee is below the EIP-7918 reserve price, so the next block''s excess blob gas stops falling' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
@@ -31,7 +31,7 @@ CREATE TABLE fct_blob_fee_daily_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `day_start_date` Date COMMENT 'The day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
     `block_count` UInt32 COMMENT 'Blocks with blob transactions' CODEC(ZSTD(1)),
-    `reserve_price_block_count` UInt32 COMMENT 'Blocks with blob transactions where the EIP-7918 reserve price condition held' CODEC(ZSTD(1)),
+    `below_reserve_block_count` UInt32 COMMENT 'Blocks with blob transactions whose blob base fee was below the EIP-7918 reserve price' CODEC(ZSTD(1)),
     `blob_transaction_count` UInt32 COMMENT 'Blob transactions' CODEC(ZSTD(1)),
     `blob_count` UInt64 COMMENT 'Blobs' CODEC(ZSTD(1)),
     `sender_count` UInt32 COMMENT 'Distinct blob senders' CODEC(ZSTD(1)),

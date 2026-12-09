@@ -516,6 +516,38 @@ func BuildListIntBlockAccessListParallelismQuery(req *ListIntBlockAccessListPara
 
 	// Add filter for column: independent_transaction_share
 
+	// Add filter for column: cross_sender_dependent_transaction_count
+	if req.CrossSenderDependentTransactionCount != nil {
+		switch filter := req.CrossSenderDependentTransactionCount.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("cross_sender_dependent_transaction_count", "=", filter.Eq)
+		case *UInt32Filter_Ne:
+			qb.AddCondition("cross_sender_dependent_transaction_count", "!=", filter.Ne)
+		case *UInt32Filter_Lt:
+			qb.AddCondition("cross_sender_dependent_transaction_count", "<", filter.Lt)
+		case *UInt32Filter_Lte:
+			qb.AddCondition("cross_sender_dependent_transaction_count", "<=", filter.Lte)
+		case *UInt32Filter_Gt:
+			qb.AddCondition("cross_sender_dependent_transaction_count", ">", filter.Gt)
+		case *UInt32Filter_Gte:
+			qb.AddCondition("cross_sender_dependent_transaction_count", ">=", filter.Gte)
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("cross_sender_dependent_transaction_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("cross_sender_dependent_transaction_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("cross_sender_dependent_transaction_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: cross_sender_independent_transaction_share
+
 	// Add filter for column: hottest_key_writer_count
 	if req.HottestKeyWriterCount != nil {
 		switch filter := req.HottestKeyWriterCount.Filter.(type) {
@@ -540,6 +572,36 @@ func BuildListIntBlockAccessListParallelismQuery(req *ListIntBlockAccessListPara
 		case *UInt32Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("hottest_key_writer_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: hottest_storage_key_writer_count
+	if req.HottestStorageKeyWriterCount != nil {
+		switch filter := req.HottestStorageKeyWriterCount.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("hottest_storage_key_writer_count", "=", filter.Eq)
+		case *UInt32Filter_Ne:
+			qb.AddCondition("hottest_storage_key_writer_count", "!=", filter.Ne)
+		case *UInt32Filter_Lt:
+			qb.AddCondition("hottest_storage_key_writer_count", "<", filter.Lt)
+		case *UInt32Filter_Lte:
+			qb.AddCondition("hottest_storage_key_writer_count", "<=", filter.Lte)
+		case *UInt32Filter_Gt:
+			qb.AddCondition("hottest_storage_key_writer_count", ">", filter.Gt)
+		case *UInt32Filter_Gte:
+			qb.AddCondition("hottest_storage_key_writer_count", ">=", filter.Gte)
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("hottest_storage_key_writer_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("hottest_storage_key_writer_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("hottest_storage_key_writer_count", UInt32SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -603,7 +665,7 @@ func BuildListIntBlockAccessListParallelismQuery(req *ListIntBlockAccessListPara
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "block_date_time", "gas_limit", "gas_used", "transaction_count", "account_count", "storage_slot_changed_count", "storage_read_count", "storage_change_count", "balance_change_count", "nonce_change_count", "code_change_count", "bal_items", "bal_item_limit", "bal_item_limit_used", "dependent_transaction_count", "independent_transaction_share", "hottest_key_writer_count", "max_transaction_gas_used", "critical_path_share"}
+		validFields := []string{"updated_date_time", "block_number", "block_date_time", "gas_limit", "gas_used", "transaction_count", "account_count", "storage_slot_changed_count", "storage_read_count", "storage_change_count", "balance_change_count", "nonce_change_count", "code_change_count", "bal_items", "bal_item_limit", "bal_item_limit_used", "dependent_transaction_count", "independent_transaction_share", "cross_sender_dependent_transaction_count", "cross_sender_independent_transaction_share", "hottest_key_writer_count", "hottest_storage_key_writer_count", "max_transaction_gas_used", "critical_path_share"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -615,7 +677,7 @@ func BuildListIntBlockAccessListParallelismQuery(req *ListIntBlockAccessListPara
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "gas_limit", "gas_used", "transaction_count", "account_count", "storage_slot_changed_count", "storage_read_count", "storage_change_count", "balance_change_count", "nonce_change_count", "code_change_count", "bal_items", "bal_item_limit", "bal_item_limit_used", "dependent_transaction_count", "independent_transaction_share", "hottest_key_writer_count", "max_transaction_gas_used", "critical_path_share"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "gas_limit", "gas_used", "transaction_count", "account_count", "storage_slot_changed_count", "storage_read_count", "storage_change_count", "balance_change_count", "nonce_change_count", "code_change_count", "bal_items", "bal_item_limit", "bal_item_limit_used", "dependent_transaction_count", "independent_transaction_share", "cross_sender_dependent_transaction_count", "cross_sender_independent_transaction_share", "hottest_key_writer_count", "hottest_storage_key_writer_count", "max_transaction_gas_used", "critical_path_share"}
 
 	return BuildParameterizedQuery("int_block_access_list_parallelism", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -635,7 +697,7 @@ func BuildGetIntBlockAccessListParallelismQuery(req *GetIntBlockAccessListParall
 	orderByClause := " ORDER BY block_number"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "gas_limit", "gas_used", "transaction_count", "account_count", "storage_slot_changed_count", "storage_read_count", "storage_change_count", "balance_change_count", "nonce_change_count", "code_change_count", "bal_items", "bal_item_limit", "bal_item_limit_used", "dependent_transaction_count", "independent_transaction_share", "hottest_key_writer_count", "max_transaction_gas_used", "critical_path_share"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "gas_limit", "gas_used", "transaction_count", "account_count", "storage_slot_changed_count", "storage_read_count", "storage_change_count", "balance_change_count", "nonce_change_count", "code_change_count", "bal_items", "bal_item_limit", "bal_item_limit_used", "dependent_transaction_count", "independent_transaction_share", "cross_sender_dependent_transaction_count", "cross_sender_independent_transaction_share", "hottest_key_writer_count", "hottest_storage_key_writer_count", "max_transaction_gas_used", "critical_path_share"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_block_access_list_parallelism", columns, qb, orderByClause, 1, 0, options...)

@@ -26,9 +26,40 @@ dependencies:
 -- fee_cap_headroom is max_fee_per_blob_gas / blob_gas_price, how far the price could rise before the
 -- transaction stopped being includable.
 --
--- reserve_price_binding is the EIP-7918 condition for the block: BLOB_BASE_COST (2^13) times the execution base
--- fee is above GAS_PER_BLOB (2^17) times the blob base fee. While it holds, the blob base fee is pinned to the
--- execution base fee rather than set by blob demand.
+-- blob_fee_below_reserve is the EIP-7918 condition evaluated on this block: BLOB_BASE_COST (2^13) times the
+-- execution base fee is above GAS_PER_BLOB (2^17) times the blob base fee. calc_excess_blob_gas evaluates it on
+-- the parent, so when it holds here the next block's excess blob gas stops falling, and the blob base fee stops
+-- dropping below the reserve price set by the execution base fee.
+--
+-- The external models only report their min and max block, and Cannon can still be writing between them, e.g.
+-- while it backfills. CBT never goes back to a processed range, so this first statement fails the task, and
+-- CBT retries it, while a block from the first one with receipts in the range onwards has transactions but no
+-- receipts yet.
+SELECT throwIf(
+    (
+        SELECT count()
+        FROM (
+            SELECT DISTINCT block_number
+            FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }}
+            WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                AND meta_network_name = '{{ .env.NETWORK }}'
+        )
+        WHERE block_number >= (
+                SELECT min(block_number)
+                FROM {{ index .dep "{{external}}" "canonical_execution_receipt" "helpers" "from" }}
+                WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                    AND meta_network_name = '{{ .env.NETWORK }}'
+            )
+            AND block_number GLOBAL NOT IN (
+                SELECT block_number
+                FROM {{ index .dep "{{external}}" "canonical_execution_receipt" "helpers" "from" }}
+                WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                    AND meta_network_name = '{{ .env.NETWORK }}'
+            )
+    ) > 0,
+    'canonical_execution_receipt has a hole in this range, waiting for Cannon to write it'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     receipts AS (
@@ -84,7 +115,7 @@ SELECT
     toUInt256(r.blob_gas_used) * r.blob_gas_price AS blob_fee,
     toUInt256(r.gas_used) * r.effective_gas_price AS execution_fee,
     b.base_fee_per_gas AS base_fee_per_gas,
-    toUInt256(8192) * b.base_fee_per_gas > toUInt256(131072) * r.blob_gas_price AS reserve_price_binding
+    toUInt256(8192) * b.base_fee_per_gas > toUInt256(131072) * r.blob_gas_price AS blob_fee_below_reserve
 FROM receipts AS r
 GLOBAL INNER JOIN transactions AS t ON t.block_number = r.block_number AND t.transaction_hash = r.transaction_hash
 GLOBAL INNER JOIN blocks AS b ON b.block_number = r.block_number

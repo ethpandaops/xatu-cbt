@@ -5,7 +5,7 @@ CREATE TABLE fct_block_payload_settlement_local ON CLUSTER '{cluster}' (
     `epoch` UInt32 COMMENT 'The epoch number' CODEC(DoubleDelta, ZSTD(1)),
     `epoch_start_date_time` DateTime COMMENT 'The wall clock time when the epoch started' CODEC(DoubleDelta, ZSTD(1)),
     `block_root` String COMMENT 'The beacon block root' CODEC(ZSTD(1)),
-    `builder_index` Nullable(UInt64) COMMENT 'The winning builder''s index, NULL for a self-build' CODEC(ZSTD(1)),
+    `builder_index` UInt64 COMMENT 'The winning builder''s index, 0 for a self-build (see is_self_build)' CODEC(ZSTD(1)),
     `is_self_build` Bool COMMENT 'The proposer built the payload itself' CODEC(ZSTD(1)),
     `block_hash` FixedString(66) COMMENT 'The execution block hash the bid committed to' CODEC(ZSTD(1)),
     `fee_recipient` String COMMENT 'The address the bid pays, lower-case hex' CODEC(ZSTD(1)),
@@ -30,7 +30,7 @@ ENGINE = Distributed('{cluster}', currentDatabase(), fct_block_payload_settlemen
 CREATE TABLE fct_builder_performance_daily_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `day_start_date` Date COMMENT 'The day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
-    `builder_index` UInt64 COMMENT 'The builder''s index, 2^64 - 1 for self-builds' CODEC(ZSTD(1)),
+    `builder_index` UInt64 COMMENT 'The builder''s index, 0 for self-builds (see is_self_build)' CODEC(ZSTD(1)),
     `is_self_build` Bool COMMENT 'The row counts self-builds' CODEC(ZSTD(1)),
     `blocks_won` UInt32 COMMENT 'Canonical blocks whose winning bid was the builder''s' CODEC(ZSTD(1)),
     `delivered_count` UInt32 COMMENT 'Won blocks whose payload became canonical' CODEC(ZSTD(1)),
@@ -48,7 +48,7 @@ CREATE TABLE fct_builder_performance_daily_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY toStartOfYear(day_start_date)
-ORDER BY (day_start_date, builder_index)
+ORDER BY (day_start_date, is_self_build, builder_index)
 COMMENT 'Gloas (ePBS): per day and builder, blocks won, payloads delivered and bids paid';
 
 CREATE TABLE fct_builder_performance_daily ON CLUSTER '{cluster}'

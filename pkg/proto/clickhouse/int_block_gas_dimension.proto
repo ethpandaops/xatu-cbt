@@ -33,7 +33,7 @@ message IntBlockGasDimension {
   uint64 receipt_gas_used = 21;
   // Largest state dimension of one transaction
   uint64 max_transaction_state_gas_used = 22;
-  // The dimension that set gas_used: execution or state
+  // The dimension that set gas_used: execution or state, none when no transaction reported a split
   string bottleneck = 23;
   // Every transaction of the block reported both dimensions
   bool split_complete = 24;
@@ -74,7 +74,7 @@ message ListIntBlockGasDimensionRequest {
   UInt64Filter receipt_gas_used = 11;
   // Filter by max_transaction_state_gas_used - Largest state dimension of one transaction (optional)
   UInt64Filter max_transaction_state_gas_used = 12;
-  // Filter by bottleneck - The dimension that set gas_used: execution or state (optional)
+  // Filter by bottleneck - The dimension that set gas_used: execution or state, none when no transaction reported a split (optional)
   StringFilter bottleneck = 13;
   // Filter by split_complete - Every transaction of the block reported both dimensions (optional)
   BoolFilter split_complete = 14;

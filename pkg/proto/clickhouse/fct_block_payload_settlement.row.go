@@ -20,7 +20,7 @@ type FctBlockPayloadSettlementRow struct {
 	Epoch uint32 `ch:"epoch" json:"epoch"`
 	EpochStartDateTime uint32 `ch:"epoch_start_date_time" json:"epoch_start_date_time"`
 	BlockRoot string `ch:"block_root" json:"block_root"`
-	BuilderIndex *uint64 `ch:"builder_index" json:"builder_index"`
+	BuilderIndex uint64 `ch:"builder_index" json:"builder_index"`
 	IsSelfBuild bool `ch:"is_self_build" json:"is_self_build"`
 	BlockHash *string `ch:"block_hash" json:"block_hash"`
 	FeeRecipient string `ch:"fee_recipient" json:"fee_recipient"`
@@ -47,9 +47,7 @@ func (r *FctBlockPayloadSettlementRow) ToProto() *FctBlockPayloadSettlement {
 	p.Epoch = r.Epoch
 	p.EpochStartDateTime = r.EpochStartDateTime
 	p.BlockRoot = r.BlockRoot
-	if r.BuilderIndex != nil {
-		p.BuilderIndex = wrapperspb.UInt64(*r.BuilderIndex)
-	}
+	p.BuilderIndex = r.BuilderIndex
 	p.IsSelfBuild = r.IsSelfBuild
 	if r.BlockHash != nil {
 		p.BlockHash = *r.BlockHash

@@ -3,10 +3,6 @@
 
 package clickhouse
 
-import (
-	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
-)
-
 // IntExecutionBlockSlotRow is a ClickHouse-scannable result row for the int_execution_block_slot table.
 // Field types match the SELECT column expressions produced by
 // BuildListIntExecutionBlockSlotQuery and BuildGetIntExecutionBlockSlotQuery: DateTime columns are unix
@@ -19,9 +15,6 @@ type IntExecutionBlockSlotRow struct {
 	BlockHash *string `ch:"block_hash" json:"block_hash"`
 	BlockDateTime int64 `ch:"block_date_time" json:"block_date_time"`
 	Slot uint64 `ch:"slot" json:"slot"`
-	Size *uint64 `ch:"size" json:"size"`
-	GasUsed uint64 `ch:"gas_used" json:"gas_used"`
-	GasLimit uint64 `ch:"gas_limit" json:"gas_limit"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -40,10 +33,5 @@ func (r *IntExecutionBlockSlotRow) ToProto() *IntExecutionBlockSlot {
 	}
 	p.BlockDateTime = r.BlockDateTime
 	p.Slot = r.Slot
-	if r.Size != nil {
-		p.Size = wrapperspb.UInt64(*r.Size)
-	}
-	p.GasUsed = r.GasUsed
-	p.GasLimit = r.GasLimit
 	return p
 }

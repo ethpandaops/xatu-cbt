@@ -8,7 +8,7 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 1m"
+  forwardfill: "@every 5m"
   backfill: "@every 1m"
 tags:
   - slot
@@ -18,7 +18,6 @@ tags:
   - epbs
   - glamsterdam
 dependencies:
-  - "{{external}}.canonical_beacon_block"
   - "{{external}}.canonical_beacon_block_execution_payload_bid"
   - "{{external}}.canonical_beacon_block_withdrawal"
 ---
@@ -26,16 +25,24 @@ dependencies:
 -- canonical and whether the chain paid the bid to the proposer.
 --
 -- payload_delivered: the next canonical block's bid builds on this bid's block hash, so the payload took
--- effect. When the builder withheld it, or it was late, the next bid builds on the payload before it.
+-- effect. When the builder withheld it, or revealed it too late for the next proposer, the next bid builds on
+-- the payload before it. This is the rule fct_block_payload uses for a full payload. It can differ from the
+-- payload timeliness committee's vote in fct_block_payload_status_*, which records whether the payload was
+-- seen in time, not whether the chain built on it.
 --
 -- Payment: the chain pays a bid as a builder withdrawal to the bid's fee recipient. It is paid within a few
 -- slots when the payload lands, and at an epoch boundary when it did not land but same-slot attesters reached
 -- the builder-payment quorum, so a payment is looked for up to 96 slots (3 epochs) after the bid. xatu stores a
 -- builder withdrawal's validator index (2^40 + builder index) truncated to UInt32, which leaves the bare builder
--- index, so the match is on builder index, fee recipient and amount.
+-- index, so the match is on builder index, fee recipient and amount. A withdrawal pays one bid: when several
+-- bids of the same builder, recipient and amount precede it, it settles the latest of them, and a bid takes the
+-- first withdrawal that settles it. Cannon before v2.1.0 also stored the withdrawals of payloads no later block
+-- built on, which repeat the withdrawal index of the real one, so each withdrawal index counts once, at the
+-- last slot that carries it.
 --
--- builder_index is NULL for a self-build. Values are Gwei on the wire and stored as wei, as fct_block_payload_bid
--- stores them. payment_status is no_payment for a bid of zero, which is what a self-build bids.
+-- builder_index is 0 for a self-build, with is_self_build set, as in fct_builder_performance_daily. Values are
+-- Gwei on the wire and stored as wei, as fct_block_payload_bid stores them. payment_status is no_payment for a
+-- bid of zero, which is what a self-build bids.
 --
 -- Settling a bid needs the 96 slots after it, so a run over [start, end] writes the bids of [start - 96 slots,
 -- end - 96 slots]: everything it reads is inside the range CBT has data for, every bid is written by exactly one
@@ -69,29 +76,39 @@ WITH
     ),
     payments AS (
         SELECT
-            slot AS paid_slot,
-            toUInt64(withdrawal_validator_index) AS builder_index,
-            lower(withdrawal_address) AS fee_recipient,
-            toUInt64(withdrawal_amount) AS amount
+            withdrawal_index,
+            max(slot) AS paid_slot,
+            any(toUInt64(withdrawal_validator_index)) AS builder_index,
+            any(lower(withdrawal_address)) AS fee_recipient,
+            any(toUInt64(withdrawal_amount)) AS amount
         FROM {{ index .dep "{{external}}" "canonical_beacon_block_withdrawal" "helpers" "from" }} FINAL
         WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 1152 SECOND
                 AND fromUnixTimestamp({{ .bounds.end }})
             AND meta_network_name = '{{ .env.NETWORK }}'
             AND withdrawal_type = 'builder'
+        GROUP BY withdrawal_index
+    ),
+    settled AS (
+        SELECT
+            p.withdrawal_index AS withdrawal_index,
+            any(p.paid_slot) AS paid_slot,
+            max(b.slot) AS bid_slot
+        FROM payments AS p
+        INNER JOIN bids AS b
+            ON b.builder_index = p.builder_index
+            AND b.fee_recipient = p.fee_recipient
+            AND b.value = p.amount
+        WHERE b.slot < p.paid_slot
+            AND b.slot + 96 >= p.paid_slot
+            AND b.value > 0
+        GROUP BY p.withdrawal_index
     ),
     matched AS (
         SELECT
-            b.slot AS slot,
-            min(p.paid_slot) AS paid_slot
-        FROM bids AS b
-        INNER JOIN payments AS p
-            ON p.builder_index = b.builder_index
-            AND p.fee_recipient = b.fee_recipient
-            AND p.amount = b.value
-        WHERE p.paid_slot > b.slot
-            AND p.paid_slot <= b.slot + 96
-            AND b.value > 0
-        GROUP BY b.slot
+            bid_slot AS slot,
+            min(paid_slot) AS paid_slot
+        FROM settled
+        GROUP BY bid_slot
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -100,7 +117,7 @@ SELECT
     b.epoch AS epoch,
     b.epoch_start_date_time AS epoch_start_date_time,
     b.block_root AS block_root,
-    b.builder_index AS builder_index,
+    ifNull(b.builder_index, 0) AS builder_index,
     b.builder_index IS NULL AS is_self_build,
     b.block_hash AS block_hash,
     b.fee_recipient AS fee_recipient,

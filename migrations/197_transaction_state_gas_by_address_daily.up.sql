@@ -1,4 +1,4 @@
-CREATE TABLE fct_contract_state_creation_daily_local ON CLUSTER '{cluster}' (
+CREATE TABLE fct_transaction_state_gas_by_address_daily_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `day_start_date` Date COMMENT 'The day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
     `to_address` String COMMENT 'The transaction recipient, lower-case hex, empty for a contract creation' CODEC(ZSTD(1)),
@@ -7,7 +7,7 @@ CREATE TABLE fct_contract_state_creation_daily_local ON CLUSTER '{cluster}' (
     `state_gas_used` UInt64 COMMENT 'State gas the transactions used' CODEC(ZSTD(1)),
     `state_bytes` UInt64 COMMENT 'New state bytes paid for: state gas / 1530' CODEC(ZSTD(1)),
     `execution_gas_used` UInt64 COMMENT 'Execution gas the same transactions used, before refunds' CODEC(ZSTD(1)),
-    `plain_transfer_count` UInt32 COMMENT 'Transactions without calldata that used state gas: value transfers that created the recipient''s account' CODEC(ZSTD(1))
+    `plain_transfer_count` UInt32 COMMENT 'Transactions without calldata, type 4 left out, that used state gas: value transfers that created the recipient''s account' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
@@ -16,6 +16,6 @@ CREATE TABLE fct_contract_state_creation_daily_local ON CLUSTER '{cluster}' (
 ORDER BY (day_start_date, to_address)
 COMMENT 'Daily EIP-8037 state gas per recipient address';
 
-CREATE TABLE fct_contract_state_creation_daily ON CLUSTER '{cluster}'
-AS fct_contract_state_creation_daily_local
-ENGINE = Distributed('{cluster}', currentDatabase(), fct_contract_state_creation_daily_local, cityHash64(day_start_date, to_address));
+CREATE TABLE fct_transaction_state_gas_by_address_daily ON CLUSTER '{cluster}'
+AS fct_transaction_state_gas_by_address_daily_local
+ENGINE = Distributed('{cluster}', currentDatabase(), fct_transaction_state_gas_by_address_daily_local, cityHash64(day_start_date, to_address));

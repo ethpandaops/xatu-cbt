@@ -29,7 +29,7 @@ type IntTransactionBlobFeeRow struct {
 	BlobFee string `ch:"blob_fee" json:"blob_fee"`
 	ExecutionFee string `ch:"execution_fee" json:"execution_fee"`
 	BaseFeePerGas uint64 `ch:"base_fee_per_gas" json:"base_fee_per_gas"`
-	ReservePriceBinding bool `ch:"reserve_price_binding" json:"reserve_price_binding"`
+	BlobFeeBelowReserve bool `ch:"blob_fee_below_reserve" json:"blob_fee_below_reserve"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -62,6 +62,6 @@ func (r *IntTransactionBlobFeeRow) ToProto() *IntTransactionBlobFee {
 	p.BlobFee = r.BlobFee
 	p.ExecutionFee = r.ExecutionFee
 	p.BaseFeePerGas = r.BaseFeePerGas
-	p.ReservePriceBinding = r.ReservePriceBinding
+	p.BlobFeeBelowReserve = r.BlobFeeBelowReserve
 	return p
 }

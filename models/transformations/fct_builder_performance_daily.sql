@@ -21,28 +21,27 @@ dependencies:
   - "{{transformation}}.fct_block_payload_settlement"
 ---
 -- Gloas (ePBS): per day and builder, the blocks it won, whether it delivered their payloads, and whether the
--- chain paid its bids to the proposers. Self-builds are one row per day under builder index 2^64 - 1, the
--- BUILDER_INDEX_SELF_BUILD sentinel of the consensus spec.
+-- chain paid its bids to the proposers. Self-builds are one row per day with builder_index 0 and is_self_build
+-- set, which keeps them apart from builder 0, as in fct_block_payload_settlement.
 --
--- withheld_count counts won blocks whose payload did not become canonical. unpaid_count counts non-zero bids no
--- builder withdrawal paid within 96 slots, which happens when the payload did not land and the slot's attesters
--- stayed below the builder-payment quorum.
+-- withheld_count counts won blocks whose payload did not become canonical, including a payload revealed too
+-- late for the next proposer. unpaid_count counts non-zero bids no builder withdrawal paid within 96 slots,
+-- which happens when the payload did not land and the slot's attesters stayed below the builder-payment quorum.
 --
--- The slot range is widened to the whole days it touches, so the day at the head is rewritten with its later
--- slots and the ReplacingMergeTree keeps the latest row.
+-- fct_block_payload_settlement writes a bid 96 slots (1,152 s) after the range that covers it, so the days are
+-- taken from 1,152 s before this run's range: a day's last slots are only written once a range past its
+-- midnight has run, and that run must still rewrite the day. The ReplacingMergeTree keeps the latest row.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     day_bounds AS (
         SELECT
-            toDate(min(slot_start_date_time)) AS min_day,
-            toDate(max(slot_start_date_time)) AS max_day
-        FROM {{ index .dep "{{transformation}}" "fct_block_payload_settlement" "helpers" "from" }} FINAL
-        WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
+            toDate(fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 1152 SECOND) AS min_day,
+            toDate(fromUnixTimestamp({{ .bounds.end }})) AS max_day
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     toDate(s.slot_start_date_time) AS day_start_date,
-    ifNull(s.builder_index, 18446744073709551615) AS builder_index,
+    s.builder_index AS builder_index,
     s.is_self_build AS is_self_build,
     toUInt32(count()) AS blocks_won,
     toUInt32(countIf(s.payload_delivered)) AS delivered_count,
@@ -56,6 +55,7 @@ SELECT
     round(avgIf(s.settlement_delay_slots, s.payment_status = 'paid'), 4) AS avg_settlement_delay_slots,
     maxIf(s.settlement_delay_slots, s.payment_status = 'paid') AS max_settlement_delay_slots
 FROM {{ index .dep "{{transformation}}" "fct_block_payload_settlement" "helpers" "from" }} AS s FINAL
-WHERE toDate(s.slot_start_date_time) BETWEEN (SELECT min_day FROM day_bounds) AND (SELECT max_day FROM day_bounds)
+WHERE s.slot_start_date_time >= toDateTime((SELECT min_day FROM day_bounds))
+    AND s.slot_start_date_time < toDateTime((SELECT max_day FROM day_bounds)) + INTERVAL 1 DAY
 GROUP BY day_start_date, builder_index, is_self_build
 SETTINGS parallel_distributed_insert_select = 0

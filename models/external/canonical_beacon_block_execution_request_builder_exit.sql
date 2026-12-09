@@ -5,7 +5,7 @@ cache:
   full_scan_interval: 24h
 interval:
   type: slot
-lag: 384
+lag: 768
 ---
 -- Builder exits (EIP-8282) only exist from Gloas and are rare, so this table's own
 -- min/max cannot tell how far Cannon has processed. Every block Cannon processes is

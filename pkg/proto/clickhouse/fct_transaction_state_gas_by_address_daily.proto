@@ -10,7 +10,7 @@ import "clickhouse/annotations.proto";
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
 // Daily EIP-8037 state gas per recipient address
-message FctContractStateCreationDaily {
+message FctTransactionStateGasByAddressDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
   // The day (UTC)
@@ -27,12 +27,12 @@ message FctContractStateCreationDaily {
   uint64 state_bytes = 17;
   // Execution gas the same transactions used, before refunds
   uint64 execution_gas_used = 18;
-  // Transactions without calldata that used state gas: value transfers that created the recipient's account
+  // Transactions without calldata, type 4 left out, that used state gas: value transfers that created the recipient's account
   uint32 plain_transfer_count = 19;
 }
 
-// Request for listing fct_contract_state_creation_daily records
-message ListFctContractStateCreationDailyRequest {
+// Request for listing fct_transaction_state_gas_by_address_daily records
+message ListFctTransactionStateGasByAddressDailyRequest {
   // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
   StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
 
@@ -51,14 +51,14 @@ message ListFctContractStateCreationDailyRequest {
   UInt64Filter state_bytes = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by execution_gas_used - Execution gas the same transactions used, before refunds (optional)
   UInt64Filter execution_gas_used = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by plain_transfer_count - Transactions without calldata that used state gas: value transfers that created the recipient's account (optional)
+  // Filter by plain_transfer_count - Transactions without calldata, type 4 left out, that used state gas: value transfers that created the recipient's account (optional)
   UInt32Filter plain_transfer_count = 9 [(google.api.field_behavior) = OPTIONAL];
 
-  // The maximum number of fct_contract_state_creation_daily to return.
+  // The maximum number of fct_transaction_state_gas_by_address_daily to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
   int32 page_size = 10 [(google.api.field_behavior) = OPTIONAL];
-  // A page token, received from a previous `ListFctContractStateCreationDaily` call.
+  // A page token, received from a previous `ListFctTransactionStateGasByAddressDaily` call.
   // Provide this to retrieve the subsequent page.
   string page_token = 11 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
@@ -67,38 +67,38 @@ message ListFctContractStateCreationDailyRequest {
   string order_by = 12 [(google.api.field_behavior) = OPTIONAL];
 }
 
-// Response for listing fct_contract_state_creation_daily records
-message ListFctContractStateCreationDailyResponse {
-  // The list of fct_contract_state_creation_daily.
-  repeated FctContractStateCreationDaily fct_contract_state_creation_daily = 1;
+// Response for listing fct_transaction_state_gas_by_address_daily records
+message ListFctTransactionStateGasByAddressDailyResponse {
+  // The list of fct_transaction_state_gas_by_address_daily.
+  repeated FctTransactionStateGasByAddressDaily fct_transaction_state_gas_by_address_daily = 1;
   // A token, which can be sent as `page_token` to retrieve the next page.
   // If this field is omitted, there are no subsequent pages.
   string next_page_token = 2;
 }
 
-// Request for getting a single fct_contract_state_creation_daily record by primary key
-message GetFctContractStateCreationDailyRequest {
+// Request for getting a single fct_transaction_state_gas_by_address_daily record by primary key
+message GetFctTransactionStateGasByAddressDailyRequest {
   // The day (UTC)
   string day_start_date = 1; // Primary key (required)
 }
 
-// Response for getting a single fct_contract_state_creation_daily record
-message GetFctContractStateCreationDailyResponse {
-  FctContractStateCreationDaily item = 1;
+// Response for getting a single fct_transaction_state_gas_by_address_daily record
+message GetFctTransactionStateGasByAddressDailyResponse {
+  FctTransactionStateGasByAddressDaily item = 1;
 }
 
-// Query fct_contract_state_creation_daily data
-service FctContractStateCreationDailyService {
+// Query fct_transaction_state_gas_by_address_daily data
+service FctTransactionStateGasByAddressDailyService {
   // List records | Daily EIP-8037 state gas per recipient address
-  rpc List(ListFctContractStateCreationDailyRequest) returns (ListFctContractStateCreationDailyResponse) {
+  rpc List(ListFctTransactionStateGasByAddressDailyRequest) returns (ListFctTransactionStateGasByAddressDailyResponse) {
     option (google.api.http) = {
-      get: "/api/v1/fct_contract_state_creation_daily"
+      get: "/api/v1/fct_transaction_state_gas_by_address_daily"
     };
   }
   // Get record | Retrieve a single record by day_start_date
-  rpc Get(GetFctContractStateCreationDailyRequest) returns (GetFctContractStateCreationDailyResponse) {
+  rpc Get(GetFctTransactionStateGasByAddressDailyRequest) returns (GetFctTransactionStateGasByAddressDailyResponse) {
     option (google.api.http) = {
-      get: "/api/v1/fct_contract_state_creation_daily/{day_start_date}"
+      get: "/api/v1/fct_transaction_state_gas_by_address_daily/{day_start_date}"
     };
   }
 }

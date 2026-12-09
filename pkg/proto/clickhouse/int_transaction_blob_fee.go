@@ -458,13 +458,13 @@ func BuildListIntTransactionBlobFeeQuery(req *ListIntTransactionBlobFeeRequest, 
 		}
 	}
 
-	// Add filter for column: reserve_price_binding
-	if req.ReservePriceBinding != nil {
-		switch filter := req.ReservePriceBinding.Filter.(type) {
+	// Add filter for column: blob_fee_below_reserve
+	if req.BlobFeeBelowReserve != nil {
+		switch filter := req.BlobFeeBelowReserve.Filter.(type) {
 		case *BoolFilter_Eq:
-			qb.AddCondition("reserve_price_binding", "=", filter.Eq)
+			qb.AddCondition("blob_fee_below_reserve", "=", filter.Eq)
 		case *BoolFilter_Ne:
-			qb.AddCondition("reserve_price_binding", "!=", filter.Ne)
+			qb.AddCondition("blob_fee_below_reserve", "!=", filter.Ne)
 		default:
 			// Unsupported filter type
 		}
@@ -495,7 +495,7 @@ func BuildListIntTransactionBlobFeeQuery(req *ListIntTransactionBlobFeeRequest, 
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "block_date_time", "transaction_index", "transaction_hash", "from_address", "to_address", "blob_count", "blob_gas_used", "blob_gas_price", "max_fee_per_blob_gas", "fee_cap_headroom", "blob_fee", "execution_fee", "base_fee_per_gas", "reserve_price_binding"}
+		validFields := []string{"updated_date_time", "block_number", "block_date_time", "transaction_index", "transaction_hash", "from_address", "to_address", "blob_count", "blob_gas_used", "blob_gas_price", "max_fee_per_blob_gas", "fee_cap_headroom", "blob_fee", "execution_fee", "base_fee_per_gas", "blob_fee_below_reserve"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -507,7 +507,7 @@ func BuildListIntTransactionBlobFeeQuery(req *ListIntTransactionBlobFeeRequest, 
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "from_address", "to_address", "blob_count", "blob_gas_used", "blob_gas_price", "max_fee_per_blob_gas", "fee_cap_headroom", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "base_fee_per_gas", "reserve_price_binding"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "from_address", "to_address", "blob_count", "blob_gas_used", "blob_gas_price", "max_fee_per_blob_gas", "fee_cap_headroom", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "base_fee_per_gas", "blob_fee_below_reserve"}
 
 	return BuildParameterizedQuery("int_transaction_blob_fee", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -527,7 +527,7 @@ func BuildGetIntTransactionBlobFeeQuery(req *GetIntTransactionBlobFeeRequest, op
 	orderByClause := " ORDER BY block_number, transaction_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "from_address", "to_address", "blob_count", "blob_gas_used", "blob_gas_price", "max_fee_per_blob_gas", "fee_cap_headroom", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "base_fee_per_gas", "reserve_price_binding"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "toUnixTimestamp64Micro(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "from_address", "to_address", "blob_count", "blob_gas_used", "blob_gas_price", "max_fee_per_blob_gas", "fee_cap_headroom", "toString(`blob_fee`) AS `blob_fee`", "toString(`execution_fee`) AS `execution_fee`", "base_fee_per_gas", "blob_fee_below_reserve"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_transaction_blob_fee", columns, qb, orderByClause, 1, 0, options...)

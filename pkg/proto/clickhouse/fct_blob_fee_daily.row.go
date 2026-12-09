@@ -17,7 +17,7 @@ type FctBlobFeeDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
 	BlockCount uint32 `ch:"block_count" json:"block_count"`
-	ReservePriceBlockCount uint32 `ch:"reserve_price_block_count" json:"reserve_price_block_count"`
+	BelowReserveBlockCount uint32 `ch:"below_reserve_block_count" json:"below_reserve_block_count"`
 	BlobTransactionCount uint32 `ch:"blob_transaction_count" json:"blob_transaction_count"`
 	BlobCount uint64 `ch:"blob_count" json:"blob_count"`
 	SenderCount uint32 `ch:"sender_count" json:"sender_count"`
@@ -43,7 +43,7 @@ func (r *FctBlobFeeDailyRow) ToProto() *FctBlobFeeDaily {
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
 	p.BlockCount = r.BlockCount
-	p.ReservePriceBlockCount = r.ReservePriceBlockCount
+	p.BelowReserveBlockCount = r.BelowReserveBlockCount
 	p.BlobTransactionCount = r.BlobTransactionCount
 	p.BlobCount = r.BlobCount
 	p.SenderCount = r.SenderCount
