@@ -1,0 +1,34 @@
+model: fct_transaction_state_gas_by_address_daily
+network: sepolia
+external_data:
+    canonical_execution_transaction_gas:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_state_gas_by_address_daily_canonical_execution_transaction_gas.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_state_gas_by_address_daily_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_transaction_state_gas_by_address_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_transaction_state_gas_by_address_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date and to_address
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date, to_address FROM fct_transaction_state_gas_by_address_daily FINAL GROUP BY day_start_date, to_address HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: State bytes are state gas over the cost per state byte
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_transaction_state_gas_by_address_daily FINAL WHERE state_bytes != intDiv(state_gas_used, 1530) OR state_gas_used = 0
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0

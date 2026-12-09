@@ -1,0 +1,52 @@
+model: int_block_gas_dimension
+network: sepolia
+external_data:
+    canonical_execution_transaction_gas:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_gas_dimension_canonical_execution_transaction_gas.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_gas_dimension_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM int_block_gas_dimension FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: A block with a complete split has gas_used = max(execution gas, state gas)
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_gas_dimension FINAL WHERE split_complete AND NOT header_reconciles
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: The bottleneck is the larger dimension
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_gas_dimension FINAL WHERE bottleneck != multiIf(split_transaction_count = 0, 'none', state_gas_used > execution_gas_used, 'state', 'execution')
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: State bytes are state gas over the cost per state byte
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_gas_dimension FINAL WHERE state_bytes != intDiv(state_gas_used, 1530)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: A split never covers more transactions than the block has
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_gas_dimension FINAL WHERE split_transaction_count > transaction_count OR (split_complete AND split_transaction_count = 0)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Every block in the range has a row, with or without a split
+      sql: |
+        SELECT (SELECT max(block_number) - min(block_number) + 1 FROM int_block_gas_dimension FINAL) - (SELECT count() FROM int_block_gas_dimension FINAL) AS bad_rows
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0

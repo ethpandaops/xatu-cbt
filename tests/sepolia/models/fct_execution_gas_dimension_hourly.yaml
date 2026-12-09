@@ -1,0 +1,38 @@
+model: fct_execution_gas_dimension_hourly
+network: sepolia
+external_data:
+    canonical_execution_transaction_gas:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_execution_gas_dimension_hourly_canonical_execution_transaction_gas.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_execution_gas_dimension_hourly_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_execution_gas_dimension_hourly FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per hour_start_date_time
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT hour_start_date_time FROM fct_execution_gas_dimension_hourly FINAL GROUP BY hour_start_date_time HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Every block is counted in exactly one hour
+      sql: |
+        SELECT (SELECT sum(block_count) FROM fct_execution_gas_dimension_hourly FINAL) - (SELECT count() FROM int_block_gas_dimension FINAL) AS bad_rows
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: State-bound blocks never exceed the blocks
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_execution_gas_dimension_hourly FINAL WHERE state_bottleneck_block_count > block_count
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0

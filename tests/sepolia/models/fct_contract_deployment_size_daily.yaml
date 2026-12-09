@@ -1,0 +1,31 @@
+model: fct_contract_deployment_size_daily
+network: sepolia
+external_data:
+    canonical_execution_contracts:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_contract_deployment_size_daily_canonical_execution_contracts.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_contract_deployment_size_daily_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_contract_deployment_size_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date FROM fct_contract_deployment_size_daily FINAL GROUP BY day_start_date HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Code sizes are ordered and within the EIP-7954 limit
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_contract_deployment_size_daily FINAL WHERE NOT (p50_code_bytes <= max_code_bytes) OR max_code_bytes > 65536 OR above_24kib_count > deployment_count
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0

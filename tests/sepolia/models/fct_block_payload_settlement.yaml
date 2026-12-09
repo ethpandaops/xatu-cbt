@@ -1,0 +1,62 @@
+model: fct_block_payload_settlement
+network: sepolia
+external_data:
+    canonical_beacon_block_execution_payload_bid:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_block_payload_settlement_canonical_beacon_block_execution_payload_bid.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_withdrawal:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_block_payload_settlement_canonical_beacon_block_withdrawal.parquet
+        network_column: meta_network_name
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_block_payload_settlement_canonical_beacon_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_block_payload_settlement FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per block root
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT block_root FROM fct_block_payload_settlement FINAL GROUP BY block_root HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: A self-build has builder index 0 and pays nothing
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_block_payload_settlement FINAL WHERE (is_self_build AND (builder_index != 0 OR payment_status = 'paid'))
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: A builder withdrawal pays at most one bid
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT paid_slot, builder_index, fee_recipient, value FROM fct_block_payload_settlement FINAL WHERE payment_status = 'paid' GROUP BY paid_slot, builder_index, fee_recipient, value HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: A paid bid was paid after its slot and within 96 slots
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_block_payload_settlement FINAL WHERE payment_status = 'paid' AND NOT (paid_slot > slot AND settlement_delay_slots BETWEEN 1 AND 96)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Builder payments were matched to bids
+      sql: |
+        SELECT COUNT(*) AS paid FROM fct_block_payload_settlement FINAL WHERE payment_status = 'paid'
+      assertions:
+        - type: greater_than
+          column: paid
+          value: 0
+    - name: Values are stored as wei
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_block_payload_settlement FINAL WHERE value % 1000000000 != 0
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0

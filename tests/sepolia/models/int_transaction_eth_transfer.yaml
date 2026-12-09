@@ -1,0 +1,31 @@
+model: int_transaction_eth_transfer
+network: sepolia
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_transaction_eth_transfer_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_transaction_eth_transfer_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM int_transaction_eth_transfer FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per transfer log
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT block_number, transaction_hash, log_index FROM int_transaction_eth_transfer FINAL GROUP BY block_number, transaction_hash, log_index HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Transfers move ETH between 20-byte addresses
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_transaction_eth_transfer FINAL WHERE value = 0 OR NOT match(sender, '^0x[0-9a-f]{40}$') OR NOT match(recipient, '^0x[0-9a-f]{40}$')
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
