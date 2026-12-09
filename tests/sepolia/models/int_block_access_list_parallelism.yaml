@@ -1,0 +1,63 @@
+model: int_block_access_list_parallelism
+network: sepolia
+external_data:
+    canonical_execution_bal_accounts:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_bal_accounts.parquet
+        network_column: meta_network_name
+    canonical_execution_bal_storage_changes:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_bal_storage_changes.parquet
+        network_column: meta_network_name
+    canonical_execution_bal_storage_reads:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_bal_storage_reads.parquet
+        network_column: meta_network_name
+    canonical_execution_bal_balance_changes:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_bal_balance_changes.parquet
+        network_column: meta_network_name
+    canonical_execution_bal_nonce_changes:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_bal_nonce_changes.parquet
+        network_column: meta_network_name
+    canonical_execution_bal_code_changes:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_bal_code_changes.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_block.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM int_block_access_list_parallelism FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: Dependent transactions never exceed the transactions
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_access_list_parallelism FINAL WHERE dependent_transaction_count >= transaction_count AND transaction_count > 0
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: BAL items are addresses plus storage keys and stay under the EIP-7928 cap
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_access_list_parallelism FINAL WHERE bal_items != account_count + storage_slot_changed_count + storage_read_count OR bal_items > bal_item_limit
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Shares are between 0 and 1
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_access_list_parallelism FINAL WHERE independent_transaction_share NOT BETWEEN 0 AND 1 OR critical_path_share NOT BETWEEN 0 AND 1
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Every transaction changes at least its sender's nonce
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_block_access_list_parallelism FINAL WHERE nonce_change_count < transaction_count
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
