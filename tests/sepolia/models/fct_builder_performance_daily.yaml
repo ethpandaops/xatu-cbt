@@ -1,0 +1,48 @@
+model: fct_builder_performance_daily
+network: sepolia
+external_data:
+    canonical_beacon_block_execution_payload_bid:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_performance_daily_canonical_beacon_block_execution_payload_bid.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_withdrawal:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_performance_daily_canonical_beacon_block_withdrawal.parquet
+        network_column: meta_network_name
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/fct_builder_performance_daily_canonical_beacon_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Row count should be greater than zero
+      sql: |
+        SELECT COUNT(*) AS row_count FROM fct_builder_performance_daily FINAL
+      assertions:
+        - type: greater_than
+          column: row_count
+          value: 0
+    - name: One row per day_start_date and builder_index
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM (SELECT day_start_date, builder_index FROM fct_builder_performance_daily FINAL GROUP BY day_start_date, builder_index HAVING COUNT(*) > 1)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Won blocks are delivered or withheld
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_builder_performance_daily FINAL WHERE blocks_won != delivered_count + withheld_count OR paid_count + unpaid_count > blocks_won
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Every settled block is counted once
+      sql: |
+        SELECT (SELECT sum(blocks_won) FROM fct_builder_performance_daily FINAL) - (SELECT count() FROM fct_block_payload_settlement FINAL) AS bad_rows
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Self-builds sit under the self-build sentinel
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_builder_performance_daily FINAL WHERE is_self_build != (builder_index = 18446744073709551615)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
