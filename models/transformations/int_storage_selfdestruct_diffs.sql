@@ -22,8 +22,8 @@ dependencies:
 -- int_storage_slot_diff to correctly track storage state changes.
 --
 -- Only generates diffs for selfdestructs with storage_cleared=true:
---   - Pre-Shanghai: All selfdestructs
---   - Post-Shanghai (EIP-6780): Only ephemeral contracts
+--   - Before Cancun: All selfdestructs
+--   - From Cancun (EIP-6780): Only ephemeral contracts
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH
