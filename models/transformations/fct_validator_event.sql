@@ -37,6 +37,9 @@ dependencies:
 -- which is the state after that slot's block. So for an operation at slot s the
 -- state before it is the snapshot of epoch ceil(s / 32) - 1 and the state after it
 -- is the snapshot of epoch ceil(s / 32). Epochs are 384 seconds (12 second slots).
+-- From Gloas (EIP-7732) the execution requests of the payload at slot s are
+-- processed by the next block, so they are read as operations at slot s + 1. When
+-- missed slots push that block past the next epoch boundary they are not resolved.
 --
 -- Operations that need the next snapshot are read again for one extra hour before
 -- the interval, so ones whose snapshot arrived after the previous run are written
@@ -382,8 +385,9 @@ WITH
             toString(r.source_address) AS source_address,
             r.validator_pubkey AS pubkey,
             r.amount AS requested_amount,
-            toUInt32(intDiv(r.slot + 31, 32)) AS after_epoch,
-            r.epoch_start_date_time + toIntervalSecond(if(r.slot % 32 = 0, 0, 384)) AS after_epoch_start_date_time
+            r.slot + if(r.block_version IN ('phase0', 'altair', 'bellatrix', 'capella', 'deneb', 'electra', 'fulu'), 0, 1) AS applied_slot,
+            toUInt32(intDiv(applied_slot + 31, 32)) AS after_epoch,
+            r.epoch_start_date_time + toIntervalSecond((after_epoch - r.epoch) * 384) AS after_epoch_start_date_time
         FROM {{ index .dep "{{external}}" "canonical_beacon_block_execution_request_withdrawal" "helpers" "from" }} AS r FINAL
         WHERE r.meta_network_name = '{{ .env.NETWORK }}'
           AND r.slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 1 HOUR AND fromUnixTimestamp({{ .bounds.end }})
@@ -428,8 +432,9 @@ WITH
             t.validator_index AS target_index,
             c.slot AS slot,
             c.position_in_block AS position_in_block,
-            toUInt32(intDiv(c.slot + 31, 32)) AS after_epoch,
-            c.epoch_start_date_time + toIntervalSecond(if(c.slot % 32 = 0, 0, 384)) AS after_epoch_start_date_time
+            c.slot + if(c.block_version IN ('phase0', 'altair', 'bellatrix', 'capella', 'deneb', 'electra', 'fulu'), 0, 1) AS applied_slot,
+            toUInt32(intDiv(applied_slot + 31, 32)) AS after_epoch,
+            c.epoch_start_date_time + toIntervalSecond((after_epoch - c.epoch) * 384) AS after_epoch_start_date_time
         FROM {{ index .dep "{{external}}" "canonical_beacon_block_execution_request_consolidation" "helpers" "from" }} AS c FINAL
         GLOBAL INNER JOIN (
             SELECT pubkey, `index` AS validator_index
@@ -630,7 +635,8 @@ FROM partials;
 -- Execution layer consolidation requests (EIP-7251).
 --   source = target is a switch to compounding (0x02) credentials. It applies when
 --   the validator is active with no exit started before the request (status
---   active_ongoing), has 0x01 credentials at that time (0x01 from its deposit, or a
+--   active_ongoing in the snapshot of the epoch it is applied in, which has
+--   that epoch's activations), has 0x01 credentials at that time (0x01 from its deposit, or a
 --   BLS change at or before the request's slot), the request's source address is
 --   its withdrawal address, and no earlier switch applied. Its credentials are 0x02
 --   today.
@@ -687,8 +693,11 @@ WITH
             toString(source_address) AS source_address,
             source_pubkey,
             target_pubkey,
-            toUInt32(intDiv(slot + 31, 32)) AS after_epoch,
-            epoch_start_date_time + toIntervalSecond(if(slot % 32 = 0, 0, 384)) AS after_epoch_start_date_time
+            slot + if(block_version IN ('phase0', 'altair', 'bellatrix', 'capella', 'deneb', 'electra', 'fulu'), 0, 1) AS applied_slot,
+            toUInt32(intDiv(applied_slot + 31, 32)) AS after_epoch,
+            epoch_start_date_time + toIntervalSecond((after_epoch - epoch) * 384) AS after_epoch_start_date_time,
+            toUInt32(intDiv(applied_slot, 32)) AS applied_epoch,
+            epoch_start_date_time + toIntervalSecond((applied_epoch - epoch) * 384) AS applied_epoch_start_date_time
         FROM {{ index .dep "{{external}}" "canonical_beacon_block_execution_request_consolidation" "helpers" "from" }} FINAL
         WHERE meta_network_name = '{{ .env.NETWORK }}'
           AND (
@@ -715,6 +724,7 @@ WITH
             q.block_root AS block_root, q.position_in_block AS position_in_block,
             q.source_address AS source_address,
             q.after_epoch AS after_epoch, q.after_epoch_start_date_time AS after_epoch_start_date_time,
+            q.applied_epoch AS applied_epoch, q.applied_epoch_start_date_time AS applied_epoch_start_date_time,
             s.validator_index AS source_index, t.validator_index AS target_index
         FROM requests AS q
         GLOBAL INNER JOIN indexed AS s ON s.pubkey = q.source_pubkey
@@ -744,8 +754,8 @@ WITH
         SELECT epoch, `index` AS validator_index, status
         FROM {{ index .dep "{{external}}" "canonical_beacon_validators" "helpers" "from" }} FINAL
         WHERE meta_network_name = '{{ .env.NETWORK }}'
-          AND epoch_start_date_time GLOBAL IN (SELECT after_epoch_start_date_time - INTERVAL 384 SECOND FROM resolved WHERE source_index = target_index)
-          AND (epoch_start_date_time, `index`) GLOBAL IN (SELECT after_epoch_start_date_time - INTERVAL 384 SECOND, source_index FROM resolved WHERE source_index = target_index)
+          AND epoch_start_date_time GLOBAL IN (SELECT applied_epoch_start_date_time FROM resolved WHERE source_index = target_index)
+          AND (epoch_start_date_time, `index`) GLOBAL IN (SELECT applied_epoch_start_date_time, source_index FROM resolved WHERE source_index = target_index)
           AND `index` GLOBAL IN (SELECT source_index FROM resolved WHERE source_index = target_index)
     ),
     switches AS (
@@ -755,7 +765,7 @@ WITH
             SELECT q.source_index, q.slot, q.position_in_block
             FROM resolved AS q
             GLOBAL INNER JOIN credentials AS c ON c.validator_index = q.source_index
-            GLOBAL INNER JOIN switch_state AS s ON s.validator_index = q.source_index AND s.epoch = q.after_epoch - 1
+            GLOBAL INNER JOIN switch_state AS s ON s.validator_index = q.source_index AND s.epoch = q.applied_epoch
             GLOBAL LEFT JOIN bls_changes AS b ON b.validator_index = q.source_index
             WHERE q.source_index = q.target_index
               AND c.current_type = '0x02'
@@ -805,6 +815,7 @@ WITH
             FROM {{ index .dep "{{external}}" "canonical_beacon_block_withdrawal" "helpers" "from" }} FINAL
             WHERE meta_network_name = '{{ .env.NETWORK }}'
               AND slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 384 SECOND AND fromUnixTimestamp({{ .bounds.end }})
+              AND withdrawal_type != 'builder'
               AND withdrawal_validator_index GLOBAL IN (SELECT source_index FROM processed)
         ) AS w ON w.withdrawal_validator_index = p.source_index
         WHERE w.slot > (p.processed_epoch - 1) * 32 AND w.slot < p.processed_epoch * 32
