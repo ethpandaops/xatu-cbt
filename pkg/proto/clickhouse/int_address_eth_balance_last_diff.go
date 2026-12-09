@@ -114,6 +114,44 @@ func BuildListIntAddressEthBalanceLastDiffQuery(req *ListIntAddressEthBalanceLas
 		}
 	}
 
+	// Add filter for column: block_date_time
+	if req.BlockDateTime != nil {
+		switch filter := req.BlockDateTime.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("block_date_time", "=", DateTimeValue{filter.Eq})
+		case *UInt32Filter_Ne:
+			qb.AddCondition("block_date_time", "!=", DateTimeValue{filter.Ne})
+		case *UInt32Filter_Lt:
+			qb.AddCondition("block_date_time", "<", DateTimeValue{filter.Lt})
+		case *UInt32Filter_Lte:
+			qb.AddCondition("block_date_time", "<=", DateTimeValue{filter.Lte})
+		case *UInt32Filter_Gt:
+			qb.AddCondition("block_date_time", ">", DateTimeValue{filter.Gt})
+		case *UInt32Filter_Gte:
+			qb.AddCondition("block_date_time", ">=", DateTimeValue{filter.Gte})
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("block_date_time", DateTimeValue{filter.Between.Min}, DateTimeValue{filter.Between.Max.GetValue()})
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				converted := make([]interface{}, len(filter.In.Values))
+				for i, v := range filter.In.Values {
+					converted[i] = DateTimeValue{v}
+				}
+				qb.AddInCondition("block_date_time", converted)
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				converted := make([]interface{}, len(filter.NotIn.Values))
+				for i, v := range filter.NotIn.Values {
+					converted[i] = DateTimeValue{v}
+				}
+				qb.AddNotInCondition("block_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: transaction_index
 	if req.TransactionIndex != nil {
 		switch filter := req.TransactionIndex.Filter.(type) {
@@ -199,7 +237,7 @@ func BuildListIntAddressEthBalanceLastDiffQuery(req *ListIntAddressEthBalanceLas
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "address", "block_number", "transaction_index", "balance"}
+		validFields := []string{"updated_date_time", "address", "block_number", "block_date_time", "transaction_index", "balance"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -211,7 +249,7 @@ func BuildListIntAddressEthBalanceLastDiffQuery(req *ListIntAddressEthBalanceLas
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "address", "block_number", "transaction_index", "toString(`balance`) AS `balance`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "address", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "toString(`balance`) AS `balance`"}
 
 	return BuildParameterizedQuery("int_address_eth_balance_last_diff", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -231,7 +269,7 @@ func BuildGetIntAddressEthBalanceLastDiffQuery(req *GetIntAddressEthBalanceLastD
 	orderByClause := " ORDER BY address"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "address", "block_number", "transaction_index", "toString(`balance`) AS `balance`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "address", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "toString(`balance`) AS `balance`"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_address_eth_balance_last_diff", columns, qb, orderByClause, 1, 0, options...)

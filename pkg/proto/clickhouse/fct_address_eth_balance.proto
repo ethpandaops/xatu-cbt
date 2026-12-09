@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Current ETH balance of every address holding at least 10 ETH, recomputed hourly. Addresses that fell below 10 ETH keep a row with their new balance
+// Current ETH balance of every address holding at least 10 ETH, recomputed hourly. Addresses that fell below 10 ETH keep a row with their new balance. Misses genesis allocations and pre-merge block rewards for addresses that have not transacted since
 message FctAddressEthBalance {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -72,7 +72,7 @@ message GetFctAddressEthBalanceResponse {
 
 // Query fct_address_eth_balance data
 service FctAddressEthBalanceService {
-  // List records | Current ETH balance of every address holding at least 10 ETH, recomputed hourly. Addresses that fell below 10 ETH keep a row with their new balance
+  // List records | Current ETH balance of every address holding at least 10 ETH, recomputed hourly. Addresses that fell below 10 ETH keep a row with their new balance. Misses genesis allocations and pre-merge block rewards for addresses that have not transacted since
   rpc List(ListFctAddressEthBalanceRequest) returns (ListFctAddressEthBalanceResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_address_eth_balance"

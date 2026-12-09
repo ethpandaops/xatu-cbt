@@ -6,7 +6,7 @@ import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// ETH balance of every address after the last transaction that changed it. Excludes withdrawals
+// ETH balance of every address after the last transaction that changed it. Excludes withdrawals, genesis allocations, pre-merge block rewards and the DAO fork
 message IntAddressEthBalanceLastDiff {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -14,10 +14,12 @@ message IntAddressEthBalanceLastDiff {
   string address = 12;
   // Block of the last transaction that changed the balance
   uint32 block_number = 13;
+  // Timestamp of that block
+  uint32 block_date_time = 14;
   // Position of that transaction in the block
-  uint32 transaction_index = 14;
+  uint32 transaction_index = 15;
   // Balance in wei after that transaction
-  string balance = 15;
+  string balance = 16;
 }
 
 // Request for listing int_address_eth_balance_last_diff records
@@ -29,10 +31,12 @@ message ListIntAddressEthBalanceLastDiffRequest {
   UInt32Filter updated_date_time = 2;
   // Filter by block_number - Block of the last transaction that changed the balance (optional)
   UInt32Filter block_number = 3;
+  // Filter by block_date_time - Timestamp of that block (optional)
+  UInt32Filter block_date_time = 4;
   // Filter by transaction_index - Position of that transaction in the block (optional)
-  UInt32Filter transaction_index = 4;
+  UInt32Filter transaction_index = 5;
   // Filter by balance - Balance in wei after that transaction (optional)
-  StringFilter balance = 5;
+  StringFilter balance = 6;
 
   // The maximum number of int_address_eth_balance_last_diff to return.
   // If unspecified, at most 100 items will be returned.
@@ -69,7 +73,7 @@ message GetIntAddressEthBalanceLastDiffResponse {
 
 // Query int_address_eth_balance_last_diff data
 service IntAddressEthBalanceLastDiffService {
-  // List records | ETH balance of every address after the last transaction that changed it. Excludes withdrawals
+  // List records | ETH balance of every address after the last transaction that changed it. Excludes withdrawals, genesis allocations, pre-merge block rewards and the DAO fork
   rpc List(ListIntAddressEthBalanceLastDiffRequest) returns (ListIntAddressEthBalanceLastDiffResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntAddressEthBalanceLastDiffRequest) returns (GetIntAddressEthBalanceLastDiffResponse);

@@ -13,6 +13,7 @@ type IntAddressEthBalanceLastDiffRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	Address string `ch:"address" json:"address"`
 	BlockNumber uint32 `ch:"block_number" json:"block_number"`
+	BlockDateTime uint32 `ch:"block_date_time" json:"block_date_time"`
 	TransactionIndex uint32 `ch:"transaction_index" json:"transaction_index"`
 	Balance string `ch:"balance" json:"balance"`
 }
@@ -29,6 +30,7 @@ func (r *IntAddressEthBalanceLastDiffRow) ToProto() *IntAddressEthBalanceLastDif
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.Address = r.Address
 	p.BlockNumber = r.BlockNumber
+	p.BlockDateTime = r.BlockDateTime
 	p.TransactionIndex = r.TransactionIndex
 	p.Balance = r.Balance
 	return p
