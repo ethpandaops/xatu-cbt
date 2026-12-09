@@ -110,7 +110,7 @@ WITH
                                'BYTE', 'SHL', 'SHR', 'SAR', 'SIGNEXTEND', 'SMOD', 'CLZ'), indexOf(opcode_groups, 'ARITHMETIC'),
                     opcode IN ('JUMP', 'JUMPI', 'JUMPDEST', 'PC', 'GAS', 'STOP', 'RETURN', 'REVERT', 'INVALID'), indexOf(opcode_groups, 'CONTROL'),
                     opcode IN ('MLOAD', 'MSTORE', 'MSTORE8', 'MSIZE'), indexOf(opcode_groups, 'MEMORY'),
-                    startsWith(opcode, 'PUSH') OR startsWith(opcode, 'DUP') OR startsWith(opcode, 'SWAP') OR opcode = 'POP', indexOf(opcode_groups, 'STACK'),
+                    startsWith(opcode, 'PUSH') OR startsWith(opcode, 'DUP') OR startsWith(opcode, 'SWAP') OR opcode IN ('POP', 'EXCHANGE'), indexOf(opcode_groups, 'STACK'),
                     indexOf(opcode_groups, 'ENVIRONMENT')
                 ) AS group_index
             FROM {{ index .dep "{{transformation}}" "int_block_opcode_gas" "helpers" "from" }} FINAL
