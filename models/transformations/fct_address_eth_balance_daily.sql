@@ -18,15 +18,15 @@ dependencies:
   - "{{transformation}}.int_address_eth_withdrawal_by_slot"
 ---
 -- The block-interval tables this slot-interval model reads can't be its declared dependencies, so it reads them
--- directly. int_address_eth_balance_daily depends on the others and writes a day once that day has ended, so this first
--- statement fails the task, and CBT retries it, until the day is there and the irregular balances are loaded.
+-- directly. int_address_eth_balance_daily depends on the others and also writes the day in progress, so this first
+-- statement fails the task, and CBT retries it, until the next day is there and the irregular balances are loaded.
 SELECT throwIf(
     (
         SELECT count()
         FROM (
             SELECT 1
             FROM `{{ .self.database }}`.`int_address_eth_balance_daily`
-            WHERE day_start_date = toDate(fromUnixTimestamp({{ .bounds.end }})) - 1
+            WHERE day_start_date = toDate(fromUnixTimestamp({{ .bounds.end }}))
             LIMIT 1
         )
     ) = 0
@@ -34,7 +34,7 @@ SELECT throwIf(
         '{{ default "" .env.GENESIS_ALLOC_URL }}{{ default "" .env.DAO_DRAIN_LIST_URL }}' != ''
         AND (SELECT count() FROM (SELECT 1 FROM `{{ .self.database }}`.`dim_address_irregular_balance` LIMIT 1)) = 0
     ),
-    'int_address_eth_balance_daily has not reached the end of the day or dim_address_irregular_balance is not loaded yet'
+    'int_address_eth_balance_daily has not reached the next day or dim_address_irregular_balance is not loaded yet'
 );
 
 INSERT INTO `{{ .self.database }}`.`int_address_eth_balance_seed`
