@@ -3,6 +3,7 @@ syntax = "proto3";
 package cbt;
 
 import "common.proto";
+import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
@@ -26,6 +27,12 @@ message IntBlockPrecompileCall {
   string first_transaction_hash = 18;
   // Gas used by the precompile in those calls
   uint64 gas = 19;
+  // Number of those calls that failed: the precompile failed (invalid input, out of gas) or the call failed before it ran. NULL when any of them was processed before structlog_agg recorded the outcome
+  google.protobuf.UInt32Value failed_call_count = 20;
+  // Total input of those calls, in bytes. NULL when any of them was processed before structlog_agg recorded the input size
+  google.protobuf.UInt64Value input_bytes = 21;
+  // Distinct moduli of those calls into modexp (0x05), 0x-prefixed hex as modexp reads them (zero-padded when the input is short), sorted. Empty for other precompiles, for calls whose input structlog_agg did not record (processed before it did, or traced over RPC), and for calls with a base, exponent or modulus length above 1024 bytes
+  repeated string modexp_moduli = 22;
 }
 
 // Request for listing int_block_precompile_call records
@@ -52,6 +59,12 @@ message ListIntBlockPrecompileCallRequest {
   StringFilter first_transaction_hash = 8;
   // Filter by gas - Gas used by the precompile in those calls (optional)
   UInt64Filter gas = 9;
+  // Filter by failed_call_count - Number of those calls that failed: the precompile failed (invalid input, out of gas) or the call failed before it ran. NULL when any of them was processed before structlog_agg recorded the outcome (optional)
+  NullableUInt32Filter failed_call_count = 10;
+  // Filter by input_bytes - Total input of those calls, in bytes. NULL when any of them was processed before structlog_agg recorded the input size (optional)
+  NullableUInt64Filter input_bytes = 11;
+  // Filter by modexp_moduli - Distinct moduli of those calls into modexp (0x05), 0x-prefixed hex as modexp reads them (zero-padded when the input is short), sorted. Empty for other precompiles, for calls whose input structlog_agg did not record (processed before it did, or traced over RPC), and for calls with a base, exponent or modulus length above 1024 bytes (optional)
+  ArrayStringFilter modexp_moduli = 12;
 
   // The maximum number of int_block_precompile_call to return.
   // If unspecified, at most 100 items will be returned.

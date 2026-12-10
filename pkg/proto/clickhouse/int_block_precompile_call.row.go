@@ -3,6 +3,10 @@
 
 package clickhouse
 
+import (
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
+)
+
 // IntBlockPrecompileCallRow is a ClickHouse-scannable result row for the int_block_precompile_call table.
 // Field types match the SELECT column expressions produced by
 // BuildListIntBlockPrecompileCallQuery and BuildGetIntBlockPrecompileCallQuery: DateTime columns are unix
@@ -19,6 +23,9 @@ type IntBlockPrecompileCallRow struct {
 	TransactionCount uint32 `ch:"transaction_count" json:"transaction_count"`
 	FirstTransactionHash *string `ch:"first_transaction_hash" json:"first_transaction_hash"`
 	Gas uint64 `ch:"gas" json:"gas"`
+	FailedCallCount *uint32 `ch:"failed_call_count" json:"failed_call_count"`
+	InputBytes *uint64 `ch:"input_bytes" json:"input_bytes"`
+	ModexpModuli []string `ch:"modexp_moduli" json:"modexp_moduli"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -41,5 +48,12 @@ func (r *IntBlockPrecompileCallRow) ToProto() *IntBlockPrecompileCall {
 		p.FirstTransactionHash = *r.FirstTransactionHash
 	}
 	p.Gas = r.Gas
+	if r.FailedCallCount != nil {
+		p.FailedCallCount = wrapperspb.UInt32(*r.FailedCallCount)
+	}
+	if r.InputBytes != nil {
+		p.InputBytes = wrapperspb.UInt64(*r.InputBytes)
+	}
+	p.ModexpModuli = r.ModexpModuli
 	return p
 }

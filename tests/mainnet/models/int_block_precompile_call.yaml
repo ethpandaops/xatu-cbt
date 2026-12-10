@@ -54,3 +54,16 @@ assertions:
       expected:
         calls: 2
         code_addresses: ['0x800c32eaa2a6c93cf4cb51794450ed77fbfbb172']
+    # The test data's structlog_agg rows were written before structlog_agg recorded outcomes and inputs, so no
+    # row may claim a count of failed calls, an input size or a modulus.
+    - name: Calls without a recorded outcome or input count as unknown, not as zero
+      sql: |
+        SELECT
+          countIf(failed_call_count IS NOT NULL) AS with_failed_count,
+          countIf(input_bytes IS NOT NULL) AS with_input_bytes,
+          countIf(notEmpty(modexp_moduli)) AS with_moduli
+        FROM int_block_precompile_call FINAL
+      expected:
+        with_failed_count: 0
+        with_input_bytes: 0
+        with_moduli: 0

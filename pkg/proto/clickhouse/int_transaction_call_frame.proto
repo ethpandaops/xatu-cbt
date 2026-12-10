@@ -45,6 +45,12 @@ message IntTransactionCallFrame {
   google.protobuf.UInt64Value receipt_gas_used = 27;
   // EIP-7623 calldata floor, 21000 + 10 * (zero input bytes + 4 * non-zero input bytes). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before
   google.protobuf.UInt64Value calldata_floor_gas = 28;
+  // Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it
+  google.protobuf.BoolValue precompile_success = 29;
+  // Length of the input of the call into the precompile, in bytes. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it
+  google.protobuf.UInt32Value precompile_input_size = 30;
+  // Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes. NULL for other precompiles and for frames processed before structlog_agg recorded it
+  google.protobuf.StringValue precompile_input = 31;
 }
 
 // Request for listing int_transaction_call_frame records
@@ -88,18 +94,24 @@ message ListIntTransactionCallFrameRequest {
   NullableUInt64Filter receipt_gas_used = 17;
   // Filter by calldata_floor_gas - EIP-7623 calldata floor, 21000 + 10 * (zero input bytes + 4 * non-zero input bytes). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before (optional)
   NullableUInt64Filter calldata_floor_gas = 18;
+  // Filter by precompile_success - Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it (optional)
+  NullableBoolFilter precompile_success = 19;
+  // Filter by precompile_input_size - Length of the input of the call into the precompile, in bytes. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it (optional)
+  NullableUInt32Filter precompile_input_size = 20;
+  // Filter by precompile_input - Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes. NULL for other precompiles and for frames processed before structlog_agg recorded it (optional)
+  NullableStringFilter precompile_input = 21;
 
   // The maximum number of int_transaction_call_frame to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 19;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListIntTransactionCallFrame` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 20;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 21;
+  string order_by = 300003;
 }
 
 // Response for listing int_transaction_call_frame records
