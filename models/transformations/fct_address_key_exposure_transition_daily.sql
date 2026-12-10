@@ -20,7 +20,7 @@ dependencies:
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
-    toUInt256('10000000000000000000') AS floor_wei,
+    toUInt256('1000000000000000000') AS floor_wei,
     (
         SELECT count() > 0
         FROM (
@@ -33,14 +33,15 @@ WITH
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     d AS day_start_date,
-    if(wei_before >= floor_wei, exposure_before, 'below_10_eth') AS from_key_exposure,
-    if(wei_after >= floor_wei, exposure_after, 'below_10_eth') AS to_key_exposure,
+    if(wei_before >= floor_wei, exposure_before, 'below_1_eth') AS from_key_exposure,
+    if(wei_after >= floor_wei, exposure_after, 'below_1_eth') AS to_key_exposure,
     multiIf(
         greatest(wei_before, wei_after) >= toUInt256('100000000000000000000000'), 100000,
         greatest(wei_before, wei_after) >= toUInt256('10000000000000000000000'), 10000,
         greatest(wei_before, wei_after) >= toUInt256('1000000000000000000000'), 1000,
         greatest(wei_before, wei_after) >= toUInt256('100000000000000000000'), 100,
-        10
+        greatest(wei_before, wei_after) >= toUInt256('10000000000000000000'), 10,
+        1
     ) AS eth_tier,
     toUInt32(count()) AS address_count,
     sum(if(wei_before >= floor_wei, wei_before, toUInt256(0))) AS balance_before,

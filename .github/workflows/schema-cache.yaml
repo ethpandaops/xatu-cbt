@@ -1,0 +1,62 @@
+name: schema-cache
+# Seeds the schema snapshot cache on master. Pull requests restore it and apply
+# only the migrations they add, instead of replaying every xatu and xatu-cbt
+# migration (about 2 minutes of ON CLUSTER DDL) at the start of each test job.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'migrations/**'
+      - 'internal/testing/**'
+      - 'example.env'
+      - 'go.sum'
+      - 'docker-compose.platform.yml'
+      - '.github/workflows/schema-cache.yaml'
+  schedule:
+    # xatu's migrations land on its own master; keep the snapshot close to it.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seed:
+    name: Seed schema snapshots
+    # The runners the test jobs bring the same ClickHouse stack up on.
+    runs-on:
+      - self-hosted-ghr
+      - size-l-x64
+    timeout-minutes: 30
+    env:
+      XATU_REF: master
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up env
+        run: cp example.env .env
+      - name: Checkout Xatu
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: ethpandaops/xatu
+          ref: ${{ env.XATU_REF }}
+          path: xatu
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+      - name: Build xatu-cbt
+        run: go build -o ./bin/xatu-cbt ./cmd/xatu-cbt
+      - name: Create cache directory
+        run: mkdir -p .parquet_cache
+      - name: Start infrastructure
+        run: ./bin/xatu-cbt infra start --xatu-ref "$XATU_REF"
+      - name: Prepare schema
+        run: ./bin/xatu-cbt test schema --network mainnet --xatu-ref "$XATU_REF"
+      # The harness only warns when it can't write a snapshot, and a cache save
+      # of a missing path only warns too; seeding nothing must fail the job.
+      - name: Check schema snapshots
+        run: ls .schema_cache/default.*.json .schema_cache/cbt_template.*.json
+      - name: Save schema snapshots
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .schema_cache
+          key: schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-${{ hashFiles('migrations/*.up.sql') }}-${{ github.run_id }}
