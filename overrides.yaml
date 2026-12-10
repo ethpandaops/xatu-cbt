@@ -5,10 +5,3 @@
 #   overrides:
 #     some_model:
 #       enabled: false
-models:
-  overrides:
-    # Until int_address_eth_balance_last_diff and int_address_eth_withdrawal_by_slot
-    # finish their first backfill, an address whose last diff is not loaded yet
-    # counts every withdrawal it ever received. Enable once both are backfilled.
-    fct_address_eth_balance:
-      enabled: false
