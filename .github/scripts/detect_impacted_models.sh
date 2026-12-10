@@ -33,7 +33,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MODELS_DIR="$REPO_ROOT/models"
 TESTS_DIR="$REPO_ROOT/tests/$NETWORK/models"
 
-if [[ ! -d "$TESTS_DIR" ]]; then
+if ! compgen -G "$TESTS_DIR/*.yaml" > /dev/null; then
     echo "none"
     exit 0
 fi
@@ -48,13 +48,32 @@ if [[ -z "$CHANGED_FILES" ]]; then
     exit 0
 fi
 
+# Prints each line of an overrides file under models.overrides prefixed with the
+# model (4-space indented key) it belongs to.
+override_entries() {
+    awk '/^    [A-Za-z0-9_.]+:[[:space:]]*$/ { key = $1; sub(/:$/, "", key); sub(/^.*\./, "", key) }
+         key != "" { print key "\t" $0 }'
+}
+
+# Prints the models whose entries differ between the merge base and HEAD.
+changed_override_models() {
+    local file="$1" merge_base
+    merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
+    diff <(git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null | override_entries) \
+         <(override_entries < "$REPO_ROOT/$file") \
+        | sed -n 's/^[<>] //p' | cut -f1 | sort -u
+}
+
 # Check for non-model changes that should trigger a full run
 HAS_NON_MODEL_CHANGES=false
 while IFS= read -r file; do
     case "$file" in
         models/external/*|models/transformations/*) ;; # model files - handled below
+        models/scripts/*)                              ;; # script models - handled below
         tests/*)                                       ;; # test files - handled below
-        overrides*.yaml)                               ;; # overrides - handled below
+        overrides.tests.yaml)                          ;; # test overrides - handled below
+        overrides.yaml)                                ;; # production overrides - tests don't read them
+        scripts/*)                                     ;; # repo tooling - not used by tests
         migrations/*)                                  ;; # migrations - tied to specific models
         pkg/proto/*)                                   ;; # generated proto code for models
         .github/*)                                     ;; # CI files - don't affect models
@@ -94,11 +113,21 @@ while IFS= read -r file; do
             CHANGED_MODELS["$model"]=1
             CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
             ;;
-        overrides*.yaml)
-            # Parse overrides to find which models are affected
-            # For simplicity, trigger all tests if overrides change
-            echo "all"
-            exit 0
+        models/scripts/*)
+            # Script models run their script through `exec:` in a transformation yml.
+            script=$(basename "$file")
+            for model_file in $(grep -lF "/$script" "$MODELS_DIR"/transformations/*.yml 2>/dev/null); do
+                model=$(basename "$model_file" | sed 's/\.[^.]*$//')
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
+            ;;
+        overrides.tests.yaml)
+            # Only the models whose override entries changed.
+            for model in $(changed_override_models "$file"); do
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
             ;;
     esac
 done <<< "$CHANGED_FILES"
