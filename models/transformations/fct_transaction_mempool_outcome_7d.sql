@@ -102,8 +102,7 @@ anchor_first AS (
     WHERE first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
     GROUP BY hash
 ),
--- observations of the anchor window's hashes. The joins below only match these hashes, and
--- obs spans 14 days, so joining all of it put every hash's rows in each join's hash table.
+-- observations of the anchor window's hashes, the only ones the joins below can match
 anchor_obs AS (
     SELECT *
     FROM obs
