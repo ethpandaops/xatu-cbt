@@ -25,7 +25,9 @@ WHERE
         {{- $ts = .cache.previous_max -}}
       {{- end -}}
     {{- end }}
+    {{- if ne (toString $ts) "0" }}
     AND event_date_time >= fromUnixTimestamp({{ $ts }})
+    {{- end }}
     {{- if .cache.is_incremental_scan }}
       AND event_date_time <= fromUnixTimestamp({{ $ts }}) + {{ default "100000" .env.EXTERNAL_MODEL_SCAN_SIZE_TIMESTAMP }}
     {{- end }}
