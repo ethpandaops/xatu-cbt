@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Per-block EIP-7928 storage reads declared in the block access list against the slots the transactions touched
+message IntBlockAccessListReadCoverage {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block number
+  uint64 block_number = 12;
+  // Storage reads the block access list declares
+  uint32 bal_storage_read_count = 13;
+  // Declared reads the prestate tracer lists for the block
+  uint32 traced_read_count = 14;
+  // Untraced declared reads of the EIP-2935, EIP-4788, EIP-7002, EIP-7251 and EIP-8282 system contracts
+  uint32 system_contract_read_count = 15;
+  // Untraced declared reads of an account that got code in the block
+  uint32 created_account_read_count = 16;
+  // Declared reads of an account the tracer lists no slot of
+  uint32 untraced_account_read_count = 17;
+  // Declared reads of an account the tracer lists, at a slot it does not, the candidates for reads nothing performed
+  uint32 unmatched_read_count = 18;
+  // Up to 20 addresses with unmatched reads, sorted
+  repeated string unmatched_read_addresses = 19;
+}
+
+// Request for listing int_block_access_list_read_coverage records
+message ListIntBlockAccessListReadCoverageRequest {
+  // Filter by block_number - The block number (PRIMARY KEY - required)
+  UInt64Filter block_number = 1;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2;
+  // Filter by bal_storage_read_count - Storage reads the block access list declares (optional)
+  UInt32Filter bal_storage_read_count = 3;
+  // Filter by traced_read_count - Declared reads the prestate tracer lists for the block (optional)
+  UInt32Filter traced_read_count = 4;
+  // Filter by system_contract_read_count - Untraced declared reads of the EIP-2935, EIP-4788, EIP-7002, EIP-7251 and EIP-8282 system contracts (optional)
+  UInt32Filter system_contract_read_count = 5;
+  // Filter by created_account_read_count - Untraced declared reads of an account that got code in the block (optional)
+  UInt32Filter created_account_read_count = 6;
+  // Filter by untraced_account_read_count - Declared reads of an account the tracer lists no slot of (optional)
+  UInt32Filter untraced_account_read_count = 7;
+  // Filter by unmatched_read_count - Declared reads of an account the tracer lists, at a slot it does not, the candidates for reads nothing performed (optional)
+  UInt32Filter unmatched_read_count = 8;
+  // Filter by unmatched_read_addresses - Up to 20 addresses with unmatched reads, sorted (optional)
+  ArrayStringFilter unmatched_read_addresses = 9;
+
+  // The maximum number of int_block_access_list_read_coverage to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 10;
+  // A page token, received from a previous `ListIntBlockAccessListReadCoverage` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 11;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 12;
+}
+
+// Response for listing int_block_access_list_read_coverage records
+message ListIntBlockAccessListReadCoverageResponse {
+  // The list of int_block_access_list_read_coverage.
+  repeated IntBlockAccessListReadCoverage int_block_access_list_read_coverage = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_block_access_list_read_coverage record by primary key
+message GetIntBlockAccessListReadCoverageRequest {
+  // The block number
+  uint64 block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_block_access_list_read_coverage record
+message GetIntBlockAccessListReadCoverageResponse {
+  IntBlockAccessListReadCoverage item = 1;
+}
+
+// Query int_block_access_list_read_coverage data
+service IntBlockAccessListReadCoverageService {
+  // List records | Per-block EIP-7928 storage reads declared in the block access list against the slots the transactions touched
+  rpc List(ListIntBlockAccessListReadCoverageRequest) returns (ListIntBlockAccessListReadCoverageResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntBlockAccessListReadCoverageRequest) returns (GetIntBlockAccessListReadCoverageResponse);
+}

@@ -8,7 +8,7 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 10s"
+  forwardfill: "@every 1m"
 tags:
   - daily
   - execution
@@ -17,7 +17,7 @@ dependencies:
   - "{{external}}.canonical_execution_balance_diffs"
   - "{{transformation}}.int_execution_block_by_date"
   # Not read here. fct_address_eth_balance_daily has slot intervals and reads these block-interval tables directly,
-  # so it waits for a day in this table, and these dependencies make that day mean they have reached it too.
+  # so it waits for the next day to appear in this table, and these dependencies make that mean they have reached it too.
   - "{{transformation}}.int_address_first_signed"
   - "{{transformation}}.int_address_eth_reward_by_block"
 ---
@@ -35,8 +35,8 @@ WITH
         SELECT block_number, toDateTime(block_date_time) AS block_time, toDate(block_date_time) AS day
         FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
         WHERE toDate(block_date_time) >= (SELECT min_day FROM day_bounds)
-            AND toDate(block_date_time) < (SELECT end_day FROM day_bounds)
-            AND block_number > 0
+            AND toDate(block_date_time) <= (SELECT end_day FROM day_bounds)
+            AND block_number BETWEEN 1 AND {{ .bounds.end }}
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,

@@ -7,8 +7,13 @@
 #       enabled: false
 models:
   overrides:
-    # Until int_address_eth_balance_last_diff and int_address_eth_withdrawal_by_slot
-    # finish their first backfill, an address whose last diff is not loaded yet
-    # counts every withdrawal it ever received. Enable once both are backfilled.
-    fct_address_eth_balance:
+    # Off until someone decides to run them: int_block_precompile_call backfills
+    # int_transaction_call_frame's range (about 2.5M blocks at about 2 s per
+    # 1,000), and the two address call models backfill canonical_execution_traces
+    # from genesis. Production and staging disable them in ethpandaops/platform.
+    int_block_precompile_call:
+      enabled: false
+    fct_address_call_daily:
+      enabled: false
+    fct_address_call_by_caller_daily:
       enabled: false
