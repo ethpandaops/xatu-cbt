@@ -33,14 +33,16 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MODELS_DIR="$REPO_ROOT/models"
 TESTS_DIR="$REPO_ROOT/tests/$NETWORK/models"
 
-if [[ ! -d "$TESTS_DIR" ]]; then
+if ! compgen -G "$TESTS_DIR/*.yaml" > /dev/null; then
     echo "none"
     exit 0
 fi
 
 # Get changed files relative to base
-CHANGED_FILES=$(git -C "$REPO_ROOT" diff --name-only "$BASE_REF"...HEAD 2>/dev/null || \
-                git -C "$REPO_ROOT" diff --name-only "$BASE_REF" HEAD 2>/dev/null || \
+# --no-renames lists a renamed file's old path too, so a model or script that
+# still refers to it is selected.
+CHANGED_FILES=$(git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF"...HEAD 2>/dev/null || \
+                git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null || \
                 echo "")
 
 if [[ -z "$CHANGED_FILES" ]]; then
@@ -48,13 +50,63 @@ if [[ -z "$CHANGED_FILES" ]]; then
     exit 0
 fi
 
+# Prints a script under models/scripts and every script that imports it,
+# directly or through another script (dim_client_commit.py imports
+# dim_client_release.py).
+script_and_importers() {
+    local -A seen=(["$1"]=1)
+    local queue=("$1") script importer
+    while [[ ${#queue[@]} -gt 0 ]]; do
+        script="${queue[0]}"
+        queue=("${queue[@]:1}")
+        for importer in $(grep -lE "^[[:space:]]*(from|import)[[:space:]]+${script%.py}([[:space:]]|,|$)" "$MODELS_DIR"/scripts/*.py 2>/dev/null); do
+            importer=$(basename "$importer")
+            if [[ -z "${seen[$importer]:-}" ]]; then
+                seen["$importer"]=1
+                queue+=("$importer")
+            fi
+        done
+    done
+    printf '%s\n' "${!seen[@]}"
+}
+
+# Prints the models whose models.overrides entries differ between the merge
+# base and HEAD, or "*" when the change can affect every model: the file can't
+# be parsed (the harness then drops all of its overrides), was added or
+# removed, changed outside models.overrides, or yq isn't installed.
+changed_override_models() {
+    local file="$1" merge_base old new
+    if ! command -v yq > /dev/null; then
+        echo "*"
+        return
+    fi
+    merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
+    if ! old=$(git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null | yq -o=json '.' 2>/dev/null) ||
+       ! new=$(yq -o=json '.' "$REPO_ROOT/$file" 2>/dev/null); then
+        echo "*"
+        return
+    fi
+    jq -rn --argjson old "${old:-null}" --argjson new "${new:-null}" '
+        if ($old | type) != "object" or ($new | type) != "object"
+            or ($old | del(.models.overrides)) != ($new | del(.models.overrides)) then "*"
+        else
+            [$old.models.overrides // {}, $new.models.overrides // {}]
+            | (.[0] + .[1] | keys[]) as $key
+            | select(.[0][$key] != .[1][$key])
+            | $key | sub("^.*\\."; "")
+        end'
+}
+
 # Check for non-model changes that should trigger a full run
 HAS_NON_MODEL_CHANGES=false
 while IFS= read -r file; do
     case "$file" in
         models/external/*|models/transformations/*) ;; # model files - handled below
+        models/scripts/*)                              ;; # script models - handled below
         tests/*)                                       ;; # test files - handled below
-        overrides*.yaml)                               ;; # overrides - handled below
+        overrides.tests.yaml)                          ;; # test overrides - handled below
+        overrides.yaml)                                ;; # production overrides - tests don't read them
+        scripts/*)                                     ;; # repo tooling - not used by tests
         migrations/*)                                  ;; # migrations - tied to specific models
         pkg/proto/*)                                   ;; # generated proto code for models
         .github/*)                                     ;; # CI files - don't affect models
@@ -94,11 +146,35 @@ while IFS= read -r file; do
             CHANGED_MODELS["$model"]=1
             CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
             ;;
-        overrides*.yaml)
-            # Parse overrides to find which models are affected
-            # For simplicity, trigger all tests if overrides change
-            echo "all"
-            exit 0
+        models/scripts/*)
+            # Script models run their script through `exec:` in a transformation yml.
+            # A script no model runs (a helper, or a rename the yml doesn't follow
+            # yet) could affect anything.
+            script_models=0
+            for script in $(script_and_importers "$(basename "$file")"); do
+                for model_file in $(grep -lF "/$script" "$MODELS_DIR"/transformations/*.yml 2>/dev/null); do
+                    model=$(basename "$model_file" | sed 's/\.[^.]*$//')
+                    CHANGED_MODELS["$model"]=1
+                    CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+                    script_models=$((script_models + 1))
+                done
+            done
+            if [[ "$script_models" -eq 0 ]]; then
+                echo "all"
+                exit 0
+            fi
+            ;;
+        overrides.tests.yaml)
+            # Only the models whose override entries changed.
+            override_models=$(changed_override_models "$file")
+            if [[ "$override_models" == *"*"* ]]; then
+                echo "all"
+                exit 0
+            fi
+            for model in $override_models; do
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
             ;;
     esac
 done <<< "$CHANGED_FILES"
@@ -192,6 +268,14 @@ done
 
 if [[ ${#TESTABLE[@]} -eq 0 ]]; then
     echo "none"
+    exit 0
+fi
+
+# A list runs in order and its 30m budget, so a large one bunches heavy tests and runs out of time.
+# Past half the network's tests, run the full suite instead.
+TEST_COUNT=$(find "$TESTS_DIR" -name '*.yaml' | wc -l)
+if [[ $(( ${#TESTABLE[@]} * 2 )) -ge "$TEST_COUNT" ]]; then
+    echo "all"
     exit 0
 fi
 

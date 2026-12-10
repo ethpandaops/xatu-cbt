@@ -832,6 +832,11 @@ func extractCloneTableNames(models []*ModelMetadata) []string {
 	return names
 }
 
+// PrepareTemplates creates the template databases that per-test databases are cloned from.
+func (o *Orchestrator) PrepareTemplates(ctx context.Context, network string) error {
+	return o.ensureTemplatesPrepared(ctx, network)
+}
+
 // ensureTemplatesPrepared runs both xatu and xatu-cbt migrations once to create template databases.
 // Per-test databases will be cloned from these templates to avoid re-running migrations.
 func (o *Orchestrator) ensureTemplatesPrepared(ctx context.Context, network string) error {
