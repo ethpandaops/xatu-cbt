@@ -60,7 +60,7 @@ frames AS (
         transaction_hash,
         transaction_index,
         call_frame_id,
-        parent_call_frame_id,
+        ifNull(parent_call_frame_id, 0) AS parent_id,
         depth,
         lower(ifNull(target_address, '')) AS target,
         call_type,
@@ -86,78 +86,73 @@ created AS (
         )
     GROUP BY block_number, transaction_hash
 ),
--- Calls collapsed per calling frame, since a frame can call a precompile thousands of times.
-calls AS (
+-- One row per transaction that called a precompile: its frames that run code, sorted by id, each with the frame
+-- whose context it runs in one step up (its parent for DELEGATECALL and CALLCODE, itself otherwise), and its
+-- precompile calls collapsed per calling frame and precompile.
+trees AS (
     SELECT
         block_number,
         transaction_hash,
         any(transaction_index) AS transaction_index,
-        assumeNotNull(parent_call_frame_id) AS parent_id,
-        target AS precompile_address,
-        count() AS call_count,
-        min(call_frame_id) AS first_call_frame_id,
-        sum(gas) AS gas
+        arraySort(groupArrayIf(
+            (call_frame_id, if(call_type IN ('DELEGATECALL', 'CALLCODE'), parent_id, call_frame_id), depth, target),
+            NOT is_precompile_call
+        )) AS tree,
+        sumMapIf([(parent_id, target)], [toUInt64(1)], [gas], is_precompile_call) AS sums,
+        minMapIf([(parent_id, target)], [call_frame_id], is_precompile_call) AS firsts
     FROM frames
-    WHERE is_precompile_call
-    GROUP BY block_number, transaction_hash, parent_id, precompile_address
+    WHERE (block_number, transaction_hash) GLOBAL IN (
+        SELECT block_number, transaction_hash FROM frames WHERE is_precompile_call
+    )
+    GROUP BY block_number, transaction_hash
 ),
--- The code and execution context of every frame that called a precompile, resolved once per frame inside its
--- transaction's call tree. A frame has at most depth ancestors, so depth + 1 steps always reach the context.
-contexts AS (
+resolved AS (
     SELECT
         block_number,
         transaction_hash,
-        arrayMap((id, target) -> if(id = 0 AND target = '', created_address, target), ids, raw_targets) AS targets,
-        arrayJoin(arrayMap(
-            frame_id -> (
-                frame_id,
-                targets[indexOf(ids, frame_id)],
-                targets[indexOf(ids, arrayFold(
-                    (state, step) -> if(
-                        state.2,
-                        state,
-                        if(
-                            call_types[indexOf(ids, state.1)] IN ('DELEGATECALL', 'CALLCODE'),
-                            (parents[indexOf(ids, state.1)], false),
-                            (state.1, true)
-                        )
-                    ),
-                    range(depths[indexOf(ids, frame_id)] + 1),
-                    (frame_id, false)
-                ).1)]
-            ),
-            calling_ids
-        )) AS resolved,
-        resolved.1 AS parent_id,
-        resolved.2 AS code_address,
-        resolved.3 AS caller_address
+        transaction_index,
+        ids,
+        ups,
+        targets,
+        key.2 AS precompile_address,
+        n AS call_count,
+        g AS gas,
+        first_id AS first_call_frame_id,
+        indexOfAssumeSorted(ids, key.1) AS calling_index,
+        targets[calling_index] AS code_address,
+        -- ClickHouse copies every array a lambda captures once per element, so the walk captures only the two
+        -- numeric arrays and looks the address up afterwards. A frame has at most depth ancestors, so depth + 1
+        -- steps reach the context.
+        targets[indexOfAssumeSorted(ids, arrayFold(
+            (id, step) -> ups[indexOfAssumeSorted(ids, id)],
+            range(depths[calling_index] + 1),
+            key.1
+        ))] AS caller_address
     FROM (
         SELECT
             block_number,
             transaction_hash,
-            groupArray(call_frame_id) AS ids,
-            groupArray(ifNull(parent_call_frame_id, 0)) AS parents,
-            groupArray(depth) AS depths,
-            groupArray(target) AS raw_targets,
-            groupArray(call_type) AS call_types,
-            groupUniqArrayIf(assumeNotNull(parent_call_frame_id), is_precompile_call) AS calling_ids
-        FROM frames
-        WHERE (block_number, transaction_hash) GLOBAL IN (SELECT block_number, transaction_hash FROM calls)
-        GROUP BY block_number, transaction_hash
-    ) AS tree
-    GLOBAL LEFT JOIN created USING (block_number, transaction_hash)
+            transaction_index,
+            tree.1 AS ids,
+            tree.2 AS ups,
+            tree.3 AS depths,
+            arrayMap((id, target) -> if(id = 0 AND target = '', created_address, target), tree.1, tree.4) AS targets,
+            sums,
+            firsts
+        FROM trees
+        GLOBAL LEFT JOIN created USING (block_number, transaction_hash)
+    )
+    ARRAY JOIN sums.1 AS key, sums.2 AS n, sums.3 AS g, firsts.2 AS first_id
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
-    c.block_number AS block_number,
-    c.precompile_address AS precompile_address,
-    x.caller_address AS caller_address,
-    x.code_address AS code_address,
-    toUInt32(sum(c.call_count)) AS call_count,
-    toUInt32(uniqExact(c.transaction_hash)) AS transaction_count,
-    argMin(c.transaction_hash, (c.transaction_index, c.first_call_frame_id)) AS first_transaction_hash,
-    sum(c.gas) AS gas
-FROM calls AS c
-GLOBAL INNER JOIN contexts AS x
-    ON c.block_number = x.block_number AND c.transaction_hash = x.transaction_hash AND c.parent_id = x.parent_id
+    block_number,
+    precompile_address,
+    caller_address,
+    code_address,
+    toUInt32(sum(call_count)) AS call_count,
+    toUInt32(uniqExact(transaction_hash)) AS transaction_count,
+    argMin(transaction_hash, (transaction_index, first_call_frame_id)) AS first_transaction_hash,
+    sum(gas) AS gas
+FROM resolved
 GROUP BY block_number, precompile_address, caller_address, code_address
