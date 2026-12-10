@@ -20,7 +20,8 @@ dependencies:
 ---
 -- Calls to every address per UTC day and call type, at any depth: how many transactions called it, how many
 -- calls they made, and the last block that called it. A transaction that calls the address directly counts as a
--- CALL. Calls into precompiles are not in the traces (int_block_precompile_call has them).
+-- CALL. Calls into precompiles are left out, since traces only hold those sent directly by a transaction
+-- (int_block_precompile_call has them at every depth).
 --
 -- Transaction counts do not add up across call types, since one transaction can both CALL and STATICCALL an
 -- address, so each address also gets a row with an empty call_type that counts every call type together. Counts
@@ -66,6 +67,7 @@ FROM (
     WHERE block_number BETWEEN (SELECT min(block_number) FROM day_blocks) AND (SELECT max(block_number) FROM day_blocks)
         AND action_type = 'call'
         AND action_to IS NOT NULL
+        AND NOT match(action_to, '^0x(0{38}(0[1-9a-f]|1[01])|0{37}100)$')
         AND meta_network_name = '{{ .env.NETWORK }}'
 ) AS t
 GLOBAL INNER JOIN day_blocks AS b ON t.block_number = b.block_number

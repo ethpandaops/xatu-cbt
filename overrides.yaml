@@ -8,9 +8,9 @@
 models:
   overrides:
     # Off until someone decides to run them: int_block_precompile_call backfills
-    # int_transaction_call_frame's range (about 2.5M blocks at about 4 s per
+    # int_transaction_call_frame's range (about 2.5M blocks at about 2 s per
     # 1,000), and the two address call models backfill canonical_execution_traces
-    # from genesis.
+    # from genesis. Production and staging disable them in ethpandaops/platform.
     int_block_precompile_call:
       enabled: false
     fct_address_call_daily:
