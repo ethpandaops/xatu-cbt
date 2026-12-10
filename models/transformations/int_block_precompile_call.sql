@@ -34,8 +34,9 @@ dependencies:
 --
 -- On mainnet, structlog frames hold precompile calls only from block 23,272,871: earlier frames miss nearly all
 -- of them, so blocks before it are not written and must be read as missing, not as zero. 0x100 is P-256
--- verification (EIP-7951) only from Osaka (block 23,935,694 on mainnet, OSAKA_BLOCK_NUMBER elsewhere), and
--- earlier calls to it reached an empty account and are left out.
+-- verification (EIP-7951) only from Osaka (block 23,935,694 on mainnet, 1,507,304 on hoodi, OSAKA_BLOCK_NUMBER
+-- elsewhere, 0 for networks that start at Osaka), and earlier calls to it reached an empty account and are left
+-- out. Other networks' structlog frames carry precompile calls from their start (hoodi from 900,001).
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     [
@@ -51,7 +52,11 @@ WITH
     ] AS precompiles,
     '0x0000000000000000000000000000000000000100' AS p256_verify,
     if('{{ .env.NETWORK }}' = 'mainnet', 23272871, 0) AS first_covered_block,
-    if('{{ .env.NETWORK }}' = 'mainnet', 23935694, {{ default "0" .env.OSAKA_BLOCK_NUMBER }}) AS osaka_block,
+    multiIf(
+        '{{ .env.NETWORK }}' = 'mainnet', 23935694,
+        '{{ .env.NETWORK }}' = 'hoodi', 1507304,
+        {{ default "0" .env.OSAKA_BLOCK_NUMBER }}
+    ) AS osaka_block,
 frames AS (
     SELECT
         block_number,
