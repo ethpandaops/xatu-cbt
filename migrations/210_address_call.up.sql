@@ -50,7 +50,7 @@ CREATE TABLE fct_address_call_daily_local ON CLUSTER '{cluster}' (
 )
 PARTITION BY toStartOfMonth(day_start_date)
 ORDER BY (address, day_start_date, call_type)
-COMMENT 'Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles';
+COMMENT 'Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Calls into a precompile appear only when a transaction is sent straight to it';
 
 CREATE TABLE fct_address_call_daily ON CLUSTER '{cluster}' AS fct_address_call_daily_local ENGINE = Distributed(
     '{cluster}',
@@ -75,7 +75,7 @@ CREATE TABLE fct_address_call_by_caller_daily_local ON CLUSTER '{cluster}' (
 )
 PARTITION BY toStartOfMonth(day_start_date)
 ORDER BY (address, day_start_date, caller_address, call_type)
-COMMENT 'Calls to every address per UTC day, caller and call type, at any depth, from execution traces. Excludes calls into precompiles';
+COMMENT 'Calls to every address per UTC day, caller and call type, at any depth, from execution traces. Calls into a precompile appear only when a transaction is sent straight to it';
 
 CREATE TABLE fct_address_call_by_caller_daily ON CLUSTER '{cluster}' AS fct_address_call_by_caller_daily_local ENGINE = Distributed(
     '{cluster}',

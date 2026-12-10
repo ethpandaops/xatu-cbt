@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Calls to every address per UTC day, caller and call type, at any depth, from execution traces. Excludes calls into precompiles
+// Calls to every address per UTC day, caller and call type, at any depth, from execution traces. Calls into a precompile appear only when a transaction is sent straight to it
 type FctAddressCallByCallerDaily struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

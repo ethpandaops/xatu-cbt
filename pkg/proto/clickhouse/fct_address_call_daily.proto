@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles
+// Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Calls into a precompile appear only when a transaction is sent straight to it
 message FctAddressCallDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -82,7 +82,7 @@ message GetFctAddressCallDailyResponse {
 
 // Query fct_address_call_daily data
 service FctAddressCallDailyService {
-  // List records | Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Excludes calls into precompiles
+  // List records | Calls to every address per UTC day and call type, at any depth, from execution traces, with an empty call_type row per address and day for all call types together. Calls into a precompile appear only when a transaction is sent straight to it
   rpc List(ListFctAddressCallDailyRequest) returns (ListFctAddressCallDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_address_call_daily"

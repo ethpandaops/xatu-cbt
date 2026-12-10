@@ -22,8 +22,8 @@ dependencies:
 -- transactions made those calls, and the last block that did. caller_address is the trace's from address, the
 -- execution context, so a proxy appears as the caller of its implementation (by DELEGATECALL) and as the caller
 -- of whatever that implementation calls. A transaction that calls the address directly counts as a CALL from its
--- sender. Calls into precompiles are left out, since traces only hold those sent directly by a transaction
--- (int_block_precompile_call has them at every depth).
+-- sender. Traces hold no call into a precompile made inside a transaction, only transactions sent straight to one
+-- (int_block_precompile_call has the calls made inside transactions).
 --
 -- Transaction counts do not add up across callers or call types: one transaction can reach the same address from
 -- several callers. fct_address_call_daily has the per-address counts. Traces are read with FINAL, since older
@@ -68,7 +68,6 @@ FROM (
     WHERE block_number BETWEEN (SELECT min(block_number) FROM day_blocks) AND (SELECT max(block_number) FROM day_blocks)
         AND action_type = 'call'
         AND action_to IS NOT NULL
-        AND NOT match(action_to, '^0x(0{38}(0[1-9a-f]|1[01])|0{37}100)$')
         AND meta_network_name = '{{ .env.NETWORK }}'
 ) AS t
 GLOBAL INNER JOIN day_blocks AS b ON t.block_number = b.block_number
