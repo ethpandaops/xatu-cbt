@@ -9,4 +9,4 @@
 -- ============================================================================
 
 DROP TABLE IF EXISTS fct_address_eth_balance ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS fct_address_eth_balance_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_address_eth_balance_local ON CLUSTER '{cluster}' SYNC;
