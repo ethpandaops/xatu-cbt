@@ -8,6 +8,10 @@ on:
         required: false
         default: 'master'
         type: string
+concurrency:
+  # A new push supersedes the running suite: free the self-hosted runner.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
