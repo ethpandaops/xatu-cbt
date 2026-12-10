@@ -25,6 +25,9 @@ external_data:
     canonical_execution_transaction:
         url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_transaction.parquet
         network_column: meta_network_name
+    canonical_execution_transaction_gas:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/int_block_access_list_parallelism_canonical_execution_transaction_gas.parquet
+        network_column: meta_network_name
 assertions:
     - name: Row count should be greater than zero
       sql: |
