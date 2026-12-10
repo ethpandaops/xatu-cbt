@@ -25,4 +25,6 @@ WHERE
         {{- $ts = .cache.previous_max -}}
       {{- end -}}
     {{- end }}
+    {{- if ne (toString $ts) "0" }}
     AND slot_start_date_time >= fromUnixTimestamp({{ $ts }})
+    {{- end }}

@@ -25,7 +25,9 @@ WHERE
         {{- $bn = .cache.previous_max -}}
       {{- end -}}
     {{- end }}
+    {{- if ne (toString $bn) "0" }}
     AND block_number >= {{ $bn }}
+    {{- end }}
     {{- if .cache.is_incremental_scan }}
       AND block_number <= {{ $bn }} + {{ default "10000" .env.EXTERNAL_MODEL_SCAN_SIZE_BLOCK }}
     {{- end }}
