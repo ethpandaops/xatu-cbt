@@ -35,6 +35,7 @@ type DatabaseManager struct {
 	xatuConnStr      string
 	cbtConnStr       string
 	xatuMigrationDir string
+	schemaCacheDir   string
 	forceRebuild     bool
 	log              logrus.FieldLogger
 	config           *TestConfig
@@ -51,6 +52,7 @@ func NewDatabaseManager(
 	xatuConnStr,
 	cbtConnStr,
 	xatuMigrationDir string,
+	schemaCacheDir string,
 	forceRebuild bool,
 ) *DatabaseManager {
 	if cfg == nil {
@@ -61,6 +63,7 @@ func NewDatabaseManager(
 		xatuConnStr:      xatuConnStr,
 		cbtConnStr:       cbtConnStr,
 		xatuMigrationDir: xatuMigrationDir,
+		schemaCacheDir:   schemaCacheDir,
 		forceRebuild:     forceRebuild,
 		log:              log.WithField("component", "database_manager"),
 		config:           cfg,
@@ -1165,6 +1168,8 @@ func (m *DatabaseManager) runXatuSetMigrations(ctx context.Context, set config.X
 	}
 
 	return m.migrateDatabase(ctx, &migrationTarget{
+		conn:            m.xatuConn,
+		cluster:         config.XatuClusterName,
 		connStr:         m.xatuConnStr,
 		database:        set.Database,
 		migrationsTable: fmt.Sprintf("%s%s", config.SchemaMigrationsPrefix, set.Name),
@@ -1243,6 +1248,8 @@ func (m *DatabaseManager) runMigrations(
 	migrationDir string,
 ) error {
 	return m.migrateDatabase(ctx, &migrationTarget{
+		conn:            m.cbtConn,
+		cluster:         config.CBTClusterName,
 		connStr:         connStr,
 		database:        dbName,
 		migrationsTable: fmt.Sprintf("%s%s", config.SchemaMigrationsPrefix, dbName),
@@ -1252,6 +1259,8 @@ func (m *DatabaseManager) runMigrations(
 
 // migrationTarget is a database built by a directory of migrations.
 type migrationTarget struct {
+	conn            *sql.DB
+	cluster         string
 	connStr         string
 	database        string
 	migrationsTable string
@@ -1271,7 +1280,8 @@ func (m *DatabaseManager) migrateDatabase(ctx context.Context, target *migration
 		return fmt.Errorf("loading migrations: %w", err)
 	}
 
-	m.log.WithField("database", target.database).Debug("running migrations, please wait")
+	log := m.log.WithField("database", target.database)
+	log.Debug("running migrations, please wait")
 
 	sourceDriver, err := iofs.New(sourceFS, ".")
 	if err != nil {
@@ -1303,6 +1313,30 @@ func (m *DatabaseManager) migrateDatabase(ctx context.Context, target *migration
 		return fmt.Errorf("creating migrate instance: %w", err)
 	}
 
+	ids, err := migrationIDs(target.dir)
+	if err != nil {
+		return err
+	}
+
+	if err := m.restoreFreshDatabase(ctx, log, mig, target, ids); err != nil {
+		return err
+	}
+
+	if err := runMigrationsUp(ctx, mig); err != nil {
+		return err
+	}
+
+	if m.schemaCacheDir != "" {
+		if err := m.saveSchemaSnapshot(ctx, log, target, ids); err != nil {
+			log.WithError(err).Warn("failed to save schema snapshot")
+		}
+	}
+
+	return nil
+}
+
+// runMigrationsUp applies every pending migration, returning early when ctx ends.
+func runMigrationsUp(ctx context.Context, mig *migrate.Migrate) error {
 	done := make(chan error, 1)
 	go func() {
 		if upErr := mig.Up(); upErr != nil && !errors.Is(upErr, migrate.ErrNoChange) {
