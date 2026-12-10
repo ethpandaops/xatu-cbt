@@ -1,0 +1,51 @@
+model: dim_builder
+network: sepolia
+external_data:
+    # 23 October 2026 (epochs 356,719 to 356,943, blocks 11,972,970 to 11,980,116), when
+    # indices 4 and 11 renamed their extra_data from erigon-* to nightjar and nightjar-late,
+    # and builder.nflaig.eth's labels carried a commit hash. Expected values were read from
+    # production with a separate per-builder query over the day's bids and blocks.
+    canonical_beacon_state_builder:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/dim_builder_canonical_beacon_state_builder.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_execution_payload_bid:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/dim_builder_canonical_beacon_block_execution_payload_bid.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/sepolia/dim_builder_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per builder in the day's last registry snapshot
+      sql: |
+        SELECT count() AS builders, uniqExact(builder_index) AS indices, max(builder_index) AS max_index
+        FROM dim_builder FINAL
+      expected:
+        builders: 12
+        indices: 12
+        max_index: 11
+    - name: Builders sharing an execution address are one operator
+      sql: |
+        SELECT arrayStringConcat(arraySort(groupArray(g)), ' ') AS groups
+        FROM (
+          SELECT arrayStringConcat(arrayMap(i -> toString(i), arraySort(groupArray(builder_index))), ',') AS g
+          FROM dim_builder FINAL
+          GROUP BY execution_address
+          HAVING uniqExact(operator) = 1
+        )
+      expected:
+        groups: "0,7,8,9,10 1,3 2 4,11 5 6"
+    # The latest label wins, a trailing commit hash is dropped, and the operator takes the label
+    # of the group's lowest index, so index 11 (nightjar-late) is operator nightjar.
+    - name: Labels and operator names of the labelled builders
+      sql: |
+        SELECT arrayStringConcat(groupArray(concat(toString(builder_index), '=', label, '/', operator)), ' ') AS names
+        FROM (SELECT builder_index, label, operator FROM dim_builder FINAL WHERE label != '' ORDER BY builder_index)
+      expected:
+        names: "0=builder.nflaig.eth/builder.nflaig.eth 2=helix-builder/helix-builder 4=nightjar/nightjar 7=builder.nflaig.eth/builder.nflaig.eth 8=builder.nflaig.eth/builder.nflaig.eth 9=builder.nflaig.eth/builder.nflaig.eth 10=builder.nflaig.eth/builder.nflaig.eth 11=nightjar-late/nightjar"
+    # Indices 1 and 3 set no extra_data, and 5 and 6 won no block that day.
+    - name: Builders without a label are named by their execution address
+      sql: |
+        SELECT arrayStringConcat(groupArray(concat(toString(builder_index), '=', operator)), ' ') AS names
+        FROM (SELECT builder_index, operator FROM dim_builder FINAL WHERE label = '' ORDER BY builder_index)
+      expected:
+        names: "1=0xa214fd87626b00349f457154382c6ec6a2659d1c 3=0xa214fd87626b00349f457154382c6ec6a2659d1c 5=0xcf0e5bfdb2e26c41490f217f8fb5f301210f323c 6=0xe71257eb47f3c3f20557e793a0f757f3a7d8343e"
