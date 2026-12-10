@@ -195,6 +195,14 @@ if [[ ${#TESTABLE[@]} -eq 0 ]]; then
     exit 0
 fi
 
+# A list runs in order and its 30m budget, so a large one bunches heavy tests and runs out of time.
+# Past half the network's tests, run the full suite instead.
+TEST_COUNT=$(find "$TESTS_DIR" -name '*.yaml' | wc -l)
+if [[ $(( ${#TESTABLE[@]} * 2 )) -ge "$TEST_COUNT" ]]; then
+    echo "all"
+    exit 0
+fi
+
 # Sort for deterministic output
 IFS=$'\n' SORTED=($(sort <<< "${TESTABLE[*]}")); unset IFS
 
