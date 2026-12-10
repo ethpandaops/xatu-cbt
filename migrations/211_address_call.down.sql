@@ -1,5 +1,5 @@
 -- ============================================================================
--- Rollback: Drop all tables created in migration 210
+-- Rollback: Drop all tables created in migration 211
 -- ============================================================================
 DROP TABLE IF EXISTS fct_address_call_by_caller_daily ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_address_call_by_caller_daily_local ON CLUSTER '{cluster}';
