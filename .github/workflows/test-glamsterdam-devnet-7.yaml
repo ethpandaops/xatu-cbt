@@ -67,9 +67,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .schema_cache
-          key: schema-${{ env.XATU_REF }}-${{ hashFiles('migrations/*.up.sql') }}
+          key: schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-${{ hashFiles('migrations/*.up.sql') }}
           restore-keys: |
-            schema-${{ env.XATU_REF }}-
+            schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-
       - name: Start infrastructure
         id: start-infra
         run: ./bin/xatu-cbt infra start --xatu-ref "$XATU_REF"
@@ -82,7 +82,12 @@ jobs:
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
           ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network glamsterdam-devnet-7 --verbose --xatu-ref "$XATU_REF"
       - name: Save schema snapshots
-        if: always() && steps.schema-cache.outputs.cache-hit != 'true' && hashFiles('.schema_cache/*.json') != ''
+        # Not on cancel: a run cancelled between the xatu and CBT templates would
+        # cache an incomplete set under the exact key, and no later run replaces it.
+        if: >-
+          ${{ !cancelled() && steps.schema-cache.outputs.cache-hit != 'true'
+          && hashFiles('.schema_cache/default.*.json') != ''
+          && hashFiles('.schema_cache/cbt_template.*.json') != '' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .schema_cache

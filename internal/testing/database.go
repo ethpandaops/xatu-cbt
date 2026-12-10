@@ -1318,15 +1318,23 @@ func (m *DatabaseManager) migrateDatabase(ctx context.Context, target *migration
 		return err
 	}
 
-	if err := m.restoreFreshDatabase(ctx, log, mig, target, ids); err != nil {
-		return err
+	// Snapshots are only restored into, and saved from, a database built from
+	// nothing here: one that already had migrations may hold tables from
+	// different versions of them.
+	_, _, versionErr := mig.Version()
+	fresh := m.schemaCacheDir != "" && errors.Is(versionErr, migrate.ErrNilVersion)
+
+	if fresh && !m.forceRebuild {
+		if err := m.restoreFreshDatabase(ctx, log, mig, target, ids); err != nil {
+			return err
+		}
 	}
 
 	if err := runMigrationsUp(ctx, mig); err != nil {
 		return err
 	}
 
-	if m.schemaCacheDir != "" {
+	if fresh {
 		if err := m.saveSchemaSnapshot(ctx, log, target, ids); err != nil {
 			log.WithError(err).Warn("failed to save schema snapshot")
 		}

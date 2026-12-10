@@ -29,8 +29,11 @@ const schemaRestoreWorkers = 20
 type schemaSnapshot struct {
 	// Migrations identifies the applied up migrations, in order, as
 	// "<file name>:<sha256 of its contents>".
-	Migrations []string        `json:"migrations"`
-	Tables     []snapshotTable `json:"tables"`
+	Migrations []string `json:"migrations"`
+	// ServerVersion is the ClickHouse version that rendered the CREATE
+	// statements; another version may render or accept them differently.
+	ServerVersion string          `json:"server_version"`
+	Tables        []snapshotTable `json:"tables"`
 }
 
 type snapshotTable struct {
@@ -39,9 +42,9 @@ type snapshotTable struct {
 	Create string `json:"create"`
 }
 
-// restoreFreshDatabase restores the cached schema snapshot into target when it has
-// no migrations applied yet, and records the snapshot's version so only newer
-// migrations run.
+// restoreFreshDatabase restores the cached schema snapshot into target, which
+// has no migrations applied yet, and records the snapshot's version so only
+// newer migrations run.
 func (m *DatabaseManager) restoreFreshDatabase(
 	ctx context.Context,
 	log logrus.FieldLogger,
@@ -49,10 +52,6 @@ func (m *DatabaseManager) restoreFreshDatabase(
 	target *migrationTarget,
 	ids []string,
 ) error {
-	if _, _, err := mig.Version(); m.schemaCacheDir == "" || !errors.Is(err, migrate.ErrNilVersion) {
-		return nil //nolint:nilerr // Any recorded version means migrations already ran here.
-	}
-
 	version, err := m.restoreSchemaSnapshot(ctx, log, target, ids)
 	if err != nil || version == 0 {
 		return err
@@ -73,6 +72,17 @@ func (m *DatabaseManager) restoreSchemaSnapshot(ctx context.Context, log logrus.
 	if err != nil || len(snapshot.Migrations) == 0 || len(snapshot.Migrations) > len(ids) ||
 		!slices.Equal(snapshot.Migrations, ids[:len(snapshot.Migrations)]) {
 		return 0, nil //nolint:nilerr // A missing or stale snapshot means replaying every migration.
+	}
+
+	serverVersion, err := m.serverVersion(ctx, target)
+	if err != nil {
+		return 0, err
+	}
+
+	if snapshot.ServerVersion != serverVersion {
+		log.Infof("schema snapshot is from ClickHouse %s, not %s; replaying migrations", snapshot.ServerVersion, serverVersion)
+
+		return 0, nil
 	}
 
 	version, err := migrationVersion(snapshot.Migrations[len(snapshot.Migrations)-1])
@@ -113,6 +123,9 @@ func (m *DatabaseManager) createSnapshotTables(ctx context.Context, target *migr
 	for _, table := range tables {
 		g.Go(func() error {
 			stmt := m.modifyCreateTableForClone(table.Create, target.database, target.database, table.Name, table.Name, target.cluster)
+			if !strings.Contains(stmt, " ON CLUSTER ") {
+				return fmt.Errorf("%w: %s.%s", errSnapshotStatement, target.database, table.Name)
+			}
 
 			queryCtx, cancel := context.WithTimeout(gctx, m.config.QueryTimeout)
 			defer cancel()
@@ -128,26 +141,49 @@ func (m *DatabaseManager) createSnapshotTables(ctx context.Context, target *migr
 	return g.Wait()
 }
 
+var errSnapshotStatement = errors.New("schema snapshot statement could not be made ON CLUSTER")
+
+// serverVersion returns the version of the ClickHouse server target runs on.
+func (m *DatabaseManager) serverVersion(ctx context.Context, target *migrationTarget) (string, error) {
+	queryCtx, cancel := context.WithTimeout(ctx, m.config.QueryTimeout)
+	defer cancel()
+
+	var version string
+	if err := target.conn.QueryRowContext(queryCtx, "SELECT version()").Scan(&version); err != nil {
+		return "", fmt.Errorf("reading ClickHouse version: %w", err)
+	}
+
+	return version, nil
+}
+
 // saveSchemaSnapshot records the schema of target after applying ids.
 func (m *DatabaseManager) saveSchemaSnapshot(ctx context.Context, log logrus.FieldLogger, target *migrationTarget, ids []string) error {
 	path := m.schemaSnapshotPath(target)
 
-	if existing, err := readSchemaSnapshot(path); err == nil && slices.Equal(existing.Migrations, ids) {
+	serverVersion, err := m.serverVersion(ctx, target)
+	if err != nil {
+		return err
+	}
+
+	if existing, readErr := readSchemaSnapshot(path); readErr == nil &&
+		existing.ServerVersion == serverVersion && slices.Equal(existing.Migrations, ids) {
 		return nil
 	}
 
 	queryCtx, cancel := context.WithTimeout(ctx, m.config.QueryTimeout)
 	defer cancel()
 
+	// Names starting with "." are inner tables ClickHouse creates for views itself.
 	rows, err := target.conn.QueryContext(queryCtx,
-		"SELECT name, engine, create_table_query FROM system.tables WHERE database = ? AND NOT startsWith(name, ?) ORDER BY name",
+		"SELECT name, engine, create_table_query FROM system.tables "+
+			"WHERE database = ? AND NOT startsWith(name, ?) AND NOT startsWith(name, '.') ORDER BY name",
 		target.database, config.SchemaMigrationsPrefix)
 	if err != nil {
 		return fmt.Errorf("listing tables of %s: %w", target.database, err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	snapshot := schemaSnapshot{Migrations: ids}
+	snapshot := schemaSnapshot{Migrations: ids, ServerVersion: serverVersion}
 
 	for rows.Next() {
 		var table snapshotTable
@@ -203,7 +239,8 @@ func readSchemaSnapshot(path string) (*schemaSnapshot, error) {
 	return &snapshot, nil
 }
 
-// migrationIDs identifies the up migrations in dir, ordered by version.
+// migrationIDs identifies the up migrations in dir, ordered by version. Like
+// golang-migrate, it ignores files whose names don't start with a version.
 func migrationIDs(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -222,6 +259,11 @@ func migrationIDs(dir string) ([]string, error) {
 			continue
 		}
 
+		version, versionErr := migrationVersion(entry.Name())
+		if versionErr != nil {
+			continue
+		}
+
 		content, err := os.ReadFile(filepath.Join(dir, entry.Name())) //nolint:gosec // G304: Migration files from trusted repositories
 		if err != nil {
 			return nil, fmt.Errorf("reading migration file %s: %w", entry.Name(), err)
@@ -229,11 +271,6 @@ func migrationIDs(dir string) ([]string, error) {
 
 		sum := sha256.Sum256(content)
 		id := entry.Name() + ":" + hex.EncodeToString(sum[:])
-
-		version, err := migrationVersion(id)
-		if err != nil {
-			return nil, err
-		}
 
 		migrations = append(migrations, migration{version: version, id: id})
 	}

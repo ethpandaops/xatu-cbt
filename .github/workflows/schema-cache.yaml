@@ -9,6 +9,9 @@ on:
     paths:
       - 'migrations/**'
       - 'internal/testing/**'
+      - 'example.env'
+      - 'go.sum'
+      - 'docker-compose.platform.yml'
       - '.github/workflows/schema-cache.yaml'
   schedule:
     # xatu's migrations land on its own master; keep the snapshot close to it.
@@ -19,7 +22,11 @@ permissions:
 jobs:
   seed:
     name: Seed schema snapshots
-    runs-on: ubuntu-latest
+    # The runners the test jobs bring the same ClickHouse stack up on.
+    runs-on:
+      - self-hosted-ghr
+      - size-l-x64
+    timeout-minutes: 30
     env:
       XATU_REF: master
     steps:
@@ -44,8 +51,12 @@ jobs:
         run: ./bin/xatu-cbt infra start --xatu-ref "$XATU_REF"
       - name: Prepare schema
         run: ./bin/xatu-cbt test schema --network mainnet --xatu-ref "$XATU_REF"
+      # The harness only warns when it can't write a snapshot, and a cache save
+      # of a missing path only warns too; seeding nothing must fail the job.
+      - name: Check schema snapshots
+        run: ls .schema_cache/default.*.json .schema_cache/cbt_template.*.json
       - name: Save schema snapshots
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .schema_cache
-          key: schema-${{ env.XATU_REF }}-${{ hashFiles('migrations/*.up.sql') }}-${{ github.run_id }}
+          key: schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-${{ hashFiles('migrations/*.up.sql') }}-${{ github.run_id }}

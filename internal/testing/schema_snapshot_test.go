@@ -15,7 +15,7 @@ func TestMigrationIDsOrderByNumericVersion(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	for _, name := range []string{"10_c.up.sql", "9_b.up.sql", "002_a.up.sql", "002_a.down.sql"} {
+	for _, name := range []string{"10_c.up.sql", "9_b.up.sql", "002_a.up.sql", "002_a.down.sql", "notes.up.sql"} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("SELECT 1;"), 0o600))
 	}
 
