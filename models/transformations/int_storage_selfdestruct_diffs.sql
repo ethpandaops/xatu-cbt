@@ -18,6 +18,9 @@ dependencies:
   - "{{transformation}}.int_contract_selfdestruct"
   - "{{external}}.canonical_execution_storage_diffs"
 ---
+-- This model takes strict 300-block chunks (about an hour of blocks), so the whole storage chain
+-- downstream runs about 24 times a day. A network that stops producing blocks keeps its last
+-- partial chunk unprocessed: set `interval.min: 0` for this model in its CBT overrides to flush it.
 -- Generates synthetic storage diffs for SELFDESTRUCT operations that clear storage.
 -- These synthetic diffs are unioned with canonical_execution_storage_diffs in
 -- int_storage_slot_diff to correctly track storage state changes.

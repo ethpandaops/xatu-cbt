@@ -16,6 +16,9 @@ tags:
 dependencies:
   - "{{external}}.canonical_execution_storage_reads"
 ---
+-- This model takes strict 300-block chunks (about an hour of blocks), so the whole storage chain
+-- downstream runs about 24 times a day. A network that stops producing blocks keeps its last
+-- partial chunk unprocessed: set `interval.min: 0` for this model in its CBT overrides to flush it.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 SELECT DISTINCT
