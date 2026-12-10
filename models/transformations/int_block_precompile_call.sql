@@ -34,9 +34,10 @@ dependencies:
 -- row any of whose calls was processed before structlog_agg recorded outcomes and input sizes has NULL in the first
 -- two, and calls without a recorded input (processed before then, or traced over RPC) add no modulus. A modulus is
 -- read as modexp reads it: three 32-byte big-endian lengths, then base, exponent and modulus, zero-padded past the
--- end of the input. Calls with a length above 1024 bytes, which fail from Osaka (EIP-7823), add none. Calls sent
--- directly by a transaction (depth 0) are left out. Blocks missing from int_transaction_call_frame
--- are missing here too, and read as no calls.
+-- end of the input. Failed calls add their modulus too. Calls with an empty modulus add none, nor do calls with a
+-- length above 1024 bytes, which fail from Osaka (EIP-7823) and whose input structlog_agg keeps only in part.
+-- Calls sent directly by a transaction (depth 0) are left out. Blocks missing from int_transaction_call_frame are
+-- missing here too, and read as no calls.
 --
 -- On mainnet, structlog frames hold precompile calls only from block 23,272,871: earlier frames miss nearly all
 -- of them, so blocks before it are not written and must be read as missing, not as zero. 0x100 is P-256
@@ -57,6 +58,7 @@ WITH
         '0x0000000000000000000000000000000000000011'
     ] AS precompiles,
     '0x0000000000000000000000000000000000000100' AS p256_verify,
+    '0x0000000000000000000000000000000000000005' AS modexp,
     if('{{ .env.NETWORK }}' = 'mainnet', 23272871, 0) AS first_covered_block,
     {{ default "0" .env.OSAKA_BLOCK_NUMBER }} AS osaka_block,
 frames AS (
@@ -74,15 +76,17 @@ frames AS (
             AND (has(precompiles, target) OR (target = p256_verify AND block_number >= osaka_block)) AS is_precompile_call,
         precompile_success,
         precompile_input_size,
+        -- Lengths are capped at 1025 before narrowing, so a declared length of up to 2^256 - 1 cannot wrap.
         unhex(substring(ifNull(precompile_input, ''), 3)) AS modexp_input,
-        reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 1, 32), 32, unhex('00')))) AS base_length,
-        reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 33, 32), 32, unhex('00')))) AS exponent_length,
-        reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 65, 32), 32, unhex('00')))) AS modulus_length,
+        toUInt64(least(reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 1, 32), 32, unhex('00')))), 1025)) AS base_length,
+        toUInt64(least(reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 33, 32), 32, unhex('00')))), 1025)) AS exponent_length,
+        toUInt64(least(reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 65, 32), 32, unhex('00')))), 1025)) AS modulus_length,
         if(
-            precompile_input IS NOT NULL AND base_length <= 1024 AND exponent_length <= 1024 AND modulus_length <= 1024,
+            is_precompile_call AND target = modexp AND precompile_input IS NOT NULL
+                AND base_length <= 1024 AND exponent_length <= 1024 AND modulus_length BETWEEN 1 AND 1024,
             concat('0x', lower(hex(rightPad(
-                substring(modexp_input, 97 + toUInt64(base_length) + toUInt64(exponent_length), toUInt64(modulus_length)),
-                toUInt64(modulus_length),
+                substring(modexp_input, 97 + base_length + exponent_length, modulus_length),
+                modulus_length,
                 unhex('00')
             )))),
             NULL
@@ -129,13 +133,24 @@ trees AS (
             [toUInt64(ifNull(precompile_input_size, 0))],
             is_precompile_call
         ) AS sums,
-        minMapIf([(parent_id, target)], [call_frame_id], is_precompile_call) AS firsts,
-        groupArrayIf((parent_id, target, assumeNotNull(modulus)), is_precompile_call AND modulus IS NOT NULL) AS moduli
+        minMapIf([(parent_id, target)], [call_frame_id], is_precompile_call) AS firsts
     FROM frames
     WHERE (block_number, transaction_hash) GLOBAL IN (
         SELECT block_number, transaction_hash FROM frames WHERE is_precompile_call
     )
     GROUP BY block_number, transaction_hash
+),
+-- The distinct moduli of each transaction's modexp calls per calling frame, kept apart from trees so they are not
+-- copied onto every calling frame's row.
+call_moduli AS (
+    SELECT
+        block_number,
+        transaction_hash,
+        (parent_id, target) AS key,
+        groupUniqArray(assumeNotNull(modulus)) AS key_moduli
+    FROM frames
+    WHERE modulus IS NOT NULL
+    GROUP BY block_number, transaction_hash, key
 ),
 resolved AS (
     SELECT
@@ -145,13 +160,13 @@ resolved AS (
         ids,
         ups,
         targets,
+        key,
         key.2 AS precompile_address,
         n AS call_count,
         g AS gas,
         failed AS failed_count,
         unrecorded AS unrecorded_count,
         input_size AS input_size_sum,
-        arrayMap(m -> m.3, arrayFilter(m -> (m.1, m.2) = key, moduli)) AS key_moduli,
         first_id AS first_call_frame_id,
         indexOfAssumeSorted(ids, key.1) AS calling_index,
         targets[calling_index] AS code_address,
@@ -173,8 +188,7 @@ resolved AS (
             tree.3 AS depths,
             arrayMap((id, target) -> if(id = 0 AND target = '', created_address, target), tree.1, tree.4) AS targets,
             sums,
-            firsts,
-            moduli
+            firsts
         FROM trees
         GLOBAL LEFT JOIN created USING (block_number, transaction_hash)
     )
@@ -195,4 +209,5 @@ SELECT
     if(sum(unrecorded_count) > 0, NULL, sum(input_size_sum)) AS input_bytes,
     arraySort(groupUniqArrayArray(key_moduli)) AS modexp_moduli
 FROM resolved
+GLOBAL LEFT JOIN call_moduli USING (block_number, transaction_hash, key)
 GROUP BY block_number, precompile_address, caller_address, code_address
