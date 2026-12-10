@@ -39,8 +39,10 @@ if ! compgen -G "$TESTS_DIR/*.yaml" > /dev/null; then
 fi
 
 # Get changed files relative to base
-CHANGED_FILES=$(git -C "$REPO_ROOT" diff --name-only "$BASE_REF"...HEAD 2>/dev/null || \
-                git -C "$REPO_ROOT" diff --name-only "$BASE_REF" HEAD 2>/dev/null || \
+# --no-renames lists a renamed file's old path too, so a model or script that
+# still refers to it is selected.
+CHANGED_FILES=$(git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF"...HEAD 2>/dev/null || \
+                git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null || \
                 echo "")
 
 if [[ -z "$CHANGED_FILES" ]]; then
@@ -48,20 +50,51 @@ if [[ -z "$CHANGED_FILES" ]]; then
     exit 0
 fi
 
-# Prints each line of an overrides file under models.overrides prefixed with the
-# model (4-space indented key) it belongs to.
-override_entries() {
-    awk '/^    [A-Za-z0-9_.]+:[[:space:]]*$/ { key = $1; sub(/:$/, "", key); sub(/^.*\./, "", key) }
-         key != "" { print key "\t" $0 }'
+# Prints a script under models/scripts and every script that imports it,
+# directly or through another script (dim_client_commit.py imports
+# dim_client_release.py).
+script_and_importers() {
+    local -A seen=(["$1"]=1)
+    local queue=("$1") script importer
+    while [[ ${#queue[@]} -gt 0 ]]; do
+        script="${queue[0]}"
+        queue=("${queue[@]:1}")
+        for importer in $(grep -lE "^[[:space:]]*(from|import)[[:space:]]+${script%.py}([[:space:]]|,|$)" "$MODELS_DIR"/scripts/*.py 2>/dev/null); do
+            importer=$(basename "$importer")
+            if [[ -z "${seen[$importer]:-}" ]]; then
+                seen["$importer"]=1
+                queue+=("$importer")
+            fi
+        done
+    done
+    printf '%s\n' "${!seen[@]}"
 }
 
-# Prints the models whose entries differ between the merge base and HEAD.
+# Prints the models whose models.overrides entries differ between the merge
+# base and HEAD, or "*" when the change can affect every model: the file can't
+# be parsed (the harness then drops all of its overrides), was added or
+# removed, changed outside models.overrides, or yq isn't installed.
 changed_override_models() {
-    local file="$1" merge_base
+    local file="$1" merge_base old new
+    if ! command -v yq > /dev/null; then
+        echo "*"
+        return
+    fi
     merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
-    diff <(git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null | override_entries) \
-         <(override_entries < "$REPO_ROOT/$file") \
-        | sed -n 's/^[<>] //p' | cut -f1 | sort -u
+    if ! old=$(git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null | yq -o=json '.' 2>/dev/null) ||
+       ! new=$(yq -o=json '.' "$REPO_ROOT/$file" 2>/dev/null); then
+        echo "*"
+        return
+    fi
+    jq -rn --argjson old "${old:-null}" --argjson new "${new:-null}" '
+        if ($old | type) != "object" or ($new | type) != "object"
+            or ($old | del(.models.overrides)) != ($new | del(.models.overrides)) then "*"
+        else
+            [$old.models.overrides // {}, $new.models.overrides // {}]
+            | (.[0] + .[1] | keys[]) as $key
+            | select(.[0][$key] != .[1][$key])
+            | $key | sub("^.*\\."; "")
+        end'
 }
 
 # Check for non-model changes that should trigger a full run
@@ -115,16 +148,30 @@ while IFS= read -r file; do
             ;;
         models/scripts/*)
             # Script models run their script through `exec:` in a transformation yml.
-            script=$(basename "$file")
-            for model_file in $(grep -lF "/$script" "$MODELS_DIR"/transformations/*.yml 2>/dev/null); do
-                model=$(basename "$model_file" | sed 's/\.[^.]*$//')
-                CHANGED_MODELS["$model"]=1
-                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            # A script no model runs (a helper, or a rename the yml doesn't follow
+            # yet) could affect anything.
+            script_models=0
+            for script in $(script_and_importers "$(basename "$file")"); do
+                for model_file in $(grep -lF "/$script" "$MODELS_DIR"/transformations/*.yml 2>/dev/null); do
+                    model=$(basename "$model_file" | sed 's/\.[^.]*$//')
+                    CHANGED_MODELS["$model"]=1
+                    CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+                    script_models=$((script_models + 1))
+                done
             done
+            if [[ "$script_models" -eq 0 ]]; then
+                echo "all"
+                exit 0
+            fi
             ;;
         overrides.tests.yaml)
             # Only the models whose override entries changed.
-            for model in $(changed_override_models "$file"); do
+            override_models=$(changed_override_models "$file")
+            if [[ "$override_models" == *"*"* ]]; then
+                echo "all"
+                exit 0
+            fi
+            for model in $override_models; do
                 CHANGED_MODELS["$model"]=1
                 CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
             done
