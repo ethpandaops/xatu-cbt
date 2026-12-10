@@ -24,6 +24,7 @@ dependencies:
   - "{{external}}.canonical_execution_bal_code_changes"
   - "{{external}}.canonical_execution_block"
   - "{{external}}.canonical_execution_transaction"
+  - "{{external}}.canonical_execution_transaction_gas"
 ---
 -- One row per block with what its EIP-7928 block access list says about parallel execution.
 --
@@ -38,8 +39,10 @@ dependencies:
 -- looks at storage keys only. Storage reads are not attributed to a transaction in a BAL, so a write after a
 -- read cannot be seen and the independent shares are upper bounds. The post-transaction values a BAL carries
 -- let a client execute dependent transactions in parallel anyway, so the bound that holds for every client is
--- critical_path_share: the largest transaction's share of the block's gas, which caps the speedup at
--- 1 / critical_path_share however many cores run it.
+-- critical_path_share: the largest transaction's share of the block's execution gas, which caps the speedup at
+-- 1 / critical_path_share however many cores run it. It counts the EIP-8037 execution dimension, because state
+-- gas prices new state at 1,530 per byte rather than compute (a transaction can be 25% of a block's receipt gas
+-- and 4% of its execution gas). A transaction whose trace reported no split counts its receipt gas.
 --
 -- block_access_index is the transaction index + 1, with 0 for the system calls before the transactions and
 -- n + 1 for those after them, so only 1 to n are transactions. A block with no transactions has a row with
@@ -48,7 +51,7 @@ dependencies:
 -- The external models only report their min and max block, and Cannon can still be writing between them.
 -- CBT never goes back to a processed range, so this first statement fails the task, and CBT retries it, while
 -- a block from the first one with a BAL in the range onwards has no BAL rows yet (every block past the fork
--- has one, if only for its system calls), or a block that used gas has no transactions yet.
+-- has one, if only for its system calls), or a block that used gas has no transactions or transaction gas yet.
 SELECT throwIf(
     (
         SELECT count()
@@ -74,9 +77,15 @@ SELECT throwIf(
                     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
                         AND meta_network_name = '{{ .env.NETWORK }}'
                 ))
+                OR (gas_used > 0 AND block_number GLOBAL NOT IN (
+                    SELECT block_number
+                    FROM {{ index .dep "{{external}}" "canonical_execution_transaction_gas" "helpers" "from" }}
+                    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                        AND meta_network_name = '{{ .env.NETWORK }}'
+                ))
             )
     ) > 0,
-    'canonical_execution_bal_* or canonical_execution_transaction has a hole in this range, waiting for Cannon to write it'
+    'canonical_execution_bal_*, canonical_execution_transaction or canonical_execution_transaction_gas has a hole in this range, waiting for Cannon to write it'
 );
 
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
@@ -103,13 +112,25 @@ WITH
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
             AND meta_network_name = '{{ .env.NETWORK }}'
     ),
-    transactions AS (
+    transaction_gas AS (
         SELECT
             block_number,
+            transaction_index + 1 AS block_access_index,
+            any(execution_gas_used) AS execution_gas_used
+        FROM {{ index .dep "{{external}}" "canonical_execution_transaction_gas" "helpers" "from" }} FINAL
+        WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+            AND meta_network_name = '{{ .env.NETWORK }}'
+        GROUP BY block_number, block_access_index
+    ),
+    transactions AS (
+        SELECT
+            s.block_number AS block_number,
             toUInt32(count()) AS transaction_count,
-            max(gas_used) AS max_transaction_gas_used,
-            sum(gas_used) AS transaction_gas_used
-        FROM senders
+            max(ifNull(g.execution_gas_used, s.gas_used)) AS max_transaction_gas_used,
+            sum(ifNull(g.execution_gas_used, s.gas_used)) AS transaction_gas_used
+        FROM senders AS s
+        GLOBAL LEFT JOIN transaction_gas AS g
+            ON g.block_number = s.block_number AND g.block_access_index = s.block_access_index
         GROUP BY block_number
     ),
     accounts AS (

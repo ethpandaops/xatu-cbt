@@ -61,9 +61,9 @@ type FctBlockAccessListDaily struct {
 	P05IndependentTransactionShare float64 `protobuf:"fixed64,25,opt,name=p05_independent_transaction_share,json=p05IndependentTransactionShare,proto3" json:"p05_independent_transaction_share,omitempty"`
 	// Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out
 	P50CrossSenderIndependentTransactionShare float64 `protobuf:"fixed64,26,opt,name=p50_cross_sender_independent_transaction_share,json=p50CrossSenderIndependentTransactionShare,proto3" json:"p50_cross_sender_independent_transaction_share,omitempty"`
-	// Median share of block gas taken by the largest transaction
+	// Median share of block execution gas taken by the largest transaction
 	P50CriticalPathShare float64 `protobuf:"fixed64,27,opt,name=p50_critical_path_share,json=p50CriticalPathShare,proto3" json:"p50_critical_path_share,omitempty"`
-	// 95th percentile share of block gas taken by the largest transaction
+	// 95th percentile share of block execution gas taken by the largest transaction
 	P95CriticalPathShare float64 `protobuf:"fixed64,28,opt,name=p95_critical_path_share,json=p95CriticalPathShare,proto3" json:"p95_critical_path_share,omitempty"`
 	// Most transactions of one block that wrote the same key
 	MaxHottestKeyWriterCount uint32 `protobuf:"varint,29,opt,name=max_hottest_key_writer_count,json=maxHottestKeyWriterCount,proto3" json:"max_hottest_key_writer_count,omitempty"`
@@ -281,9 +281,9 @@ type ListFctBlockAccessListDailyRequest struct {
 	P05IndependentTransactionShare *wrapperspb.DoubleValue `protobuf:"bytes,15,opt,name=p05_independent_transaction_share,json=p05IndependentTransactionShare,proto3" json:"p05_independent_transaction_share,omitempty"`
 	// Filter by p50_cross_sender_independent_transaction_share - Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out (optional)
 	P50CrossSenderIndependentTransactionShare *wrapperspb.DoubleValue `protobuf:"bytes,16,opt,name=p50_cross_sender_independent_transaction_share,json=p50CrossSenderIndependentTransactionShare,proto3" json:"p50_cross_sender_independent_transaction_share,omitempty"`
-	// Filter by p50_critical_path_share - Median share of block gas taken by the largest transaction (optional)
+	// Filter by p50_critical_path_share - Median share of block execution gas taken by the largest transaction (optional)
 	P50CriticalPathShare *wrapperspb.DoubleValue `protobuf:"bytes,17,opt,name=p50_critical_path_share,json=p50CriticalPathShare,proto3" json:"p50_critical_path_share,omitempty"`
-	// Filter by p95_critical_path_share - 95th percentile share of block gas taken by the largest transaction (optional)
+	// Filter by p95_critical_path_share - 95th percentile share of block execution gas taken by the largest transaction (optional)
 	P95CriticalPathShare *wrapperspb.DoubleValue `protobuf:"bytes,18,opt,name=p95_critical_path_share,json=p95CriticalPathShare,proto3" json:"p95_critical_path_share,omitempty"`
 	// Filter by max_hottest_key_writer_count - Most transactions of one block that wrote the same key (optional)
 	MaxHottestKeyWriterCount *UInt32Filter `protobuf:"bytes,19,opt,name=max_hottest_key_writer_count,json=maxHottestKeyWriterCount,proto3" json:"max_hottest_key_writer_count,omitempty"`

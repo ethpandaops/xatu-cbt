@@ -53,9 +53,9 @@ message IntBlockAccessListParallelism {
   uint32 hottest_key_writer_count = 31;
   // Most transactions that wrote the same storage slot
   uint32 hottest_storage_key_writer_count = 32;
-  // Gas the largest transaction used
+  // Execution gas the largest transaction used, its receipt gas when its trace reported no EIP-8037 split
   uint64 max_transaction_gas_used = 33;
-  // Largest transaction's share of the transactions' gas, so 1 / critical_path_share caps parallel speedup
+  // Largest transaction's share of the transactions' execution gas, so 1 / critical_path_share caps parallel speedup
   double critical_path_share = 34;
 }
 
@@ -106,9 +106,9 @@ message ListIntBlockAccessListParallelismRequest {
   UInt32Filter hottest_key_writer_count = 21;
   // Filter by hottest_storage_key_writer_count - Most transactions that wrote the same storage slot (optional)
   UInt32Filter hottest_storage_key_writer_count = 22;
-  // Filter by max_transaction_gas_used - Gas the largest transaction used (optional)
+  // Filter by max_transaction_gas_used - Execution gas the largest transaction used, its receipt gas when its trace reported no EIP-8037 split (optional)
   UInt64Filter max_transaction_gas_used = 23;
-  // Filter by critical_path_share - Largest transaction's share of the transactions' gas, so 1 / critical_path_share caps parallel speedup (optional)
+  // Filter by critical_path_share - Largest transaction's share of the transactions' execution gas, so 1 / critical_path_share caps parallel speedup (optional)
   google.protobuf.DoubleValue critical_path_share = 24;
 
   // The maximum number of int_block_access_list_parallelism to return.

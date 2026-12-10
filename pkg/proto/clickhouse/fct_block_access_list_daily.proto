@@ -44,9 +44,9 @@ message FctBlockAccessListDaily {
   double p05_independent_transaction_share = 25;
   // Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out
   double p50_cross_sender_independent_transaction_share = 26;
-  // Median share of block gas taken by the largest transaction
+  // Median share of block execution gas taken by the largest transaction
   double p50_critical_path_share = 27;
-  // 95th percentile share of block gas taken by the largest transaction
+  // 95th percentile share of block execution gas taken by the largest transaction
   double p95_critical_path_share = 28;
   // Most transactions of one block that wrote the same key
   uint32 max_hottest_key_writer_count = 29;
@@ -89,9 +89,9 @@ message ListFctBlockAccessListDailyRequest {
   google.protobuf.DoubleValue p05_independent_transaction_share = 15 [(google.api.field_behavior) = OPTIONAL];
   // Filter by p50_cross_sender_independent_transaction_share - Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out (optional)
   google.protobuf.DoubleValue p50_cross_sender_independent_transaction_share = 16 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by p50_critical_path_share - Median share of block gas taken by the largest transaction (optional)
+  // Filter by p50_critical_path_share - Median share of block execution gas taken by the largest transaction (optional)
   google.protobuf.DoubleValue p50_critical_path_share = 17 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by p95_critical_path_share - 95th percentile share of block gas taken by the largest transaction (optional)
+  // Filter by p95_critical_path_share - 95th percentile share of block execution gas taken by the largest transaction (optional)
   google.protobuf.DoubleValue p95_critical_path_share = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by max_hottest_key_writer_count - Most transactions of one block that wrote the same key (optional)
   UInt32Filter max_hottest_key_writer_count = 19 [(google.api.field_behavior) = OPTIONAL];
