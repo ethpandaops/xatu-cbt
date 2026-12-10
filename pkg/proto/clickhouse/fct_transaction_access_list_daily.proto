@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Daily EIP-2930 access list use and the EIP-7981 data charge on it
+message FctTransactionAccessListDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // Transactions of type 1 and above with an access list count
+  uint32 typed_transaction_count = 13;
+  // Transactions with a non-empty access list
+  uint32 access_list_transaction_count = 14;
+  // Addresses across the access lists
+  uint64 address_count = 15;
+  // Storage keys across the access lists
+  uint64 storage_key_count = 16;
+  // Median storage keys per non-empty access list
+  uint32 p50_storage_key_count = 17;
+  // 95th percentile storage keys per non-empty access list
+  uint32 p95_storage_key_count = 18;
+  // Most storage keys in one access list
+  uint32 max_storage_key_count = 19;
+  // 2,400 per address plus 1,900 per key, the EIP-2930 warming charge
+  uint64 eip2930_gas = 20;
+  // 1,280 per address plus 2,048 per key, the EIP-7981 data charge
+  uint64 eip7981_data_gas = 21;
+  // Gas the transactions with an access list used
+  uint64 access_list_transaction_gas_used = 22;
+}
+
+// Request for listing fct_transaction_access_list_daily records
+message ListFctTransactionAccessListDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by typed_transaction_count - Transactions of type 1 and above with an access list count (optional)
+  UInt32Filter typed_transaction_count = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by access_list_transaction_count - Transactions with a non-empty access list (optional)
+  UInt32Filter access_list_transaction_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by address_count - Addresses across the access lists (optional)
+  UInt64Filter address_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by storage_key_count - Storage keys across the access lists (optional)
+  UInt64Filter storage_key_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_storage_key_count - Median storage keys per non-empty access list (optional)
+  UInt32Filter p50_storage_key_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p95_storage_key_count - 95th percentile storage keys per non-empty access list (optional)
+  UInt32Filter p95_storage_key_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_storage_key_count - Most storage keys in one access list (optional)
+  UInt32Filter max_storage_key_count = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by eip2930_gas - 2,400 per address plus 1,900 per key, the EIP-2930 warming charge (optional)
+  UInt64Filter eip2930_gas = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by eip7981_data_gas - 1,280 per address plus 2,048 per key, the EIP-7981 data charge (optional)
+  UInt64Filter eip7981_data_gas = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by access_list_transaction_gas_used - Gas the transactions with an access list used (optional)
+  UInt64Filter access_list_transaction_gas_used = 12 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_transaction_access_list_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 13 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctTransactionAccessListDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 14 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 15 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_transaction_access_list_daily records
+message ListFctTransactionAccessListDailyResponse {
+  // The list of fct_transaction_access_list_daily.
+  repeated FctTransactionAccessListDaily fct_transaction_access_list_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_transaction_access_list_daily record by primary key
+message GetFctTransactionAccessListDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_transaction_access_list_daily record
+message GetFctTransactionAccessListDailyResponse {
+  FctTransactionAccessListDaily item = 1;
+}
+
+// Query fct_transaction_access_list_daily data
+service FctTransactionAccessListDailyService {
+  // List records | Daily EIP-2930 access list use and the EIP-7981 data charge on it
+  rpc List(ListFctTransactionAccessListDailyRequest) returns (ListFctTransactionAccessListDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_transaction_access_list_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctTransactionAccessListDailyRequest) returns (GetFctTransactionAccessListDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_transaction_access_list_daily/{day_start_date}"
+    };
+  }
+}

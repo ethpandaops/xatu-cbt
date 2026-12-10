@@ -20,7 +20,7 @@ dependencies:
 -- ETH credited to each address by beacon withdrawals, per slot.
 --
 -- Withdrawals are applied after a block's transactions and leave no balance diff,
--- so fct_address_eth_balance adds these to the last diffed balance. The execution
+-- so fct_address_eth_balance_daily adds these to the last diffed balance. The execution
 -- block that applies a slot's withdrawals has the slot start as its timestamp,
 -- before and after Gloas, so slot_start_date_time places them against diffs
 -- without reading the beacon block, whose execution block number is empty from
