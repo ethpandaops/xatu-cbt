@@ -21,8 +21,8 @@ dependencies:
 ---
 -- Calls to every address per UTC day and call type, at any depth: how many transactions called it, how many
 -- calls they made, and the last block that called it. A transaction that calls the address directly counts as a
--- CALL. Traces hold no call into a precompile made inside a transaction, only transactions sent straight to one
--- (int_block_precompile_call has the calls made inside transactions).
+-- CALL. Traces hold a call into a precompile only when a transaction is sent straight to one or the call carries
+-- value (int_block_precompile_call has every call made inside a transaction, so those with value are in both).
 --
 -- Transaction counts do not add up across call types, since one transaction can both CALL and STATICCALL an
 -- address, so each address also gets a row with an empty call_type that counts every call type together. Counts

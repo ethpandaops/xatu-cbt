@@ -23,8 +23,8 @@ dependencies:
 -- transactions made those calls, and the last block that did. caller_address is the trace's from address, the
 -- execution context, so a proxy appears as the caller of its implementation (by DELEGATECALL) and as the caller
 -- of whatever that implementation calls. A transaction that calls the address directly counts as a CALL from its
--- sender. Traces hold no call into a precompile made inside a transaction, only transactions sent straight to one
--- (int_block_precompile_call has the calls made inside transactions).
+-- sender. Traces hold a call into a precompile only when a transaction is sent straight to one or the call carries
+-- value (int_block_precompile_call has every call made inside a transaction, so those with value are in both).
 --
 -- Transaction counts do not add up across callers or call types: one transaction can reach the same address from
 -- several callers. fct_address_call_daily has the per-address counts. Traces are read with FINAL, since older
