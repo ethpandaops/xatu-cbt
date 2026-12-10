@@ -12,7 +12,7 @@ SELECT
     {{ if .cache.is_incremental_scan }}
       '{{ .cache.previous_min }}' as min,
     {{ else }}
-      toUnixTimestamp(min(wallclock_slot_start_date_time)) as min,
+      toUnixTimestamp(greatest(min(wallclock_slot_start_date_time), toDateTime64(0, 3))) as min,
     {{ end }}
     toUnixTimestamp(max(wallclock_slot_start_date_time)) as max
 FROM {{ .self.helpers.from }}
