@@ -35,7 +35,7 @@ type FctExecutionGasDimensionDaily struct {
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
 	// Blocks in the period
 	BlockCount uint32 `protobuf:"varint,13,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
-	// Blocks whose transactions reported no EIP-8037 gas split, left out of the figures below
+	// Blocks whose transactions reported no EIP-8037 gas split. When it equals block_count, the utilisation and state figures are 0 for want of data, not measured zeros
 	NoSplitBlockCount uint32 `protobuf:"varint,14,opt,name=no_split_block_count,json=noSplitBlockCount,proto3" json:"no_split_block_count,omitempty"`
 	// Blocks whose state gas exceeded their execution gas, so state set gas_used and the base fee
 	StateBottleneckBlockCount uint32 `protobuf:"varint,15,opt,name=state_bottleneck_block_count,json=stateBottleneckBlockCount,proto3" json:"state_bottleneck_block_count,omitempty"`
@@ -45,7 +45,7 @@ type FctExecutionGasDimensionDaily struct {
 	UnreconciledBlockCount uint32 `protobuf:"varint,17,opt,name=unreconciled_block_count,json=unreconciledBlockCount,proto3" json:"unreconciled_block_count,omitempty"`
 	// Average block gas limit
 	AvgGasLimit uint64 `protobuf:"varint,18,opt,name=avg_gas_limit,json=avgGasLimit,proto3" json:"avg_gas_limit,omitempty"`
-	// Sum of the split blocks' gas_used, max(execution gas, state gas) per block
+	// Sum of the blocks' gas_used, max(execution gas, state gas) per block once split
 	GasUsed uint64 `protobuf:"varint,19,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
 	// Sum of the execution dimension over the blocks, before refunds
 	ExecutionGasUsed uint64 `protobuf:"varint,20,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
@@ -65,7 +65,7 @@ type FctExecutionGasDimensionDaily struct {
 	P95StateTargetUtilisation float64 `protobuf:"fixed64,27,opt,name=p95_state_target_utilisation,json=p95StateTargetUtilisation,proto3" json:"p95_state_target_utilisation,omitempty"`
 	// New state bytes the split blocks paid for: state gas / 1530, the EIP-8037 cost per state byte
 	StateBytes uint64 `protobuf:"varint,28,opt,name=state_bytes,json=stateBytes,proto3" json:"state_bytes,omitempty"`
-	// state_bytes scaled to all the day's blocks, x 365: the yearly state growth at this day's rate. EIP-8037 derived its cost per state byte for 120 GiB a year
+	// Average state bytes of a split block x the day's blocks x a year over the day's elapsed time: the yearly state growth at the split blocks' rate. EIP-8037 derived its cost per state byte for 120 GiB a year
 	AnnualisedStateBytes uint64 `protobuf:"varint,29,opt,name=annualised_state_bytes,json=annualisedStateBytes,proto3" json:"annualised_state_bytes,omitempty"`
 }
 
@@ -246,7 +246,7 @@ type ListFctExecutionGasDimensionDailyRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,2,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by block_count - Blocks in the period (optional)
 	BlockCount *UInt32Filter `protobuf:"bytes,3,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
-	// Filter by no_split_block_count - Blocks whose transactions reported no EIP-8037 gas split, left out of the figures below (optional)
+	// Filter by no_split_block_count - Blocks whose transactions reported no EIP-8037 gas split. When it equals block_count, the utilisation and state figures are 0 for want of data, not measured zeros (optional)
 	NoSplitBlockCount *UInt32Filter `protobuf:"bytes,4,opt,name=no_split_block_count,json=noSplitBlockCount,proto3" json:"no_split_block_count,omitempty"`
 	// Filter by state_bottleneck_block_count - Blocks whose state gas exceeded their execution gas, so state set gas_used and the base fee (optional)
 	StateBottleneckBlockCount *UInt32Filter `protobuf:"bytes,5,opt,name=state_bottleneck_block_count,json=stateBottleneckBlockCount,proto3" json:"state_bottleneck_block_count,omitempty"`
@@ -256,7 +256,7 @@ type ListFctExecutionGasDimensionDailyRequest struct {
 	UnreconciledBlockCount *UInt32Filter `protobuf:"bytes,7,opt,name=unreconciled_block_count,json=unreconciledBlockCount,proto3" json:"unreconciled_block_count,omitempty"`
 	// Filter by avg_gas_limit - Average block gas limit (optional)
 	AvgGasLimit *UInt64Filter `protobuf:"bytes,8,opt,name=avg_gas_limit,json=avgGasLimit,proto3" json:"avg_gas_limit,omitempty"`
-	// Filter by gas_used - Sum of the split blocks' gas_used, max(execution gas, state gas) per block (optional)
+	// Filter by gas_used - Sum of the blocks' gas_used, max(execution gas, state gas) per block once split (optional)
 	GasUsed *UInt64Filter `protobuf:"bytes,9,opt,name=gas_used,json=gasUsed,proto3" json:"gas_used,omitempty"`
 	// Filter by execution_gas_used - Sum of the execution dimension over the blocks, before refunds (optional)
 	ExecutionGasUsed *UInt64Filter `protobuf:"bytes,10,opt,name=execution_gas_used,json=executionGasUsed,proto3" json:"execution_gas_used,omitempty"`
@@ -276,7 +276,7 @@ type ListFctExecutionGasDimensionDailyRequest struct {
 	P95StateTargetUtilisation *wrapperspb.DoubleValue `protobuf:"bytes,17,opt,name=p95_state_target_utilisation,json=p95StateTargetUtilisation,proto3" json:"p95_state_target_utilisation,omitempty"`
 	// Filter by state_bytes - New state bytes the split blocks paid for: state gas / 1530, the EIP-8037 cost per state byte (optional)
 	StateBytes *UInt64Filter `protobuf:"bytes,18,opt,name=state_bytes,json=stateBytes,proto3" json:"state_bytes,omitempty"`
-	// Filter by annualised_state_bytes - state_bytes scaled to all the day's blocks, x 365: the yearly state growth at this day's rate. EIP-8037 derived its cost per state byte for 120 GiB a year (optional)
+	// Filter by annualised_state_bytes - Average state bytes of a split block x the day's blocks x a year over the day's elapsed time: the yearly state growth at the split blocks' rate. EIP-8037 derived its cost per state byte for 120 GiB a year (optional)
 	AnnualisedStateBytes *UInt64Filter `protobuf:"bytes,19,opt,name=annualised_state_bytes,json=annualisedStateBytes,proto3" json:"annualised_state_bytes,omitempty"`
 	// The maximum number of fct_execution_gas_dimension_daily to return.
 	// If unspecified, at most 100 items will be returned.

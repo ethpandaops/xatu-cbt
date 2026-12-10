@@ -42,7 +42,9 @@ dependencies:
 -- critical_path_share: the largest transaction's share of the block's execution gas, which caps the speedup at
 -- 1 / critical_path_share however many cores run it. It counts the EIP-8037 execution dimension, because state
 -- gas prices new state at 1,530 per byte rather than compute (a transaction can be 25% of a block's receipt gas
--- and 4% of its execution gas). A transaction whose trace reported no split counts its receipt gas.
+-- and 4% of its execution gas). Execution gas is counted before refunds, as EIP-7778 counts it. A transaction
+-- whose trace reported no split counts its receipt gas, which includes state gas and is after refunds, so a
+-- block with such transactions overstates the share. No Sepolia transaction lacks a split.
 --
 -- block_access_index is the transaction index + 1, with 0 for the system calls before the transactions and
 -- n + 1 for those after them, so only 1 to n are transactions. A block with no transactions has a row with

@@ -27,9 +27,13 @@ dependencies:
 -- The utilisation and state figures cover the blocks with a gas split. no_split_block_count counts the blocks
 -- whose tracing node reported no split. annualised_state_bytes is the average state bytes of a split block
 -- times the hour's blocks from int_execution_block_by_date, traced or not, scaled to a year by the hour's elapsed
--- time, so an hour with blocks missing a split or a trace, or the hour still in progress, is not understated.
--- An hour with no split block, such as one before the fork or a tracing outage, still has a row, with
--- no_split_block_count equal to block_count and zeros.
+-- time, so an hour with blocks missing a split or a trace, or the hour still in progress, is not understated. On
+-- the fork hour, or one traced only in part, it is the split blocks' rate over the whole hour, not state_bytes
+-- annualised.
+-- An hour whose traced blocks all lack a split, such as one before the fork or one traced by a node without
+-- the EIP-8037 fields, still has a row, with no_split_block_count equal to block_count and zeros in the
+-- utilisation and state figures, which mean no data rather than measured zeros. Blocks Cannon has not traced
+-- at all have no row in int_block_gas_dimension, so an hour without any traced block has no row.
 --
 -- The block range is widened to the whole hours it touches, using int_execution_block_by_date to find their
 -- blocks, so the hour at the head is rewritten with its later blocks and the ReplacingMergeTree keeps the
@@ -52,11 +56,20 @@ WITH
         WHERE block_date_time >= (SELECT min_period FROM period_bounds)
             AND block_date_time < (SELECT max_period FROM period_bounds) + INTERVAL 1 HOUR
     ),
+    latest_block AS (
+        SELECT max(block_date_time) AS latest_block_date_time
+        FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
+        WHERE block_date_time >= (SELECT max_period FROM period_bounds)
+    ),
     period_blocks AS (
         SELECT
             toStartOfHour(block_date_time) AS period_start,
             count() AS period_block_count,
-            least(3600, dateDiff('second', toDateTime(period_start), max(block_date_time)) + 12) AS period_seconds
+            if(
+                toDateTime(period_start) + 3600 <= (SELECT latest_block_date_time FROM latest_block),
+                3600,
+                least(3600, dateDiff('second', toDateTime(period_start), max(block_date_time)) + 12)
+            ) AS period_seconds
         FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
         WHERE block_date_time >= (SELECT min_period FROM period_bounds)
             AND block_date_time < (SELECT max_period FROM period_bounds) + INTERVAL 1 HOUR

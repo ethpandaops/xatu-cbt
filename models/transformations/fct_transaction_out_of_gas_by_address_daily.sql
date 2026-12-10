@@ -30,9 +30,10 @@ dependencies:
 --
 -- A transaction counts as out of gas when it failed and used at least 98% of the gas it could spend: the
 -- receipt carries no failure reason, and a revert returns the gas it did not use. Most are an out-of-gas in a
--- sub-call that the top level then reverted on. From Glamsterdam, EIP-8037 caps a transaction's execution gas
--- at 2^24 and returns the rest of a higher limit, so from AMSTERDAM_BLOCK_NUMBER (0, the default, for chains
--- that start past the fork) the gas it could spend is the lower of its limit and 2^24.
+-- sub-call that the top level then reverted on. EIP-7825 caps a transaction's gas at 2^24 from Osaka, and from
+-- Glamsterdam EIP-8037 keeps that cap on execution gas while letting the limit rise above it, so from
+-- AMSTERDAM_BLOCK_NUMBER (0, the default, for chains that start past the fork) the gas it could spend is the
+-- lower of its limit and 2^24. The cap is a no-op between the two forks, so either fork block works.
 --
 -- to_address is empty for a contract creation.
 --

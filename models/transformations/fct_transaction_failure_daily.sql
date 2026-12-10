@@ -25,8 +25,10 @@ dependencies:
 -- 21,000-gas counts here can't be rebuilt from it.
 --
 -- A transaction counts as out of gas when it failed and used at least 98% of the gas it could spend, which from
--- AMSTERDAM_BLOCK_NUMBER is the lower of its limit and 2^24 (EIP-8037). The rates are per day: for several days
--- add up the counts and divide.
+-- AMSTERDAM_BLOCK_NUMBER is the lower of its limit and 2^24. EIP-7825 caps a transaction's gas at 2^24 from Osaka,
+-- and EIP-8037 keeps that cap on execution gas while letting the limit rise above it, so the cap is a no-op
+-- between the two forks and a network can set AMSTERDAM_BLOCK_NUMBER to either fork block. The rates are per day:
+-- for several days add up the counts and divide.
 --
 -- The block range is widened to the whole days it touches, so the day at the head is rewritten with its later
 -- blocks and the ReplacingMergeTree keeps the latest row.
