@@ -41,7 +41,7 @@ INSERT INTO `{{ .self.database }}`.`int_address_eth_balance_seed`
 WITH
     toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
     toDateTime(d + 1) AS day_end,
-    toUInt256('10000000000000000000') AS floor_wei,
+    toUInt256('1000000000000000000') AS floor_wei,
     (
         SELECT min(block_number)
         FROM `{{ .self.database }}`.`int_execution_block_by_date`
@@ -89,7 +89,7 @@ WITH
     toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
     toDateTime(d) AS day_start,
     toDateTime(d + 1) AS day_end,
-    toUInt256('10000000000000000000') AS floor_wei,
+    toUInt256('1000000000000000000') AS floor_wei,
     (
         SELECT (min(block_number), max(block_number))
         FROM `{{ .self.database }}`.`int_execution_block_by_date`
