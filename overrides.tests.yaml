@@ -49,3 +49,18 @@ models:
         schedules:
           forwardfill: "@every 90s"
           backfill: "@every 90s"
+    # Production processes these in whole 300-block chunks; test data spans fewer blocks.
+    int_storage_slot_read:
+      config:
+        interval:
+          min: 0
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_storage_selfdestruct_diffs:
+      config:
+        interval:
+          min: 0
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"

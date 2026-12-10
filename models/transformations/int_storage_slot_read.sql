@@ -3,12 +3,13 @@ table: int_storage_slot_read
 type: incremental
 interval:
   type: block
-  max: 1000
+  min: 300
+  max: 300
 fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 1h"
+  forwardfill: "@every 1m"
 tags:
   - execution
   - storage

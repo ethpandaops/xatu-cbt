@@ -91,7 +91,14 @@ type modelOverrides struct {
 		Lag       *int              `yaml:"lag,omitempty"`
 		Schedule  string            `yaml:"schedule,omitempty"`
 		Schedules map[string]string `yaml:"schedules,omitempty"`
+		Interval  *intervalOverride `yaml:"interval,omitempty"`
 	} `yaml:"config"`
+}
+
+// intervalOverride overrides an incremental model's interval bounds.
+type intervalOverride struct {
+	Min *uint64 `yaml:"min,omitempty"`
+	Max *uint64 `yaml:"max,omitempty"`
 }
 
 // NewCBTEngine creates a new CBT engine manager.
