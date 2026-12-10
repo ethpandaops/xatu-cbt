@@ -1,5 +1,10 @@
 model: fct_node_count_by_cl_client_version_daily
 network: mainnet
+# The head fixture (slots 13779299-13779323) and the block fixtures (13667649-13667698)
+# don't overlap, so the block first-seen chain has nothing to process.
+skip_wait:
+    - fct_block_first_seen_by_node
+    - fct_block_first_seen_by_node_hourly
 external_data:
     beacon_api_eth_v1_events_head:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_head_first_seen_by_node_beacon_api_eth_v1_events_head.parquet
