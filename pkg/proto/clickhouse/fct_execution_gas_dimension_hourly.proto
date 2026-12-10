@@ -18,7 +18,7 @@ message FctExecutionGasDimensionHourly {
   uint32 hour_start_date_time = 12;
   // Blocks in the period
   uint32 block_count = 13;
-  // Blocks whose transactions reported no EIP-8037 gas split, left out of the figures below
+  // Blocks whose transactions reported no EIP-8037 gas split. When it equals block_count, the utilisation and state figures are 0 for want of data, not measured zeros
   uint32 no_split_block_count = 14;
   // Blocks whose state gas exceeded their execution gas, so state set gas_used and the base fee
   uint32 state_bottleneck_block_count = 15;
@@ -28,7 +28,7 @@ message FctExecutionGasDimensionHourly {
   uint32 unreconciled_block_count = 17;
   // Average block gas limit
   uint64 avg_gas_limit = 18;
-  // Sum of the split blocks' gas_used, max(execution gas, state gas) per block
+  // Sum of the blocks' gas_used, max(execution gas, state gas) per block once split
   uint64 gas_used = 19;
   // Sum of the execution dimension over the blocks, before refunds
   uint64 execution_gas_used = 20;
@@ -48,7 +48,7 @@ message FctExecutionGasDimensionHourly {
   double p95_state_target_utilisation = 27;
   // New state bytes the split blocks paid for: state gas / 1530, the EIP-8037 cost per state byte
   uint64 state_bytes = 28;
-  // state_bytes scaled to all the hour's blocks, x 24 x 365: the yearly state growth at this hour's rate
+  // Average state bytes of a split block x the hour's blocks x a year over the hour's elapsed time: the yearly state growth at the split blocks' rate
   uint64 annualised_state_bytes = 29;
 }
 
@@ -61,7 +61,7 @@ message ListFctExecutionGasDimensionHourlyRequest {
   UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_count - Blocks in the period (optional)
   UInt32Filter block_count = 3 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by no_split_block_count - Blocks whose transactions reported no EIP-8037 gas split, left out of the figures below (optional)
+  // Filter by no_split_block_count - Blocks whose transactions reported no EIP-8037 gas split. When it equals block_count, the utilisation and state figures are 0 for want of data, not measured zeros (optional)
   UInt32Filter no_split_block_count = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by state_bottleneck_block_count - Blocks whose state gas exceeded their execution gas, so state set gas_used and the base fee (optional)
   UInt32Filter state_bottleneck_block_count = 5 [(google.api.field_behavior) = OPTIONAL];
@@ -71,7 +71,7 @@ message ListFctExecutionGasDimensionHourlyRequest {
   UInt32Filter unreconciled_block_count = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by avg_gas_limit - Average block gas limit (optional)
   UInt64Filter avg_gas_limit = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by gas_used - Sum of the split blocks' gas_used, max(execution gas, state gas) per block (optional)
+  // Filter by gas_used - Sum of the blocks' gas_used, max(execution gas, state gas) per block once split (optional)
   UInt64Filter gas_used = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by execution_gas_used - Sum of the execution dimension over the blocks, before refunds (optional)
   UInt64Filter execution_gas_used = 10 [(google.api.field_behavior) = OPTIONAL];
@@ -91,7 +91,7 @@ message ListFctExecutionGasDimensionHourlyRequest {
   google.protobuf.DoubleValue p95_state_target_utilisation = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by state_bytes - New state bytes the split blocks paid for: state gas / 1530, the EIP-8037 cost per state byte (optional)
   UInt64Filter state_bytes = 18 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by annualised_state_bytes - state_bytes scaled to all the hour's blocks, x 24 x 365: the yearly state growth at this hour's rate (optional)
+  // Filter by annualised_state_bytes - Average state bytes of a split block x the hour's blocks x a year over the hour's elapsed time: the yearly state growth at the split blocks' rate (optional)
   UInt64Filter annualised_state_bytes = 19 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_execution_gas_dimension_hourly to return.

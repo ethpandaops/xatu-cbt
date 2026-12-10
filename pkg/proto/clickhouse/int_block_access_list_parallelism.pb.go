@@ -71,9 +71,9 @@ type IntBlockAccessListParallelism struct {
 	HottestKeyWriterCount uint32 `protobuf:"varint,31,opt,name=hottest_key_writer_count,json=hottestKeyWriterCount,proto3" json:"hottest_key_writer_count,omitempty"`
 	// Most transactions that wrote the same storage slot
 	HottestStorageKeyWriterCount uint32 `protobuf:"varint,32,opt,name=hottest_storage_key_writer_count,json=hottestStorageKeyWriterCount,proto3" json:"hottest_storage_key_writer_count,omitempty"`
-	// Gas the largest transaction used
+	// Execution gas, before refunds, the largest transaction used, its receipt gas when its trace reported no EIP-8037 split
 	MaxTransactionGasUsed uint64 `protobuf:"varint,33,opt,name=max_transaction_gas_used,json=maxTransactionGasUsed,proto3" json:"max_transaction_gas_used,omitempty"`
-	// Largest transaction's share of the transactions' gas, so 1 / critical_path_share caps parallel speedup
+	// Largest transaction's share of the transactions' execution gas, so 1 / critical_path_share caps parallel speedup
 	CriticalPathShare float64 `protobuf:"fixed64,34,opt,name=critical_path_share,json=criticalPathShare,proto3" json:"critical_path_share,omitempty"`
 }
 
@@ -327,9 +327,9 @@ type ListIntBlockAccessListParallelismRequest struct {
 	HottestKeyWriterCount *UInt32Filter `protobuf:"bytes,21,opt,name=hottest_key_writer_count,json=hottestKeyWriterCount,proto3" json:"hottest_key_writer_count,omitempty"`
 	// Filter by hottest_storage_key_writer_count - Most transactions that wrote the same storage slot (optional)
 	HottestStorageKeyWriterCount *UInt32Filter `protobuf:"bytes,22,opt,name=hottest_storage_key_writer_count,json=hottestStorageKeyWriterCount,proto3" json:"hottest_storage_key_writer_count,omitempty"`
-	// Filter by max_transaction_gas_used - Gas the largest transaction used (optional)
+	// Filter by max_transaction_gas_used - Execution gas, before refunds, the largest transaction used, its receipt gas when its trace reported no EIP-8037 split (optional)
 	MaxTransactionGasUsed *UInt64Filter `protobuf:"bytes,23,opt,name=max_transaction_gas_used,json=maxTransactionGasUsed,proto3" json:"max_transaction_gas_used,omitempty"`
-	// Filter by critical_path_share - Largest transaction's share of the transactions' gas, so 1 / critical_path_share caps parallel speedup (optional)
+	// Filter by critical_path_share - Largest transaction's share of the transactions' execution gas, so 1 / critical_path_share caps parallel speedup (optional)
 	CriticalPathShare *wrapperspb.DoubleValue `protobuf:"bytes,24,opt,name=critical_path_share,json=criticalPathShare,proto3" json:"critical_path_share,omitempty"`
 	// The maximum number of int_block_access_list_parallelism to return.
 	// If unspecified, at most 100 items will be returned.

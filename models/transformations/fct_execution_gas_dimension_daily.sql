@@ -25,8 +25,15 @@ dependencies:
 -- state byte was derived for at a 150M gas limit.
 --
 -- The utilisation and state figures cover the blocks with a gas split. no_split_block_count counts the blocks
--- whose tracing node reported no split, and annualised_state_bytes scales the split blocks' state bytes up to
--- all of the day's blocks, so a day with blocks missing a split is not understated.
+-- whose tracing node reported no split. annualised_state_bytes is the average state bytes of a split block
+-- times the day's blocks from int_execution_block_by_date, traced or not, scaled to a year by the day's elapsed
+-- time, so a day with blocks missing a split or a trace, or the day still in progress, is not understated. On
+-- the fork day, or one traced only in part, it is the split blocks' rate over the whole day, not state_bytes
+-- annualised.
+-- A day whose traced blocks all lack a split, such as one before the fork or one traced by a node without
+-- the EIP-8037 fields, still has a row, with no_split_block_count equal to block_count and zeros in the
+-- utilisation and state figures, which mean no data rather than measured zeros. Blocks Cannon has not traced
+-- at all have no row in int_block_gas_dimension, so a day without any traced block has no row.
 --
 -- The block range is widened to the whole days it touches, using int_execution_block_by_date to find their
 -- blocks, so the day at the head is rewritten with its later blocks and the ReplacingMergeTree keeps the
@@ -49,6 +56,26 @@ WITH
         WHERE block_date_time >= (SELECT min_period FROM period_bounds)
             AND block_date_time < (SELECT max_period FROM period_bounds) + INTERVAL 1 DAY
     ),
+    latest_block AS (
+        SELECT max(block_date_time) AS latest_block_date_time
+        FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
+        WHERE block_date_time >= (SELECT max_period FROM period_bounds)
+    ),
+    period_blocks AS (
+        SELECT
+            toDate(block_date_time) AS period_start,
+            count() AS period_block_count,
+            if(
+                toDateTime(period_start) + 86400 <= (SELECT latest_block_date_time FROM latest_block),
+                86400,
+                least(86400, dateDiff('second', toDateTime(period_start), max(block_date_time)) + 12)
+            ) AS period_seconds
+        FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
+        WHERE block_date_time >= (SELECT min_period FROM period_bounds)
+            AND block_date_time < (SELECT max_period FROM period_bounds) + INTERVAL 1 DAY
+            AND block_number > 0
+        GROUP BY period_start
+    ),
     blocks AS (
         SELECT *
         FROM {{ index .dep "{{transformation}}" "int_block_gas_dimension" "helpers" "from" }} FINAL
@@ -66,17 +93,17 @@ SELECT
     sum(b.gas_used) AS gas_used,
     sumIf(b.execution_gas_used, b.split_transaction_count > 0) AS execution_gas_used,
     sumIf(b.state_gas_used, b.split_transaction_count > 0) AS state_gas_used,
-    round(avgIf(b.execution_target_utilisation, b.split_transaction_count > 0), 6) AS avg_execution_target_utilisation,
-    round(quantileIf(0.50)(b.execution_target_utilisation, b.split_transaction_count > 0), 6) AS p50_execution_target_utilisation,
-    round(quantileIf(0.95)(b.execution_target_utilisation, b.split_transaction_count > 0), 6) AS p95_execution_target_utilisation,
-    round(avgIf(b.state_target_utilisation, b.split_transaction_count > 0), 6) AS avg_state_target_utilisation,
-    round(quantileIf(0.50)(b.state_target_utilisation, b.split_transaction_count > 0), 6) AS p50_state_target_utilisation,
-    round(quantileIf(0.95)(b.state_target_utilisation, b.split_transaction_count > 0), 6) AS p95_state_target_utilisation,
+    if(countIf(b.split_transaction_count > 0) = 0, 0, round(avgIf(b.execution_target_utilisation, b.split_transaction_count > 0), 6)) AS avg_execution_target_utilisation,
+    if(countIf(b.split_transaction_count > 0) = 0, 0, round(quantileIf(0.50)(b.execution_target_utilisation, b.split_transaction_count > 0), 6)) AS p50_execution_target_utilisation,
+    if(countIf(b.split_transaction_count > 0) = 0, 0, round(quantileIf(0.95)(b.execution_target_utilisation, b.split_transaction_count > 0), 6)) AS p95_execution_target_utilisation,
+    if(countIf(b.split_transaction_count > 0) = 0, 0, round(avgIf(b.state_target_utilisation, b.split_transaction_count > 0), 6)) AS avg_state_target_utilisation,
+    if(countIf(b.split_transaction_count > 0) = 0, 0, round(quantileIf(0.50)(b.state_target_utilisation, b.split_transaction_count > 0), 6)) AS p50_state_target_utilisation,
+    if(countIf(b.split_transaction_count > 0) = 0, 0, round(quantileIf(0.95)(b.state_target_utilisation, b.split_transaction_count > 0), 6)) AS p95_state_target_utilisation,
     sumIf(b.state_bytes, b.split_transaction_count > 0) AS state_bytes,
-    toUInt64(round(sumIf(b.state_bytes, b.split_transaction_count > 0) * count() / greatest(countIf(b.split_transaction_count > 0), 1) * 365)) AS annualised_state_bytes
+    toUInt64(round(sumIf(b.state_bytes, b.split_transaction_count > 0) * any(p.period_block_count) / greatest(countIf(b.split_transaction_count > 0), 1) * 31536000 / any(p.period_seconds))) AS annualised_state_bytes
 FROM blocks AS b
+GLOBAL INNER JOIN period_blocks AS p ON p.period_start = toDate(b.block_date_time)
 WHERE b.block_date_time >= (SELECT min_period FROM period_bounds)
     AND b.block_date_time < (SELECT max_period FROM period_bounds) + INTERVAL 1 DAY
 GROUP BY day_start_date
-HAVING countIf(b.split_transaction_count > 0) > 0
 SETTINGS parallel_distributed_insert_select = 0
