@@ -323,6 +323,8 @@ WITH
         SELECT address FROM credited
         UNION ALL
         SELECT address FROM lookup
+        UNION ALL
+        SELECT address FROM seed WHERE withdrawal_address
     ),
     entrant_event AS (
         SELECT address, min(signed) AS signed, min(created) AS created
