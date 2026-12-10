@@ -25,8 +25,7 @@ assertions:
         total_block_number: 59471661937
         total_transaction_index: 358012
         total_block_date_time: 4019290714759
-    # This address both transacts and receives withdrawals in the window, which
-    # fct_address_eth_balance's test builds on.
+    # This address both transacts and receives withdrawals in the window.
     - name: The withdrawal sweeper keeps its one diff
       sql: |
         SELECT block_number, toString(block_date_time) AS block_date_time, transaction_index, toString(balance) AS balance

@@ -17,12 +17,6 @@ models:
         schedules:
           forwardfill: "@every 10s"
           backfill: "@every 10s"
-    # Reads the two int models' tables directly, so a run in the same second as
-    # their writes can miss them. A slower schedule makes the run the harness
-    # waits for start after the data is in.
-    fct_address_eth_balance:
-      config:
-        schedule: "@every 20s"
     # Wait for the first dim_client_release and dim_client_commit runs (they fetch every client's tags and commits from GitHub).
     int_block_graffiti_release:
       config:

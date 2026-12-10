@@ -28,10 +28,9 @@ dependencies:
 --
 -- Diffs only cover transactions. Beacon withdrawals credit balances after a
 -- block's transactions without a diff, so int_address_eth_withdrawal_by_slot
--- holds them and fct_address_eth_balance adds those from block_date_time on.
--- Changes outside both are missed until the address next transacts: genesis
--- allocations, pre-merge block and uncle rewards, and the DAO fork's irregular
--- state change, which fct_address_eth_balance corrects on mainnet.
+-- holds them. Pre-merge block and uncle rewards are in int_address_eth_reward_by_block,
+-- and genesis allocations and the DAO fork's irregular state change are in
+-- dim_address_irregular_balance. fct_address_eth_balance_daily combines all four.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH

@@ -52,10 +52,12 @@ engine_payloads AS (
         meta_execution_version,
         meta_client_name
     FROM {{ index .dep "{{external}}" "execution_engine_new_payload" "helpers" "from" }} FINAL
-    WHERE meta_network_name = '{{ .env.NETWORK }}'
-        AND meta_execution_implementation != ''
+    -- ClickHouse does not move filters to PREWHERE under FINAL. Only sorting key columns go in PREWHERE,
+    -- so filtering before FINAL keeps the same rows.
+    PREWHERE meta_network_name = '{{ .env.NETWORK }}'
         AND event_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 65 MINUTE
             AND fromUnixTimestamp({{ .bounds.end }}) + INTERVAL 65 MINUTE
+    WHERE meta_execution_implementation != ''
 ),
 -- Join execution engine data with slot context locally
 enriched AS (
