@@ -16,6 +16,7 @@ tags:
   - call
 dependencies:
   - "{{external}}.canonical_execution_traces"
+  - "{{external}}.canonical_execution_block"
   - "{{transformation}}.int_execution_block_by_date"
 ---
 -- Calls to every address per UTC day, caller and call type, at any depth: who calls an address and how, how many
@@ -33,11 +34,13 @@ dependencies:
 -- once its last run has finished, and the latest run's rows replace the earlier ones.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
+    -- Read by block number from canonical_execution_block, since int_execution_block_by_date is sorted by time.
     (
         SELECT (toDate(min(block_date_time)), toDate(max(block_date_time)))
-        FROM {{ index .dep "{{transformation}}" "int_execution_block_by_date" "helpers" "from" }} FINAL
+        FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
             AND block_number > 0
+            AND meta_network_name = '{{ .env.NETWORK }}'
     ) AS days,
 -- Every block of those days. int_execution_block_by_date only covers ranges whose blocks are all present, so a
 -- day is never computed from a block table that still has holes.

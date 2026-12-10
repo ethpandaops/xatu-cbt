@@ -37,7 +37,8 @@ dependencies:
 -- On mainnet, structlog frames hold precompile calls only from block 23,272,871: earlier frames miss nearly all
 -- of them, so blocks before it are not written and must be read as missing, not as zero. 0x100 is P-256
 -- verification (EIP-7951) only from OSAKA_BLOCK_NUMBER (23,935,694 on mainnet, 1,507,304 on hoodi, 0 for
--- networks that start at Osaka), and earlier calls to it reached an empty account and are left out. Other networks' structlog frames carry precompile calls from their start (hoodi from 900,001).
+-- networks that start at Osaka), and earlier calls to it reached an empty account and are left out. Other
+-- networks' structlog frames carry precompile calls from their start (hoodi from 900,001).
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     [
@@ -70,12 +71,14 @@ frames AS (
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
 ),
--- The contract each creation transaction created, for root frames stored without a target.
+-- The contract each creation transaction created, for root frames stored without a target. A creation that
+-- failed created nothing, even when its trace names the address it would have had.
 created AS (
     SELECT
         block_number,
         transaction_hash,
-        lower(ifNull(argMax(result_address, updated_date_time), '')) AS created_address
+        argMax((result_address, error), updated_date_time) AS root,
+        lower(if(root.2 IS NULL, ifNull(root.1, ''), '')) AS created_address
     FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }}
     WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
         AND meta_network_name = '{{ .env.NETWORK }}'
