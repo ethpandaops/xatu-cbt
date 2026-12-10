@@ -8,6 +8,10 @@ on:
         required: false
         default: 'master'
         type: string
+concurrency:
+  # A new push supersedes the running suite: free the self-hosted runner.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -56,6 +60,16 @@ jobs:
         run: make build
       - name: Create cache directory
         run: mkdir -p .parquet_cache
+      # Schema snapshots let the harness create the template tables directly and
+      # apply only the migrations added since, instead of replaying all of them.
+      - name: Restore schema snapshots
+        id: schema-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .schema_cache
+          key: schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-${{ hashFiles('migrations/*.up.sql') }}
+          restore-keys: |
+            schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-
       - name: Start infrastructure
         id: start-infra
         run: ./bin/xatu-cbt infra start --xatu-ref "$XATU_REF"
@@ -67,6 +81,17 @@ jobs:
         run: |
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
           ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network glamsterdam-devnet-7 --verbose --xatu-ref "$XATU_REF"
+      - name: Save schema snapshots
+        # Not on cancel: a run cancelled between the xatu and CBT templates would
+        # cache an incomplete set under the exact key, and no later run replaces it.
+        if: >-
+          ${{ !cancelled() && steps.schema-cache.outputs.cache-hit != 'true'
+          && hashFiles('.schema_cache/default.*.json') != ''
+          && hashFiles('.schema_cache/cbt_template.*.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .schema_cache
+          key: ${{ steps.schema-cache.outputs.cache-primary-key }}
       - name: Stop infrastructure
         if: always() && steps.start-infra.outcome != 'skipped'
         run: ./bin/xatu-cbt infra stop

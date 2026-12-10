@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Daily ETH moved, from the EIP-7708 Transfer logs
+message FctEthTransferDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // EIP-7708 Transfer logs
+  uint32 transfer_count = 13;
+  // Transactions that moved ETH
+  uint32 transaction_count = 14;
+  // ETH moved, in wei
+  string value = 15;
+  // Distinct senders
+  uint32 sender_count = 16;
+  // Distinct recipients
+  uint32 recipient_count = 17;
+}
+
+// Request for listing fct_eth_transfer_daily records
+message ListFctEthTransferDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transfer_count - EIP-7708 Transfer logs (optional)
+  UInt32Filter transfer_count = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transaction_count - Transactions that moved ETH (optional)
+  UInt32Filter transaction_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by value - ETH moved, in wei (optional)
+  StringFilter value = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by sender_count - Distinct senders (optional)
+  UInt32Filter sender_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by recipient_count - Distinct recipients (optional)
+  UInt32Filter recipient_count = 7 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_eth_transfer_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 8 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctEthTransferDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 9 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 10 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_eth_transfer_daily records
+message ListFctEthTransferDailyResponse {
+  // The list of fct_eth_transfer_daily.
+  repeated FctEthTransferDaily fct_eth_transfer_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_eth_transfer_daily record by primary key
+message GetFctEthTransferDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_eth_transfer_daily record
+message GetFctEthTransferDailyResponse {
+  FctEthTransferDaily item = 1;
+}
+
+// Query fct_eth_transfer_daily data
+service FctEthTransferDailyService {
+  // List records | Daily ETH moved, from the EIP-7708 Transfer logs
+  rpc List(ListFctEthTransferDailyRequest) returns (ListFctEthTransferDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_eth_transfer_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctEthTransferDailyRequest) returns (GetFctEthTransferDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_eth_transfer_daily/{day_start_date}"
+    };
+  }
+}
