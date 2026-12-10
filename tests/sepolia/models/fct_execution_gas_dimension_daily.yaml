@@ -29,9 +29,16 @@ assertions:
         - type: equals
           column: bad_rows
           value: 0
-    - name: Annualised state bytes scale the split blocks' state bytes to all blocks, times 365
+    - name: Annualised state bytes are at least the day's state bytes times 365, and no-split blocks never exceed the blocks
       sql: |
-        SELECT COUNT(*) AS bad_rows FROM fct_execution_gas_dimension_daily FINAL WHERE annualised_state_bytes < state_bytes * 365 OR no_split_block_count >= block_count
+        SELECT COUNT(*) AS bad_rows FROM fct_execution_gas_dimension_daily FINAL WHERE annualised_state_bytes < state_bytes * 365 OR no_split_block_count > block_count
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: A day without a split block has zeros
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_execution_gas_dimension_daily FINAL WHERE no_split_block_count = block_count AND (state_bytes != 0 OR annualised_state_bytes != 0 OR avg_state_target_utilisation != 0)
       assertions:
         - type: equals
           column: bad_rows
