@@ -51,7 +51,8 @@ SELECT
         wei >= toUInt256('10000000000000000000000'), 10000,
         wei >= toUInt256('1000000000000000000000'), 1000,
         wei >= toUInt256('100000000000000000000'), 100,
-        10
+        wei >= toUInt256('10000000000000000000'), 10,
+        1
     ) AS eth_tier,
     multiIf(
         toFloat64(wei) / 1e18 * price >= 1e9, 1000000000,
@@ -66,6 +67,6 @@ SELECT
 FROM (
     SELECT key_exposure, balance AS wei
     FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }} FINAL
-    WHERE day_start_date = d AND balance >= toUInt256('10000000000000000000')
+    WHERE day_start_date = d AND balance >= toUInt256('1000000000000000000')
 )
 GROUP BY key_exposure, eth_tier, usd_tier
