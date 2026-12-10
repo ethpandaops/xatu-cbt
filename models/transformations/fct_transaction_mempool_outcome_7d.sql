@@ -102,13 +102,20 @@ anchor_first AS (
     WHERE first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
     GROUP BY hash
 ),
+-- observations of the anchor window's hashes. The joins below only match these hashes, and
+-- obs spans 14 days, so joining all of it put every hash's rows in each join's hash table.
+anchor_obs AS (
+    SELECT *
+    FROM obs
+    WHERE hash GLOBAL IN (SELECT hash FROM anchor_first)
+),
 -- keep only hashes with no sighting in the 7 days before their anchor sighting
 episodes AS (
     SELECT
         a.hash AS hash,
         a.first_seen AS first_seen
     FROM anchor_first a
-    GLOBAL LEFT JOIN obs o ON o.hash = a.hash
+    GLOBAL LEFT JOIN anchor_obs o ON o.hash = a.hash
     GROUP BY a.hash, a.first_seen
     HAVING countIf(o.first_seen_date_time < a.first_seen
         AND o.first_seen_date_time >= a.first_seen - INTERVAL 7 DAY) = 0
@@ -138,7 +145,7 @@ horizon AS (
         argMin(o.is_cancel_shape, o.first_seen_date_time) AS is_cancel_shape,
         max(if(o.last_seen_date_time >= e.first_seen + INTERVAL 167 HOUR, 1, 0)) AS in_deadline_hour
     FROM episodes e
-    GLOBAL INNER JOIN obs o ON o.hash = e.hash
+    GLOBAL INNER JOIN anchor_obs o ON o.hash = e.hash
     WHERE o.first_seen_date_time >= e.first_seen
         AND o.first_seen_date_time <= e.first_seen + INTERVAL 7 DAY
     GROUP BY e.hash, e.first_seen
