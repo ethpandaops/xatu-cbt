@@ -35,10 +35,8 @@ type TestConfig struct {
 	DefaultHTTPTimeout     time.Duration
 
 	// Polling configuration
-	InitialPollInterval    time.Duration
-	MaxPollInterval        time.Duration
+	PollInterval           time.Duration
 	AdminTablePollInterval time.Duration
-	PollBackoffMultiplier  float64
 
 	// Assertion runner configuration
 	AssertionWorkers    int
@@ -78,10 +76,8 @@ func DefaultTestConfig() *TestConfig {
 		DefaultHTTPTimeout:     10 * time.Minute,
 
 		// Polling
-		InitialPollInterval:    2 * time.Second,
-		MaxPollInterval:        10 * time.Second,
+		PollInterval:           time.Second,
 		AdminTablePollInterval: 500 * time.Millisecond,
-		PollBackoffMultiplier:  1.5,
 
 		// Assertion runner
 		AssertionWorkers:    5,

@@ -22,6 +22,19 @@ import (
 
 const executionTypeScheduled = "scheduled"
 
+// testSchedule is how often every transformation runs in tests unless
+// overrides.tests.yaml says otherwise.
+const testSchedule = 5 * time.Second
+
+// settleMargin is added to a test's slowest incremental schedule to give its
+// settle period: how long its incremental transformations must go without
+// writing, and without a running insert, before a test whose models are all
+// complete is done. An incremental model is complete after its first interval
+// but may have more to process. CBT's scheduler ticks once a second and its
+// task queues poll about once a second each, so the next interval's insert
+// starts up to a few seconds after its schedule fires.
+const settleMargin = 3 * time.Second
+
 // CBTEngine manages CBT engine lifecycle and transformation execution.
 // This is the concrete implementation without an interface abstraction.
 type CBTEngine struct {
@@ -227,12 +240,14 @@ func (e *CBTEngine) RunTransformations(
 	// Use local variable for config path to avoid race condition.
 	// Multiple concurrent tests share the same CBTEngine instance.
 	configPath := filepath.Join(tmpDir, "config.yml")
-	if err := e.generateConfig(network, dbName, externalDB, allModels, redisDB, configPath); err != nil {
+	overrides := e.buildTestOverrides(allModels)
+
+	if err := e.generateConfig(network, dbName, externalDB, allModels, overrides, redisDB, configPath); err != nil {
 		return fmt.Errorf("generating CBT config: %w", err)
 	}
 
 	// Execute CBT via docker, but only wait for test models
-	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, configPath); err != nil {
+	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, configPath, e.settlePeriod(allModels, overrides)); err != nil {
 		return fmt.Errorf("running CBT docker: %w", err)
 	}
 
@@ -244,7 +259,13 @@ func (e *CBTEngine) RunTransformations(
 }
 
 // generateConfig generates a CBT config file for specific models.
-func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models []string, redisDB int, outputPath string) error {
+func (e *CBTEngine) generateConfig(
+	network, dbName, externalDB string,
+	models []string,
+	overrides map[string]*modelOverrides,
+	redisDB int,
+	outputPath string,
+) error {
 	// Build model paths separated by type.
 	externalPaths, transformationPaths, err := e.buildModelPaths(models)
 	if err != nil {
@@ -302,7 +323,7 @@ func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models []
 	cfg.Worker.Concurrency = 10
 
 	// Add test-optimized overrides
-	cfg.Models.Overrides = e.buildTestOverrides(models)
+	cfg.Models.Overrides = overrides
 
 	// Template config with database name
 	e.templateConfig(cfg, dbName)
@@ -379,8 +400,8 @@ func (e *CBTEngine) templateConfig(cfg *cbtConfig, dbName string) {
 // buildTestOverrides creates test-optimized overrides for all models.
 // Auto-generates sensible defaults using the model cache:
 //   - External models: lag=0 (test data covers limited ranges)
-//   - Scheduled transformations: schedule="@every 5s"
-//   - Incremental transformations: forwardfill/backfill="@every 5s"
+//   - Scheduled transformations: schedule every testSchedule
+//   - Incremental transformations: forwardfill/backfill every testSchedule
 //
 // If overrides.tests.yaml exists, those entries take precedence over auto-generated defaults.
 func (e *CBTEngine) buildTestOverrides(models []string) map[string]*modelOverrides {
@@ -398,14 +419,15 @@ func (e *CBTEngine) buildTestOverrides(models []string) map[string]*modelOverrid
 
 		if tm := e.modelCache.GetTransformationModel(modelName); tm != nil {
 			override := &modelOverrides{}
+			every := "@every " + testSchedule.String()
 
 			switch tm.ExecutionType {
 			case executionTypeScheduled:
-				override.Config.Schedule = "@every 5s"
+				override.Config.Schedule = every
 			default: // incremental or anything else
 				override.Config.Schedules = map[string]string{
-					"forwardfill": "@every 5s",
-					"backfill":    "@every 5s",
+					"forwardfill": every,
+					"backfill":    every,
 				}
 			}
 
@@ -456,6 +478,7 @@ func (e *CBTEngine) runDockerCBT(
 	externalDB string,
 	models []string,
 	configPath string,
+	settle time.Duration,
 ) error {
 	e.log.WithFields(logrus.Fields{
 		"network":  network,
@@ -521,7 +544,7 @@ func (e *CBTEngine) runDockerCBT(
 		e.runningContainersMu.Unlock()
 	}()
 
-	if err := e.waitForTransformations(ctx, dbName, externalDB, models); err != nil {
+	if err := e.waitForTransformations(ctx, dbName, models, settle); err != nil {
 		e.log.WithError(err).Warn("error waiting for transformations, continuing anyway")
 	}
 
@@ -531,7 +554,7 @@ func (e *CBTEngine) runDockerCBT(
 // waitForTransformations polls admin tables until all transformation models have been
 // processed by CBT. Once a model appears in admin tables, CBT has executed it.
 // Correctness (row counts, data quality) is validated by assertions, not here.
-func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName, _ string, models []string) error {
+func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName string, models []string, settle time.Duration) error {
 	allModels := make(map[string]bool)
 
 	for _, model := range models {
@@ -548,6 +571,7 @@ func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName, _ string
 	e.log.WithFields(logrus.Fields{
 		"total":    len(allModels),
 		"database": dbName,
+		"settle":   settle,
 	}).Info("waiting for transformations to complete")
 
 	conn, err := sql.Open("clickhouse", e.clickhouseURL)
@@ -563,52 +587,70 @@ func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName, _ string
 		return fmt.Errorf("waiting for admin tables: %w", err)
 	}
 
-	return e.pollUntilAllCompleted(ctx, conn, dbName, allModels, timeout)
+	return e.pollUntilAllCompleted(ctx, conn, dbName, allModels, settle, timeout)
 }
 
-// pollUntilAllCompleted polls admin tables with backoff until all models appear or timeout.
+// pollUntilAllCompleted polls admin tables until all models are complete and the
+// incremental models have settled (see settleMargin), or until timeout.
+//
+// An incremental model counts as complete after its first interval, so without
+// the settle check assertions could read a model part way through its fixtures,
+// or a scheduled model built from fewer rows than its dependencies end up with.
 func (e *CBTEngine) pollUntilAllCompleted(
 	ctx context.Context,
 	conn *sql.DB,
 	dbName string,
 	allModels map[string]bool,
+	settle time.Duration,
 	timeout *time.Timer,
 ) error {
-	interval := e.config.InitialPollInterval
-	ticker := time.NewTicker(interval)
+	ticker := time.NewTicker(e.config.PollInterval)
 	defer ticker.Stop()
 
 	// readyAt persists across polls; see checkTransformationProgress.
 	readyAt := make(map[string]time.Time, len(allModels))
+
+	var lastWrite time.Time
+
+	lastActive := time.Now()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-timeout.C:
-			pending, _ := e.checkTransformationProgress(ctx, conn, dbName, allModels, readyAt)
+			pending, _, _ := e.checkTransformationProgress(ctx, conn, dbName, allModels, readyAt)
 
-			return fmt.Errorf("timeout waiting for transformations: %v still pending", pending) //nolint:err113 // Dynamic timeout message
+			return fmt.Errorf( //nolint:err113 // Dynamic timeout message
+				"timeout waiting for transformations: %v still pending, last write or insert %s ago, settle period %s",
+				pending, time.Since(lastActive).Round(time.Second), settle)
 		case <-ticker.C:
-			pending, err := e.checkTransformationProgress(ctx, conn, dbName, allModels, readyAt)
+			pending, latestWrite, err := e.checkTransformationProgress(ctx, conn, dbName, allModels, readyAt)
 			if err != nil {
 				continue
 			}
 
-			if len(pending) == 0 {
-				return nil
+			running, err := e.countRunningInserts(ctx, conn, dbName)
+			if err != nil {
+				e.log.WithError(err).Debug("error counting running inserts")
+
+				continue
 			}
 
-			interval = time.Duration(float64(interval) * e.config.PollBackoffMultiplier)
-			if interval > e.config.MaxPollInterval {
-				interval = e.config.MaxPollInterval
+			if running > 0 || !latestWrite.Equal(lastWrite) {
+				lastWrite = latestWrite
+				lastActive = time.Now()
 			}
-			ticker.Reset(interval)
+
+			if len(pending) == 0 && time.Since(lastActive) >= settle {
+				return nil
+			}
 		}
 	}
 }
 
-// checkTransformationProgress checks admin tables and returns pending models.
+// checkTransformationProgress checks admin tables and returns the pending models
+// and the latest time any incremental model wrote.
 //
 // readyAt records, for each scheduled model, the start time of the first run
 // seen to complete. It must persist across polls: a scheduled model keeps
@@ -621,20 +663,20 @@ func (e *CBTEngine) checkTransformationProgress(
 	dbName string,
 	allModels map[string]bool,
 	readyAt map[string]time.Time,
-) ([]string, error) {
+) ([]string, time.Time, error) {
 	// incrementalTimes maps each incremental model to when it last wrote data;
 	// presence in the map means it has processed at least one interval.
 	incrementalTimes, err := e.getModelTimes(ctx, conn, dbName, "admin_cbt_incremental", "updated_date_time")
 	if err != nil {
 		e.log.WithError(err).Debug("error checking incremental models")
-		return nil, err
+		return nil, time.Time{}, err
 	}
 
 	// scheduledTimes maps each scheduled model to its latest run start time.
 	scheduledTimes, err := e.getModelTimes(ctx, conn, dbName, "admin_cbt_scheduled", "start_date_time")
 	if err != nil {
 		e.log.WithError(err).Debug("error checking scheduled models")
-		return nil, err
+		return nil, time.Time{}, err
 	}
 
 	// A scheduled model is only "complete" once every transformation dependency
@@ -671,21 +713,13 @@ func (e *CBTEngine) checkTransformationProgress(
 			// Incremental: complete once it has processed an interval.
 			_, result = incrementalTimes[model]
 		} else if runTime, ran := scheduledTimes[model]; ran {
-			result = true
+			var depsReady time.Time
 
-			for _, dep := range tm.Dependencies {
-				if !e.modelCache.IsTransformationModel(dep) {
-					continue // external deps are seeded up front, always ready
-				}
+			depsReady, result = e.depsReadyBefore(tm, runTime, isComplete, incrementalTimes, readyAt)
 
-				if !isComplete(dep) || !runTime.After(e.modelReadyTime(dep, incrementalTimes, readyAt)) {
-					result = false
-
-					break
-				}
-			}
-
-			if _, seen := readyAt[model]; result && !seen {
+			// Move readyAt when a dependency has produced data since it was set,
+			// so this model's own dependents wait for its run over that data.
+			if prev, seen := readyAt[model]; result && (!seen || !prev.After(depsReady)) {
 				readyAt[model] = runTime
 			}
 		}
@@ -708,7 +742,92 @@ func (e *CBTEngine) checkTransformationProgress(
 		"pending":   pending,
 	}).Debug("transformation progress")
 
-	return pending, nil
+	return pending, latest(incrementalTimes), nil
+}
+
+// depsReadyBefore reports whether every transformation dependency of tm is
+// complete with its data ready before runTime, and returns the latest time a
+// dependency's data became ready.
+func (e *CBTEngine) depsReadyBefore(
+	tm *ModelMetadata,
+	runTime time.Time,
+	isComplete func(model string) bool,
+	incrementalTimes, readyAt map[string]time.Time,
+) (time.Time, bool) {
+	var depsReady time.Time
+
+	for _, dep := range tm.Dependencies {
+		if !e.modelCache.IsTransformationModel(dep) {
+			continue // external deps are seeded up front, always ready
+		}
+
+		if !isComplete(dep) {
+			return depsReady, false
+		}
+
+		depReady := e.modelReadyTime(dep, incrementalTimes, readyAt)
+		if !runTime.After(depReady) {
+			return depsReady, false
+		}
+
+		if depReady.After(depsReady) {
+			depsReady = depReady
+		}
+	}
+
+	return depsReady, true
+}
+
+func latest(times map[string]time.Time) time.Time {
+	var l time.Time
+
+	for _, t := range times {
+		if t.After(l) {
+			l = t
+		}
+	}
+
+	return l
+}
+
+// settlePeriod returns the settle period for a test of models run with
+// overrides: the slowest "@every" schedule of its incremental models plus
+// settleMargin.
+func (e *CBTEngine) settlePeriod(models []string, overrides map[string]*modelOverrides) time.Duration {
+	slowest := testSchedule
+
+	for _, model := range models {
+		tm := e.modelCache.GetTransformationModel(model)
+		override := overrides[model]
+
+		if tm == nil || tm.ExecutionType == executionTypeScheduled || override == nil {
+			continue
+		}
+
+		for _, schedule := range override.Config.Schedules {
+			every, err := time.ParseDuration(strings.TrimPrefix(schedule, "@every "))
+			if err == nil && every > slowest {
+				slowest = every
+			}
+		}
+	}
+
+	return slowest + settleMargin
+}
+
+// countRunningInserts returns how many INSERT queries into a table of dbName are
+// running. A long interval writes its admin row only when it finishes.
+func (e *CBTEngine) countRunningInserts(ctx context.Context, conn *sql.DB, dbName string) (uint64, error) {
+	var running uint64
+
+	err := conn.QueryRowContext(ctx,
+		"SELECT count() FROM system.processes WHERE query_kind = 'Insert' AND multiSearchAny(query, ?)",
+		[]string{dbName + "`.", dbName + "."}).Scan(&running)
+	if err != nil {
+		return 0, fmt.Errorf("counting running inserts: %w", err)
+	}
+
+	return running, nil
 }
 
 // modelReadyTime returns when a complete dependency's data became available: a
