@@ -1,6 +1,12 @@
-# Production overrides - merged with base config
-# The image ships this file as /overrides.yaml; a deployment applies it by
-# listing it under models.overridesPaths in its CBT config.
+# Production overrides, for every network that lists this file.
+# The image ships it as /overrides.yaml; a deployment applies it by listing it
+# under models.overridesPaths in its CBT config. CBT reads only models.overrides
+# here, and only enabled and config in each entry. A deployment's own
+# models.overrides replaces enabled or config for the same key when it sets
+# them and keeps the rest from here. Keep network-specific entries in that
+# network's config, or key them as <network>.<table>, and use the same key form
+# inline as here: a full <database>.<table> key wins over a bare <table> key.
+# Local docker-compose deep-merges this file into its generated config.
 # docs: https://github.com/ethpandaops/cbt?tab=readme-ov-file#model-overrides
 # Example:
 # models:
