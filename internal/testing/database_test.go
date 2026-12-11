@@ -28,7 +28,7 @@ func TestModifyCreateTableForClone_CrossDatabaseRenameDoesNotDoublePrefix(t *tes
 	require.NotContains(t, modified, "observoor_observoor_cpu_utilization")
 }
 
-func TestScopedDSN(t *testing.T) {
+func TestMigrationDSN(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -41,13 +41,19 @@ func TestScopedDSN(t *testing.T) {
 			name:    "adds database path to bare dsn",
 			connStr: "clickhouse://default:supersecret@localhost:9000",
 			dbName:  "cbt_template",
-			want:    "clickhouse://default:supersecret@localhost:9000/cbt_template",
+			want:    "clickhouse://default:supersecret@localhost:9000/cbt_template?database_atomic_wait_for_drop_and_detach_synchronously=1",
 		},
 		{
 			name:    "overrides an existing database path",
 			connStr: "clickhouse://default:supersecret@localhost:9000/default",
 			dbName:  "mainnet",
-			want:    "clickhouse://default:supersecret@localhost:9000/mainnet",
+			want:    "clickhouse://default:supersecret@localhost:9000/mainnet?database_atomic_wait_for_drop_and_detach_synchronously=1",
+		},
+		{
+			name:    "keeps existing settings",
+			connStr: "clickhouse://default:supersecret@localhost:9000/default?dial_timeout=5s",
+			dbName:  "mainnet",
+			want:    "clickhouse://default:supersecret@localhost:9000/mainnet?database_atomic_wait_for_drop_and_detach_synchronously=1&dial_timeout=5s",
 		},
 	}
 
@@ -55,7 +61,7 @@ func TestScopedDSN(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := scopedDSN(tt.connStr, tt.dbName)
+			got, err := migrationDSN(tt.connStr, tt.dbName)
 			require.NoError(t, err)
 			require.Equal(t, tt.want, got)
 		})
