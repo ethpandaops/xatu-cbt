@@ -81,8 +81,12 @@ jobs:
       - name: Run sepolia tests (full suite)
         if: needs.detect.outputs.models == 'all'
         run: ./bin/xatu-cbt test all --network sepolia --verbose --xatu-ref "$XATU_REF"
+      # A migration no tested model reads: check that the migrations apply.
+      - name: Apply sepolia migrations
+        if: needs.detect.outputs.models == 'schema'
+        run: ./bin/xatu-cbt test schema --network sepolia --xatu-ref "$XATU_REF"
       - name: Run sepolia tests (impacted only)
-        if: needs.detect.outputs.models != 'all'
+        if: needs.detect.outputs.models != 'all' && needs.detect.outputs.models != 'schema'
         run: |
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
           ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network sepolia --verbose --xatu-ref "$XATU_REF"

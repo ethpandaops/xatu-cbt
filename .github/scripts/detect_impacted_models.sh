@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Detect which test models are impacted by changes in a PR.
-# Outputs either "all" (run full suite) or a comma-separated list of model names.
+# Outputs "all" (run full suite), "none", "schema" (only check that the
+# migrations apply) or a comma-separated list of model names.
 #
 # Usage:
 #   ./scripts/detect_impacted_models.sh --network <network> [--base <base_ref>]
@@ -100,31 +101,39 @@ changed_override_models() {
         end'
 }
 
-# Prints the tables an up migration creates, alters, drops, renames or writes,
-# without database qualifier or _local suffix, reading a deleted file from the
-# merge base.
-migration_tables() {
+# Prints an up migration's statements with comments and quoted strings
+# removed, on one line: the HEAD version and, for a file that existed there, the
+# merge-base version, so an edit that drops or renames a table still counts it.
+migration_text() {
     local file="$1" merge_base
+    merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
     {
-        if [[ -f "$REPO_ROOT/$file" ]]; then
-            cat "$REPO_ROOT/$file"
-        else
-            merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
-            git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null
-        fi
-    } | sed 's/--.*$//' |
-        grep -oiP '\b(TABLE|VIEW|DICTIONARY|INSERT\s+INTO)\s+(IF\s+(NOT\s+)?EXISTS\s+)?[`"]?([A-Za-z0-9_]+[`"]?\.[`"]?)?[A-Za-z0-9_]+' |
-        awk '{print $NF}' | tr -d '`"' | sed 's/^.*\.//; s/_local$//' | sort -u
+        cat "$REPO_ROOT/$file" 2>/dev/null || true
+        echo
+        git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null || true
+    } | sed "s/--.*\$//; s/'[^']*'//g" | tr '\r\n' '  ' | perl -pe 's{/\*.*?\*/}{ }gs'
 }
 
 # Prints the models a changed up migration affects: models named after a table
-# it touches, and models whose SQL reads that table (helper tables such as
-# helper_storage_slot_next_touch_latest_state). Tables nothing reads, such as
-# the tables of removed models, affect no test. Prints "*" for CBT admin tables
-# or a migration whose tables can't be read.
+# it creates, alters, drops or inserts into (without database qualifier or
+# _local suffix), and models whose SQL or script reads that table (helper
+# tables such as helper_storage_slot_next_touch_latest_state). Tables nothing
+# reads, such as the tables of removed models, affect no test. Prints "*" for
+# CBT admin tables, statements that move data or names between tables (RENAME,
+# EXCHANGE, materialized views, INSERT INTO TABLE/FUNCTION), or a migration
+# whose tables can't be read.
 migration_models() {
-    local file="$1" tables table model_file
-    tables=$(migration_tables "$file")
+    local file="$1" text tables table model_file
+    # Deleting rows from the CBT admin tables, done after recreating a model's
+    # table, changes nothing in tests, whose admin tables start empty.
+    text=$(migration_text "$file" |
+        perl -pe 's{\bALTER\s+TABLE\s+[`"]?(\w+[`"]?\.[`"]?)?admin_\w+[`"]?\s+(ON\s+CLUSTER\s+((?!DELETE\b)\S+\s+)?)?DELETE\s+WHERE[^;]*;?}{ }gi')
+    if grep -qiP '\b(RENAME\s+(TABLE|DICTIONARY)|EXCHANGE\s+(TABLES|DICTIONARIES)|MATERIALIZED\s+VIEW|INSERT\s+INTO\s+(TABLE|FUNCTION))\b' <<< "$text"; then
+        echo "*"
+        return
+    fi
+    tables=$(grep -oiP '\b(TABLE|VIEW|DICTIONARY|INSERT\s+INTO)\s+(IF\s+(NOT\s+)?EXISTS\s+)?[`"]?([A-Za-z0-9_]+[`"]?\.[`"]?)?[A-Za-z0-9_]+' <<< "$text" |
+        awk '{print $NF}' | tr -d '`"' | sed 's/^.*\.//; s/_local$//' | sort -u)
     if [[ -z "$tables" ]]; then
         echo "*"
         return
@@ -180,6 +189,17 @@ fi
 # Collect directly changed model names
 declare -A CHANGED_MODELS
 CHANGED_MODELS_COUNT=0
+MIGRATIONS_CHANGED=false
+
+# Prints "none", or "schema" when an up migration changed: no tested model
+# reads its tables, but the workflow still checks that the migrations apply.
+nothing_to_test() {
+    if [[ "$MIGRATIONS_CHANGED" == "true" ]]; then
+        echo "schema"
+    else
+        echo "none"
+    fi
+}
 
 while IFS= read -r file; do
     case "$file" in
@@ -218,6 +238,7 @@ while IFS= read -r file; do
             ;;
         migrations/*.up.sql)
             # Tests build their schema from the up migrations; down migrations never run.
+            MIGRATIONS_CHANGED=true
             migrated_models=$(migration_models "$file")
             if [[ "$migrated_models" == *"*"* ]]; then
                 echo "all"
@@ -244,7 +265,7 @@ while IFS= read -r file; do
 done <<< "$CHANGED_FILES"
 
 if [[ "$CHANGED_MODELS_COUNT" -eq 0 ]]; then
-    echo "none"
+    nothing_to_test
     exit 0
 fi
 
@@ -331,7 +352,7 @@ for model in "${!IMPACTED[@]}"; do
 done
 
 if [[ ${#TESTABLE[@]} -eq 0 ]]; then
-    echo "none"
+    nothing_to_test
     exit 0
 fi
 
