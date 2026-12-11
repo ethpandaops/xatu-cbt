@@ -15,7 +15,7 @@ tags:
 dependencies:
   - "{{external}}.canonical_execution_nonce_diffs"
   - "{{external}}.canonical_execution_block"
-  - "{{transformation}}.int_contract_creation"
+  - "{{external}}.canonical_execution_contracts"
 ---
 -- Each range looks up the block every address last signed in before it, from the ranges written before, so this
 -- model only fills forward and int_address_signing_after_dormancy is right only when both tables were filled from the
@@ -29,9 +29,10 @@ WITH
             AND meta_network_name = '{{ .env.NETWORK }}'
             AND to_value > from_value
             AND (address, toUInt32(block_number)) GLOBAL NOT IN (
-                SELECT contract_address, block_number
-                FROM {{ index .dep "{{transformation}}" "int_contract_creation" "helpers" "from" }}
+                SELECT contract_address, toUInt32(block_number)
+                FROM {{ index .dep "{{external}}" "canonical_execution_contracts" "helpers" "from" }}
                 WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                    AND meta_network_name = '{{ .env.NETWORK }}'
             )
         GROUP BY address
     ),
@@ -80,9 +81,10 @@ FROM (
         AND meta_network_name = '{{ .env.NETWORK }}'
         AND to_value > from_value
         AND (address, toUInt32(block_number)) GLOBAL NOT IN (
-            SELECT contract_address, block_number
-            FROM {{ index .dep "{{transformation}}" "int_contract_creation" "helpers" "from" }}
+            SELECT contract_address, toUInt32(block_number)
+            FROM {{ index .dep "{{external}}" "canonical_execution_contracts" "helpers" "from" }}
             WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                AND meta_network_name = '{{ .env.NETWORK }}'
         )
     GROUP BY address
 ) AS s
