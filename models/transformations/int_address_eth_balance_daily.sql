@@ -20,6 +20,7 @@ dependencies:
   # so it waits for the next day to appear in this table, and these dependencies make that mean they have reached it too.
   - "{{transformation}}.int_address_first_signed"
   - "{{transformation}}.int_address_eth_reward_by_block"
+  - "{{transformation}}.int_contract_creation"
 ---
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`

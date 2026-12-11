@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Hourly EIP-7928 block access list size against its cap, write conflicts and the critical path
+message FctBlockAccessListHourly {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The hour (UTC)
+  uint32 hour_start_date_time = 12;
+  // Blocks with a block access list
+  uint32 block_count = 13;
+  // Transactions in those blocks
+  uint64 transaction_count = 14;
+  // Average addresses plus storage keys per BAL
+  uint64 avg_bal_items = 15;
+  // Median addresses plus storage keys per BAL
+  uint64 p50_bal_items = 16;
+  // 95th percentile of addresses plus storage keys per BAL
+  uint64 p95_bal_items = 17;
+  // Largest BAL in addresses plus storage keys
+  uint32 max_bal_items = 18;
+  // Highest share of the gas_limit / 2000 item cap a block used
+  double max_bal_item_limit_used = 19;
+  // Average addresses per BAL
+  uint64 avg_account_count = 20;
+  // Average changed storage slots per BAL
+  uint64 avg_storage_slot_changed_count = 21;
+  // Average read-only storage slots per BAL
+  uint64 avg_storage_read_count = 22;
+  // Average share of transactions with no write-write conflict with an earlier one
+  double avg_independent_transaction_share = 23;
+  // Median share of transactions with no write-write conflict with an earlier one
+  double p50_independent_transaction_share = 24;
+  // 5th percentile share of transactions with no write-write conflict with an earlier one
+  double p05_independent_transaction_share = 25;
+  // Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out
+  double p50_cross_sender_independent_transaction_share = 26;
+  // Median share of block execution gas taken by the largest transaction
+  double p50_critical_path_share = 27;
+  // 95th percentile share of block execution gas taken by the largest transaction
+  double p95_critical_path_share = 28;
+  // Most transactions of one block that wrote the same key
+  uint32 max_hottest_key_writer_count = 29;
+  // Most transactions of one block that wrote the same storage slot
+  uint32 max_hottest_storage_key_writer_count = 30;
+}
+
+// Request for listing fct_block_access_list_hourly records
+message ListFctBlockAccessListHourlyRequest {
+  // Filter by hour_start_date_time - The hour (UTC) (PRIMARY KEY - required)
+  UInt32Filter hour_start_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_count - Blocks with a block access list (optional)
+  UInt32Filter block_count = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transaction_count - Transactions in those blocks (optional)
+  UInt64Filter transaction_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_bal_items - Average addresses plus storage keys per BAL (optional)
+  UInt64Filter avg_bal_items = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_bal_items - Median addresses plus storage keys per BAL (optional)
+  UInt64Filter p50_bal_items = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p95_bal_items - 95th percentile of addresses plus storage keys per BAL (optional)
+  UInt64Filter p95_bal_items = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_bal_items - Largest BAL in addresses plus storage keys (optional)
+  UInt32Filter max_bal_items = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_bal_item_limit_used - Highest share of the gas_limit / 2000 item cap a block used (optional)
+  google.protobuf.DoubleValue max_bal_item_limit_used = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_account_count - Average addresses per BAL (optional)
+  UInt64Filter avg_account_count = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_storage_slot_changed_count - Average changed storage slots per BAL (optional)
+  UInt64Filter avg_storage_slot_changed_count = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_storage_read_count - Average read-only storage slots per BAL (optional)
+  UInt64Filter avg_storage_read_count = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by avg_independent_transaction_share - Average share of transactions with no write-write conflict with an earlier one (optional)
+  google.protobuf.DoubleValue avg_independent_transaction_share = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_independent_transaction_share - Median share of transactions with no write-write conflict with an earlier one (optional)
+  google.protobuf.DoubleValue p50_independent_transaction_share = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p05_independent_transaction_share - 5th percentile share of transactions with no write-write conflict with an earlier one (optional)
+  google.protobuf.DoubleValue p05_independent_transaction_share = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_cross_sender_independent_transaction_share - Median share of transactions with no write-write conflict with an earlier one, own-sender nonce and balance writes left out (optional)
+  google.protobuf.DoubleValue p50_cross_sender_independent_transaction_share = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_critical_path_share - Median share of block execution gas taken by the largest transaction (optional)
+  google.protobuf.DoubleValue p50_critical_path_share = 17 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p95_critical_path_share - 95th percentile share of block execution gas taken by the largest transaction (optional)
+  google.protobuf.DoubleValue p95_critical_path_share = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_hottest_key_writer_count - Most transactions of one block that wrote the same key (optional)
+  UInt32Filter max_hottest_key_writer_count = 19 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_hottest_storage_key_writer_count - Most transactions of one block that wrote the same storage slot (optional)
+  UInt32Filter max_hottest_storage_key_writer_count = 20 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_block_access_list_hourly to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctBlockAccessListHourly` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_block_access_list_hourly records
+message ListFctBlockAccessListHourlyResponse {
+  // The list of fct_block_access_list_hourly.
+  repeated FctBlockAccessListHourly fct_block_access_list_hourly = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_block_access_list_hourly record by primary key
+message GetFctBlockAccessListHourlyRequest {
+  // The hour (UTC)
+  uint32 hour_start_date_time = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_block_access_list_hourly record
+message GetFctBlockAccessListHourlyResponse {
+  FctBlockAccessListHourly item = 1;
+}
+
+// Query fct_block_access_list_hourly data
+service FctBlockAccessListHourlyService {
+  // List records | Hourly EIP-7928 block access list size against its cap, write conflicts and the critical path
+  rpc List(ListFctBlockAccessListHourlyRequest) returns (ListFctBlockAccessListHourlyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_block_access_list_hourly"
+    };
+  }
+  // Get record | Retrieve a single record by hour_start_date_time
+  rpc Get(GetFctBlockAccessListHourlyRequest) returns (GetFctBlockAccessListHourlyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_block_access_list_hourly/{hour_start_date_time}"
+    };
+  }
+}

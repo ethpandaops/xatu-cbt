@@ -9,12 +9,13 @@ fill:
   allow_gap_skipping: false
 schedules:
   forwardfill: "@every 10s"
+  backfill: "@every 5m"
 tags:
   - execution
   - address
 dependencies:
   - "{{external}}.canonical_execution_nonce_diffs"
-  - "{{transformation}}.int_contract_creation"
+  - "{{external}}.canonical_execution_contracts"
 ---
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
@@ -30,9 +31,10 @@ FROM (
         AND from_value = 0
         AND to_value > 0
         AND (address, toUInt32(block_number)) GLOBAL NOT IN (
-            SELECT contract_address, block_number
-            FROM {{ index .dep "{{transformation}}" "int_contract_creation" "helpers" "from" }}
+            SELECT contract_address, toUInt32(block_number)
+            FROM {{ index .dep "{{external}}" "canonical_execution_contracts" "helpers" "from" }}
             WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+                AND meta_network_name = '{{ .env.NETWORK }}'
         )
     GROUP BY address
 )
