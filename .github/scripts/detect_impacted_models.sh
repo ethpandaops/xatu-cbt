@@ -146,6 +146,16 @@ while IFS= read -r file; do
             CHANGED_MODELS["$model"]=1
             CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
             ;;
+        tests/*/datasets/*)
+            # Shared datasets: the tests that name them.
+            dataset=$(basename "$file" | sed 's/\.[^.]*$//')
+            dataset_dir=$(dirname "$(dirname "$file")")
+            for test_file in $(grep -lE "^dataset:[[:space:]]*['\"]?${dataset}['\"]?[[:space:]]*$" "$REPO_ROOT/$dataset_dir"/models/*.yaml 2>/dev/null); do
+                model=$(basename "$test_file" .yaml)
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
+            ;;
         models/scripts/*)
             # Script models run their script through `exec:` in a transformation yml.
             # A script no model runs (a helper, or a rename the yml doesn't follow
