@@ -8,7 +8,7 @@ fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
-  forwardfill: "@every 1m"
+  forwardfill: "@every 10s"
 tags:
   - execution
   - address
