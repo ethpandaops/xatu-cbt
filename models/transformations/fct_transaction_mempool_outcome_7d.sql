@@ -202,7 +202,7 @@ resolved AS (
     GLOBAL LEFT JOIN incl i ON i.`from` = h.`from` AND i.nonce = h.nonce
     GROUP BY h.hash
 ),
--- relay evidence for including blocks
+-- Blocks an external builder built: MEV-Boost relay deliveries before Gloas, winning builder bids from Gloas on
 mev AS (
     SELECT DISTINCT
         slot_start_date_time,
