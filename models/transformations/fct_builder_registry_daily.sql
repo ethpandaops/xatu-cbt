@@ -37,13 +37,14 @@ dependencies:
 -- no block built on never applied and are left out. Requests are read from an hour before the day, so ones applied
 -- just after midnight are counted.
 --
--- The slot range is widened to the whole days it touches, so the day at the head is rewritten with its later
--- slots and the ReplacingMergeTree keeps the latest row.
+-- The slot range is widened to the whole days it touches, from an epoch before its start, since a snapshot at the
+-- range's start closes the day before. The day at the head is rewritten with its later slots and the
+-- ReplacingMergeTree keeps the latest row.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     day_bounds AS (
         SELECT
-            toDate(fromUnixTimestamp({{ .bounds.start }})) AS min_day,
+            toDate(fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 384 SECOND) AS min_day,
             toDate(fromUnixTimestamp({{ .bounds.end }})) AS max_day
     ),
     snapshots AS (

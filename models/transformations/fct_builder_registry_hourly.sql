@@ -31,13 +31,14 @@ dependencies:
 -- the hour. An hour with no snapshot after it has no row. Requests are counted in the hour of the block that applied them, and are read
 -- from an hour before the range, so ones applied just after an hour starts are counted.
 --
--- The slot range is widened to the whole hours it touches, so the hour at the head is rewritten with its later
--- slots and the ReplacingMergeTree keeps the latest row.
+-- The slot range is widened to the whole hours it touches, from an epoch before its start, since a snapshot at the
+-- range's start closes the hour before. The hour at the head is rewritten with its later slots and the
+-- ReplacingMergeTree keeps the latest row.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     hour_bounds AS (
         SELECT
-            toStartOfHour(fromUnixTimestamp({{ .bounds.start }})) AS min_hour,
+            toStartOfHour(fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 384 SECOND) AS min_hour,
             toStartOfHour(fromUnixTimestamp({{ .bounds.end }})) AS max_hour
     ),
     snapshots AS (
