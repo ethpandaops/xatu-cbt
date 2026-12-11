@@ -15,7 +15,7 @@ message FctBuilderRegistryDaily {
   uint32 updated_date_time = 11;
   // The day (UTC)
   string day_start_date = 12;
-  // The day's last builder registry snapshot
+  // The first builder registry snapshot after the day, the registry at its end
   uint32 snapshot_epoch = 13;
   // Builders in the registry
   uint32 builder_count = 14;
@@ -48,7 +48,7 @@ message ListFctBuilderRegistryDailyRequest {
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by snapshot_epoch - The day's last builder registry snapshot (optional)
+  // Filter by snapshot_epoch - The first builder registry snapshot after the day, the registry at its end (optional)
   UInt32Filter snapshot_epoch = 3 [(google.api.field_behavior) = OPTIONAL];
   // Filter by builder_count - Builders in the registry (optional)
   UInt32Filter builder_count = 4 [(google.api.field_behavior) = OPTIONAL];

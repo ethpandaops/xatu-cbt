@@ -108,3 +108,12 @@ COMMENT 'Gloas (ePBS): hourly builder registry, builder deposits and exits, and 
 CREATE TABLE fct_builder_registry_hourly ON CLUSTER '{cluster}'
 AS fct_builder_registry_hourly_local
 ENGINE = Distributed('{cluster}', currentDatabase(), fct_builder_registry_hourly_local, cityHash64(hour_start_date_time));
+
+-- fct_builder_registry_daily now takes the first builder snapshot after the day, as the hourly model does, so a
+-- builder deposited in the day's last epoch is counted. Comments live on both the _local and the Distributed table.
+
+ALTER TABLE fct_builder_registry_daily_local ON CLUSTER '{cluster}'
+    COMMENT COLUMN `snapshot_epoch` 'The first builder registry snapshot after the day, the registry at its end';
+
+ALTER TABLE fct_builder_registry_daily ON CLUSTER '{cluster}'
+    COMMENT COLUMN `snapshot_epoch` 'The first builder registry snapshot after the day, the registry at its end';
