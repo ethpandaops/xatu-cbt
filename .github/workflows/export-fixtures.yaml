@@ -1,0 +1,91 @@
+name: export-fixtures
+# Exports a test's external tables from production Xatu for a slot and block
+# window and opens a pull request that points the test at them. Files up to
+# 1 MiB are committed under tests/<network>/fixtures/<model>/; larger ones are
+# uploaded to data.ethpandaops.io. Nobody needs production credentials or
+# bucket access on their machine.
+#
+# Needs repository secrets XATU_CLICKHOUSE_URL (read-only, raw cluster) and
+# FIXTURES_S3_ACCESS_KEY_ID, FIXTURES_S3_SECRET_ACCESS_KEY, FIXTURES_S3_ENDPOINT
+# and FIXTURES_S3_BUCKET (write to the bucket behind data.ethpandaops.io).
+on:
+  workflow_dispatch:
+    inputs:
+      network:
+        description: 'Network, as in tests/<network>'
+        required: true
+        default: mainnet
+      model:
+        description: 'Model whose test to export fixtures for'
+        required: true
+      tables:
+        description: 'Comma-separated tables (default: the test''s external_data)'
+        required: false
+      slot_start:
+        required: false
+      slot_end:
+        required: false
+      block_start:
+        required: false
+      block_end:
+        required: false
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BRANCH: fixtures/${{ inputs.network }}-${{ inputs.model }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Export fixtures
+        env:
+          CLICKHOUSE_URL: ${{ secrets.XATU_CLICKHOUSE_URL }}
+          NETWORK: ${{ inputs.network }}
+          MODEL: ${{ inputs.model }}
+          TABLES: ${{ inputs.tables }}
+          SLOT_START: ${{ inputs.slot_start }}
+          SLOT_END: ${{ inputs.slot_end }}
+          BLOCK_START: ${{ inputs.block_start }}
+          BLOCK_END: ${{ inputs.block_end }}
+        run: |
+          ./scripts/export_fixtures.sh --network "$NETWORK" --model "$MODEL" ${TABLES:+--tables "$TABLES"} \
+            ${SLOT_START:+--slot-start "$SLOT_START"} ${SLOT_END:+--slot-end "$SLOT_END"} \
+            ${BLOCK_START:+--block-start "$BLOCK_START"} ${BLOCK_END:+--block-end "$BLOCK_END"} \
+            --upload-dir output/upload
+      - name: Upload large fixtures
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.FIXTURES_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FIXTURES_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: ${{ secrets.FIXTURES_S3_ENDPOINT }}
+          BUCKET: ${{ secrets.FIXTURES_S3_BUCKET }}
+        run: |
+          if [ -n "$(find output/upload -name '*.parquet')" ]; then
+            aws s3 cp --recursive --endpoint-url "$ENDPOINT" output/upload "s3://$BUCKET/xatu-cbt/tests/"
+          fi
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETWORK: ${{ inputs.network }}
+          MODEL: ${{ inputs.model }}
+          SLOT_START: ${{ inputs.slot_start }}
+          SLOT_END: ${{ inputs.slot_end }}
+          BLOCK_START: ${{ inputs.block_start }}
+          BLOCK_END: ${{ inputs.block_end }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add "tests/$NETWORK"
+          if git diff --cached --quiet; then
+            echo "The export matches the committed fixtures."
+            exit 0
+          fi
+          git commit -m "test($MODEL): export $NETWORK fixtures"
+          git push origin "$BRANCH"
+          gh pr create --base master --head "$BRANCH" --title "test($MODEL): export $NETWORK fixtures" \
+            --body "Fixtures exported by run $RUN_ID for slots $SLOT_START-$SLOT_END, blocks $BLOCK_START-$BLOCK_END."

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -111,9 +112,15 @@ func (c *ParquetCache) Stop() error {
 	return nil
 }
 
-// Get retrieves a cached file or downloads it if not present.
+// Get retrieves a cached file or downloads it if not present. A url without a
+// scheme is a fixture file in the repository, copied into the cache directory
+// where ClickHouse can read it.
 func (c *ParquetCache) Get(ctx context.Context, url, tableName string) (string, error) {
 	startTime := time.Now()
+
+	if !strings.Contains(url, "://") {
+		return c.getLocal(url, tableName, startTime)
+	}
 
 	urlHash := c.hashURL(url)
 
@@ -157,6 +164,65 @@ func (c *ParquetCache) Get(ctx context.Context, url, tableName string) (string, 
 	}).Debug("fetched parquet file")
 
 	return c.download(ctx, url, urlHash, tableName)
+}
+
+// writeFileAtomic writes data to a temporary file next to path and renames it
+// into place, so concurrent writers and readers never see a partial file. The
+// file is world-readable because ClickHouse reads the cache as another user.
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+
+	_, writeErr := tmp.Write(data)
+	if writeErr == nil {
+		writeErr = tmp.Chmod(0o644) //nolint:gosec // G302: ClickHouse reads cached fixtures as another user
+	}
+
+	closeErr := tmp.Close()
+
+	if writeErr == nil {
+		writeErr = closeErr
+	}
+
+	if writeErr == nil {
+		writeErr = os.Rename(tmp.Name(), path) //nolint:gosec // G703: path is the cache directory plus a content hash
+	}
+
+	if writeErr != nil {
+		_ = os.Remove(tmp.Name()) //nolint:gosec // G703: a temporary file in the cache directory
+	}
+
+	return writeErr
+}
+
+// getLocal copies a repository fixture into the cache directory, named by its
+// content so an edited fixture is copied again.
+func (c *ParquetCache) getLocal(path, tableName string, startTime time.Time) (string, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // G304: Fixture path from a test definition
+	if err != nil {
+		return "", fmt.Errorf("reading fixture %s: %w", path, err)
+	}
+
+	sum := sha256.Sum256(data)
+	cachePath := filepath.Join(c.cacheDir, "local-"+hex.EncodeToString(sum[:]))
+
+	if _, statErr := os.Stat(cachePath); statErr != nil { //nolint:gosec // G703: cachePath is the cache directory plus a content hash
+		if err := writeFileAtomic(cachePath, data); err != nil {
+			return "", fmt.Errorf("copying fixture %s: %w", path, err)
+		}
+	}
+
+	c.metrics.RecordParquetLoad(ParquetLoadMetric{
+		Table:     tableName,
+		Source:    SourceLocal,
+		SizeBytes: int64(len(data)),
+		Duration:  time.Since(startTime),
+		Timestamp: time.Now(),
+	})
+
+	return cachePath, nil
 }
 
 // download downloads a file and adds it to the cache

@@ -146,6 +146,15 @@ while IFS= read -r file; do
             CHANGED_MODELS["$model"]=1
             CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
             ;;
+        tests/*/fixtures/*)
+            # Fixtures kept in the repository: the tests that load them.
+            fixture="${file#tests/*/}"
+            for test_file in $(grep -lF -- "$fixture" "$REPO_ROOT"/tests/*/models/*.yaml 2>/dev/null); do
+                model=$(basename "$test_file" .yaml)
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
+            ;;
         models/scripts/*)
             # Script models run their script through `exec:` in a transformation yml.
             # A script no model runs (a helper, or a rename the yml doesn't follow
