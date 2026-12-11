@@ -1,4 +1,6 @@
 # Production overrides - merged with base config
+# The image ships this file as /overrides.yaml; a deployment applies it by
+# listing it under models.overridesPaths in its CBT config.
 # docs: https://github.com/ethpandaops/cbt?tab=readme-ov-file#model-overrides
 # Example:
 # models:
