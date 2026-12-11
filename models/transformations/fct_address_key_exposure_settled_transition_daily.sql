@@ -19,24 +19,28 @@ dependencies:
   - "{{transformation}}.fct_address_eth_balance_daily"
 ---
 -- The fill buffer waits for the 6 days after the day. CBT doesn't check the days before it, so this statement fails
--- the task, and CBT retries it, until fct_address_eth_balance_daily has all 14.
+-- the task, and CBT retries it, until fct_address_eth_balance_daily has every day from 7 before, or from its first
+-- day when that is later. Days without 7 days before them get no rows, since a hold can't be told there.
+WITH
+    toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
+    (SELECT min(day_start_date) FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }}) AS first_day
 SELECT throwIf(
     (
         SELECT count()
         FROM (
             SELECT DISTINCT day_start_date
             FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }}
-            WHERE day_start_date BETWEEN toDate(fromUnixTimestamp({{ .bounds.end }})) - 8
-                AND toDate(fromUnixTimestamp({{ .bounds.end }})) + 5
+            WHERE day_start_date BETWEEN greatest(d - 7, first_day) AND d + 6
         )
-    ) < 14,
-    'fct_address_eth_balance_daily does not have the 7 days before and the 6 days after the day yet'
+    ) < dateDiff('day', greatest(d - 7, first_day), d + 6) + 1,
+    'fct_address_eth_balance_daily does not have every day from 7 before the day to 6 after it yet'
 );
 
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
-    toUInt256('1000000000000000000') AS floor_wei
+    toUInt256('1000000000000000000') AS floor_wei,
+    (SELECT min(day_start_date) FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }}) AS first_day
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     d AS day_start_date,
@@ -63,7 +67,8 @@ FROM (
         countIf(day_start_date < d AND key_exposure = 'never_signed' AND balance >= floor_wei) AS never_signed_days_before,
         countIf(day_start_date >= d AND key_exposure = 'never_signed' AND balance >= floor_wei) AS never_signed_days_from
     FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }} FINAL
-    WHERE day_start_date BETWEEN d - 7 AND d + 6
+    WHERE d - 7 >= first_day
+        AND day_start_date BETWEEN d - 7 AND d + 6
         AND (key_exposure = 'never_signed' OR day_start_date IN (d - 1, d))
     GROUP BY address
 )
