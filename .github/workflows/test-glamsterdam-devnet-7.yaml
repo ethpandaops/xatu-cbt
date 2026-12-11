@@ -27,7 +27,12 @@ jobs:
       - name: Detect impacted models
         id: detect
         run: |
-          IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network glamsterdam-devnet-7 --base origin/${{ github.base_ref || 'master' }})
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # A manual run tests everything, such as against another xatu_ref.
+            IMPACTED=all
+          else
+            IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network glamsterdam-devnet-7 --base origin/${{ github.base_ref || 'master' }})
+          fi
           echo "models=$IMPACTED" >> "$GITHUB_OUTPUT"
           echo "Impacted models: $IMPACTED"
   run-tests:
@@ -76,8 +81,12 @@ jobs:
       - name: Run glamsterdam-devnet-7 tests (full suite)
         if: needs.detect.outputs.models == 'all'
         run: ./bin/xatu-cbt test all --network glamsterdam-devnet-7 --verbose --xatu-ref "$XATU_REF"
+      # A migration no tested model reads: check that the migrations apply.
+      - name: Apply glamsterdam-devnet-7 migrations
+        if: needs.detect.outputs.models == 'schema'
+        run: ./bin/xatu-cbt test schema --network glamsterdam-devnet-7 --xatu-ref "$XATU_REF"
       - name: Run glamsterdam-devnet-7 tests (impacted only)
-        if: needs.detect.outputs.models != 'all'
+        if: needs.detect.outputs.models != 'all' && needs.detect.outputs.models != 'schema'
         run: |
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
           ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network glamsterdam-devnet-7 --verbose --xatu-ref "$XATU_REF"

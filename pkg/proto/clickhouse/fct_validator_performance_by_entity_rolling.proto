@@ -38,9 +38,9 @@ message FctValidatorPerformanceByEntityRolling {
   google.protobuf.DoubleValue avg_inclusion_distance = 22;
   // Canonical blocks proposed
   uint32 block_count = 23;
-  // Canonical blocks delivered by an MEV relay, the rest were built locally
+  // Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay
   uint32 mev_block_count = 24;
-  // Mean relay-reported value of the MEV blocks in ETH, NULL when there were none
+  // Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none
   google.protobuf.DoubleValue avg_mev_value_eth = 25;
   // Blocks proposed that did not make the finalized chain
   uint32 orphaned_block_count = 26;
@@ -78,9 +78,9 @@ message ListFctValidatorPerformanceByEntityRollingRequest {
   google.protobuf.DoubleValue avg_inclusion_distance = 12 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_count - Canonical blocks proposed (optional)
   UInt32Filter block_count = 13 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by mev_block_count - Canonical blocks delivered by an MEV relay, the rest were built locally (optional)
+  // Filter by mev_block_count - Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay (optional)
   UInt32Filter mev_block_count = 14 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by avg_mev_value_eth - Mean relay-reported value of the MEV blocks in ETH, NULL when there were none (optional)
+  // Filter by avg_mev_value_eth - Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none (optional)
   google.protobuf.DoubleValue avg_mev_value_eth = 15 [(google.api.field_behavior) = OPTIONAL];
   // Filter by orphaned_block_count - Blocks proposed that did not make the finalized chain (optional)
   UInt32Filter orphaned_block_count = 16 [(google.api.field_behavior) = OPTIONAL];

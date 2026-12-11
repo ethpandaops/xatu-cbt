@@ -618,7 +618,7 @@ func (o *Orchestrator) executeTestWithDBs(
 		for tableName := range standardURLs {
 			tables = append(tables, tableName)
 
-			if ext, ok := testConfig.ExternalData[tableName]; ok && ext.Optional {
+			if ext := testConfig.ExternalTable(tableName); ext != nil && ext.Optional {
 				optionalTables[tableName] = true
 			}
 		}
