@@ -111,7 +111,7 @@ migration_text() {
         cat "$REPO_ROOT/$file" 2>/dev/null || true
         echo
         git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null || true
-    } | sed "s/--.*\$//; s/'[^']*'//g" | tr '\r\n' '  ' | perl -pe 's{/\*.*?\*/}{ }gs'
+    } | perl -0777 -pe "s{'(?:[^'\\\\]|\\\\.|'')*'|--[^\\n]*|/\\*.*?\\*/}{ }gs; s{\\s+}{ }g"
 }
 
 # Prints the models a changed up migration affects: models named after a table
@@ -120,7 +120,8 @@ migration_text() {
 # tables such as helper_storage_slot_next_touch_latest_state). Tables nothing
 # reads, such as the tables of removed models, affect no test. Prints "*" for
 # CBT admin tables, statements that move data or names between tables (RENAME,
-# EXCHANGE, materialized views, INSERT INTO TABLE/FUNCTION), or a migration
+# ALTER TABLE ... RENAME TO, EXCHANGE, materialized views, INSERT INTO
+# TABLE/FUNCTION), or a migration
 # whose tables can't be read.
 migration_models() {
     local file="$1" text tables table model_file
@@ -128,7 +129,7 @@ migration_models() {
     # table, changes nothing in tests, whose admin tables start empty.
     text=$(migration_text "$file" |
         perl -pe 's{\bALTER\s+TABLE\s+[`"]?(\w+[`"]?\.[`"]?)?admin_\w+[`"]?\s+(ON\s+CLUSTER\s+((?!DELETE\b)\S+\s+)?)?DELETE\s+WHERE[^;]*;?}{ }gi')
-    if grep -qiP '\b(RENAME\s+(TABLE|DICTIONARY)|EXCHANGE\s+(TABLES|DICTIONARIES)|MATERIALIZED\s+VIEW|INSERT\s+INTO\s+(TABLE|FUNCTION))\b' <<< "$text"; then
+    if grep -qiP '\b(RENAME\s+(TABLE|DICTIONARY|TO)|EXCHANGE\s+(TABLES|DICTIONARIES)|MATERIALIZED\s+VIEW|INSERT\s+INTO\s+(TABLE|FUNCTION))\b' <<< "$text"; then
         echo "*"
         return
     fi
