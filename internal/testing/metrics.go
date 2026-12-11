@@ -20,6 +20,8 @@ const (
 	SourceCache ParquetLoadSource = "cache"
 	// SourceS3 defines if parquet was loaded via s3.
 	SourceS3 ParquetLoadSource = "s3"
+	// SourceLocal defines if parquet was loaded from a fixture in the repository.
+	SourceLocal ParquetLoadSource = "local"
 )
 
 // ParquetLoadMetric captures metrics about loading a parquet file.
@@ -150,7 +152,7 @@ func (c *collector) GetSummary() SummaryMetric {
 	)
 
 	for _, pm := range c.parquetMetrics {
-		if pm.Source == SourceCache {
+		if pm.Source != SourceS3 {
 			cacheHits++
 		} else {
 			cacheMisses++

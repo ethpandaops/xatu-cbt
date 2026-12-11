@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -111,9 +112,15 @@ func (c *ParquetCache) Stop() error {
 	return nil
 }
 
-// Get retrieves a cached file or downloads it if not present.
+// Get retrieves a cached file or downloads it if not present. A url without a
+// scheme is a fixture file in the repository, copied into the cache directory
+// where ClickHouse can read it.
 func (c *ParquetCache) Get(ctx context.Context, url, tableName string) (string, error) {
 	startTime := time.Now()
+
+	if !strings.Contains(url, "://") {
+		return c.getLocal(url, tableName, startTime)
+	}
 
 	urlHash := c.hashURL(url)
 
@@ -157,6 +164,41 @@ func (c *ParquetCache) Get(ctx context.Context, url, tableName string) (string, 
 	}).Debug("fetched parquet file")
 
 	return c.download(ctx, url, urlHash, tableName)
+}
+
+// getLocal copies a repository fixture into the cache directory, named by its
+// content so an edited fixture is copied again.
+func (c *ParquetCache) getLocal(path, tableName string, startTime time.Time) (string, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // G304: Fixture path from a test definition
+	if err != nil {
+		return "", fmt.Errorf("reading fixture %s: %w", path, err)
+	}
+
+	sum := sha256.Sum256(data)
+	cachePath := filepath.Join(c.cacheDir, "local-"+hex.EncodeToString(sum[:]))
+
+	if _, statErr := os.Stat(cachePath); statErr != nil { //nolint:gosec // G703: cachePath is the cache directory plus a content hash
+		tmpPath := cachePath + ".tmp"
+		if err := os.WriteFile(tmpPath, data, 0o644); err != nil { //nolint:gosec // G306: Cache file with standard permissions
+			return "", fmt.Errorf("copying fixture %s: %w", path, err)
+		}
+
+		if err := os.Rename(tmpPath, cachePath); err != nil { //nolint:gosec // G703: cache directory plus a content hash
+			_ = os.Remove(tmpPath) //nolint:gosec // G703: cache directory plus a content hash
+
+			return "", fmt.Errorf("copying fixture %s: %w", path, err)
+		}
+	}
+
+	c.metrics.RecordParquetLoad(ParquetLoadMetric{
+		Table:     tableName,
+		Source:    SourceLocal,
+		SizeBytes: int64(len(data)),
+		Duration:  time.Since(startTime),
+		Timestamp: time.Now(),
+	})
+
+	return cachePath, nil
 }
 
 // download downloads a file and adds it to the cache

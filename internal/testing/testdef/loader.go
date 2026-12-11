@@ -40,6 +40,8 @@ type TestDefinition struct {
 
 // ExternalTable defines parquet data for an external table.
 type ExternalTable struct {
+	// URL is an http(s) URL, or a path relative to tests/<network> of a
+	// fixture kept in the repository, such as fixtures/fct_block_head.parquet.
 	URL           string `yaml:"url"`
 	NetworkColumn string `yaml:"network_column"`
 	Optional      bool   `yaml:"optional,omitempty"`
@@ -98,6 +100,8 @@ func (l *loader) LoadForModel(network, modelName string) (*TestDefinition, error
 		return nil, fmt.Errorf("loading config from %s: %w", path, err)
 	}
 
+	l.resolveFixturePaths(network, config)
+
 	if err := l.validateDefinition(config); err != nil {
 		return nil, fmt.Errorf("validating definition for %s: %w", modelName, err)
 	}
@@ -130,6 +134,8 @@ func (l *loader) LoadAll(network string) (map[string]*TestDefinition, error) {
 			continue
 		}
 
+		l.resolveFixturePaths(network, config)
+
 		if err := l.validateDefinition(config); err != nil {
 			l.log.WithError(err).WithField("model", modelName).Warn("invalid definition, skipping")
 			continue
@@ -160,6 +166,16 @@ func (l *loader) LoadForModels(network string, modelNames []string) (map[string]
 	}
 
 	return configs, nil
+}
+
+// resolveFixturePaths makes fixture paths kept in the repository, written
+// relative to tests/<network>, absolute.
+func (l *loader) resolveFixturePaths(network string, definition *TestDefinition) {
+	for _, table := range definition.ExternalData {
+		if table != nil && table.URL != "" && !strings.Contains(table.URL, "://") && !filepath.IsAbs(table.URL) {
+			table.URL = filepath.Join(l.baseDir, network, table.URL)
+		}
+	}
 }
 
 // loadFile reads and parses a YAML test definition file
