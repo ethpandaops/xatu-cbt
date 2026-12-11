@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Signed addresses holding at least 1 ETH and their combined balance per UTC day, by how long since they last signed and balance band, and those that signed again after more than a year
+message FctAddressEthBalanceByDormancyDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // UTC day the balances are at the end of
+  string day_start_date = 12;
+  // Lower bound of how long the addresses had not signed, in years: 0, 1, 3, 5 or 8. Each band runs up to the next. For address_count and balance it is counted to the end of the day, for woken_address_count and woken_balance to when they signed
+  uint32 dormancy = 13;
+  // Lower bound of the balance band in ETH: 1, 10, 100, 1000, 10000 or 100000. Each band runs up to the next
+  uint32 eth_tier = 14;
+  // Lower bound of the balance band in US dollars at the day's closing ETH/USD price: 1000000, 10000000, 100000000 or 1000000000, each running up to the next, or 0 below 1000000 or without a price
+  uint64 usd_tier = 15;
+  // Signed addresses holding at least 1 ETH at the end of the day in the bands
+  uint32 address_count = 16;
+  // Their combined balance in wei
+  string balance = 17;
+  // Signed addresses holding at least 1 ETH at the end of the day before that signed on the day after more than a year without signing, as in fct_address_signing_after_dormancy_daily, with their bands from that balance
+  uint32 woken_address_count = 18;
+  // Their combined balance in wei at the end of the day before
+  string woken_balance = 19;
+  // Closing Chainlink ETH/USD price of the day used for usd_tier, null without one
+  google.protobuf.DoubleValue eth_usd_price = 20;
+}
+
+// Request for listing fct_address_eth_balance_by_dormancy_daily records
+message ListFctAddressEthBalanceByDormancyDailyRequest {
+  // Filter by day_start_date - UTC day the balances are at the end of (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by dormancy - Lower bound of how long the addresses had not signed, in years: 0, 1, 3, 5 or 8. Each band runs up to the next. For address_count and balance it is counted to the end of the day, for woken_address_count and woken_balance to when they signed (ORDER BY column 2 - optional)
+  UInt32Filter dormancy = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by eth_tier - Lower bound of the balance band in ETH: 1, 10, 100, 1000, 10000 or 100000. Each band runs up to the next (ORDER BY column 3 - optional)
+  UInt32Filter eth_tier = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by usd_tier - Lower bound of the balance band in US dollars at the day's closing ETH/USD price: 1000000, 10000000, 100000000 or 1000000000, each running up to the next, or 0 below 1000000 or without a price (ORDER BY column 4 - optional)
+  UInt64Filter usd_tier = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by address_count - Signed addresses holding at least 1 ETH at the end of the day in the bands (optional)
+  UInt32Filter address_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by balance - Their combined balance in wei (optional)
+  StringFilter balance = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by woken_address_count - Signed addresses holding at least 1 ETH at the end of the day before that signed on the day after more than a year without signing, as in fct_address_signing_after_dormancy_daily, with their bands from that balance (optional)
+  UInt32Filter woken_address_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by woken_balance - Their combined balance in wei at the end of the day before (optional)
+  StringFilter woken_balance = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by eth_usd_price - Closing Chainlink ETH/USD price of the day used for usd_tier, null without one (optional)
+  google.protobuf.DoubleValue eth_usd_price = 10 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_address_eth_balance_by_dormancy_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctAddressEthBalanceByDormancyDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_address_eth_balance_by_dormancy_daily records
+message ListFctAddressEthBalanceByDormancyDailyResponse {
+  // The list of fct_address_eth_balance_by_dormancy_daily.
+  repeated FctAddressEthBalanceByDormancyDaily fct_address_eth_balance_by_dormancy_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_address_eth_balance_by_dormancy_daily record by primary key
+message GetFctAddressEthBalanceByDormancyDailyRequest {
+  // UTC day the balances are at the end of
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_address_eth_balance_by_dormancy_daily record
+message GetFctAddressEthBalanceByDormancyDailyResponse {
+  FctAddressEthBalanceByDormancyDaily item = 1;
+}
+
+// Query fct_address_eth_balance_by_dormancy_daily data
+service FctAddressEthBalanceByDormancyDailyService {
+  // List records | Signed addresses holding at least 1 ETH and their combined balance per UTC day, by how long since they last signed and balance band, and those that signed again after more than a year
+  rpc List(ListFctAddressEthBalanceByDormancyDailyRequest) returns (ListFctAddressEthBalanceByDormancyDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_address_eth_balance_by_dormancy_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctAddressEthBalanceByDormancyDailyRequest) returns (GetFctAddressEthBalanceByDormancyDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_address_eth_balance_by_dormancy_daily/{day_start_date}"
+    };
+  }
+}

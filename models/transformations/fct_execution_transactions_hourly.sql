@@ -66,6 +66,7 @@ WITH
         FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }} FINAL
         WHERE block_number >= (SELECT min_block FROM block_range)
           AND block_number <= (SELECT max_block FROM block_range)
+          AND meta_network_name = '{{ .env.NETWORK }}'
         GROUP BY block_number
     ),
     -- Join blocks with transaction counts

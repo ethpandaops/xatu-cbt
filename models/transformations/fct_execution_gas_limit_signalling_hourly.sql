@@ -39,6 +39,7 @@ WITH
         FROM {{ index .dep "{{external}}" "mev_relay_validator_registration" "helpers" "from" }}
         WHERE event_date_time >= fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 7 DAY
           AND event_date_time < fromUnixTimestamp({{ .bounds.end }}) + INTERVAL 1 DAY
+          AND meta_network_name = '{{ .env.NETWORK }}'
         GROUP BY event_day, validator_index
     ),
     -- For each target hour, get validators with data in the 7-day window ending at that hour
