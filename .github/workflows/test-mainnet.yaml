@@ -27,7 +27,12 @@ jobs:
       - name: Detect impacted models
         id: detect
         run: |
-          IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network mainnet --base origin/${{ github.base_ref || 'master' }})
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # A manual run tests everything, such as against another xatu_ref.
+            IMPACTED=all
+          else
+            IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network mainnet --base origin/${{ github.base_ref || 'master' }})
+          fi
           echo "models=$IMPACTED" >> "$GITHUB_OUTPUT"
           echo "Impacted models: $IMPACTED"
   run-tests:
@@ -82,8 +87,12 @@ jobs:
         # blow the 5m QueryTimeout, while 10-wide loads it fine. DDL pool_size=4 keeps the
         # up-front clone phase fast regardless.
         run: ./bin/xatu-cbt test all --network mainnet --verbose --concurrency 10 --timeout 60m --xatu-ref "$XATU_REF"
+      # A migration no tested model reads: check that the migrations apply.
+      - name: Apply mainnet migrations
+        if: needs.detect.outputs.models == 'schema'
+        run: ./bin/xatu-cbt test schema --network mainnet --xatu-ref "$XATU_REF"
       - name: Run mainnet tests (impacted only)
-        if: needs.detect.outputs.models != 'all'
+        if: needs.detect.outputs.models != 'all' && needs.detect.outputs.models != 'schema'
         run: |
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
           ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network mainnet --verbose --concurrency 10 --xatu-ref "$XATU_REF"
