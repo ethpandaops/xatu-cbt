@@ -152,10 +152,12 @@ func (c *collector) GetSummary() SummaryMetric {
 	)
 
 	for _, pm := range c.parquetMetrics {
-		if pm.Source != SourceS3 {
+		switch pm.Source {
+		case SourceCache:
 			cacheHits++
-		} else {
+		case SourceS3:
 			cacheMisses++
+		case SourceLocal:
 		}
 		totalSize += pm.SizeBytes
 	}

@@ -71,12 +71,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NETWORK: ${{ inputs.network }}
           MODEL: ${{ inputs.model }}
+          SLOT_START: ${{ inputs.slot_start }}
+          SLOT_END: ${{ inputs.slot_end }}
+          BLOCK_START: ${{ inputs.block_start }}
+          BLOCK_END: ${{ inputs.block_end }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add "tests/$NETWORK"
+          if git diff --cached --quiet; then
+            echo "The export matches the committed fixtures."
+            exit 0
+          fi
           git commit -m "test($MODEL): export $NETWORK fixtures"
           git push origin "$BRANCH"
           gh pr create --base master --head "$BRANCH" --title "test($MODEL): export $NETWORK fixtures" \
-            --body "Fixtures exported by run ${{ github.run_id }} for slots ${{ inputs.slot_start }}-${{ inputs.slot_end }}, blocks ${{ inputs.block_start }}-${{ inputs.block_end }}."
+            --body "Fixtures exported by run $RUN_ID for slots $SLOT_START-$SLOT_END, blocks $BLOCK_START-$BLOCK_END."

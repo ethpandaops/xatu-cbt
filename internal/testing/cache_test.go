@@ -1,11 +1,14 @@
 package testing
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,4 +38,32 @@ func TestParquetCacheGet_LocalFixtureIsCopiedByContent(t *testing.T) {
 	content, err = os.ReadFile(second)
 	require.NoError(t, err)
 	require.Equal(t, "second", string(content))
+}
+
+func TestParquetCacheGet_ConcurrentLocalFixtureReadsSeeTheWholeFile(t *testing.T) {
+	t.Parallel()
+
+	data := bytes.Repeat([]byte("parquet"), 64<<10)
+	fixture := filepath.Join(t.TempDir(), "fct_block.parquet")
+	require.NoError(t, os.WriteFile(fixture, data, 0o600))
+
+	cache := NewParquetCache(logrus.New(), DefaultTestConfig(), t.TempDir(), 0, NewCollector(logrus.New()))
+
+	var wg sync.WaitGroup
+
+	for range 16 {
+		wg.Go(func() {
+			path, err := cache.Get(t.Context(), fixture, "fct_block")
+			if !assert.NoError(t, err) {
+				return
+			}
+
+			content, err := os.ReadFile(path)
+			if assert.NoError(t, err) {
+				assert.True(t, bytes.Equal(content, data), "read %d of %d bytes", len(content), len(data))
+			}
+		})
+	}
+
+	wg.Wait()
 }

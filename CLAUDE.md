@@ -30,6 +30,7 @@ tests/
 ```
 
 - Each network **MUST** have a file for every model being tested in the models directory.
+- An `external_data` `url` without a scheme is a path relative to `tests/${network}`. Keep fixtures up to 1 MiB in `tests/${network}/fixtures/<model>/`; `scripts/export_fixtures.sh` (or the export-fixtures workflow) writes them there and uploads larger ones to data.ethpandaops.io.
 
 ### CLI
 

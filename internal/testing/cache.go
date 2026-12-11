@@ -166,6 +166,32 @@ func (c *ParquetCache) Get(ctx context.Context, url, tableName string) (string, 
 	return c.download(ctx, url, urlHash, tableName)
 }
 
+// writeFileAtomic writes data to a temporary file next to path and renames it
+// into place, so concurrent writers and readers never see a partial file.
+func writeFileAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+
+	_, writeErr := tmp.Write(data)
+	closeErr := tmp.Close()
+
+	if writeErr == nil {
+		writeErr = closeErr
+	}
+
+	if writeErr == nil {
+		writeErr = os.Rename(tmp.Name(), path) //nolint:gosec // G703: path is the cache directory plus a content hash
+	}
+
+	if writeErr != nil {
+		_ = os.Remove(tmp.Name()) //nolint:gosec // G703: a temporary file in the cache directory
+	}
+
+	return writeErr
+}
+
 // getLocal copies a repository fixture into the cache directory, named by its
 // content so an edited fixture is copied again.
 func (c *ParquetCache) getLocal(path, tableName string, startTime time.Time) (string, error) {
@@ -178,14 +204,7 @@ func (c *ParquetCache) getLocal(path, tableName string, startTime time.Time) (st
 	cachePath := filepath.Join(c.cacheDir, "local-"+hex.EncodeToString(sum[:]))
 
 	if _, statErr := os.Stat(cachePath); statErr != nil { //nolint:gosec // G703: cachePath is the cache directory plus a content hash
-		tmpPath := cachePath + ".tmp"
-		if err := os.WriteFile(tmpPath, data, 0o644); err != nil { //nolint:gosec // G306: Cache file with standard permissions
-			return "", fmt.Errorf("copying fixture %s: %w", path, err)
-		}
-
-		if err := os.Rename(tmpPath, cachePath); err != nil { //nolint:gosec // G703: cache directory plus a content hash
-			_ = os.Remove(tmpPath) //nolint:gosec // G703: cache directory plus a content hash
-
+		if err := writeFileAtomic(cachePath, data); err != nil {
 			return "", fmt.Errorf("copying fixture %s: %w", path, err)
 		}
 	}

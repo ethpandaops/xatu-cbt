@@ -4,7 +4,8 @@
 # and point the test at them: files up to --max-local-bytes go under
 # tests/<network>/fixtures/<model>/ and are referenced by path; larger files are
 # left in --upload-dir and referenced at --upload-url-prefix, to be uploaded to
-# data.ethpandaops.io.
+# data.ethpandaops.io. Uploaded names carry a hash of their contents, so a new
+# export never replaces a file another test already reads.
 #
 # Usage:
 #   ./scripts/export_fixtures.sh --network mainnet --model fct_block \
@@ -13,8 +14,11 @@
 #     --clickhouse-url "https://user:pass@clickhouse.example:8443"
 #
 # Tables come from the test's external_data, or --tables a,b,c. Each table is
-# filtered by meta_network_name and by the column its external model's
-# interval type maps to: slot (slot), block (block_number), entity (index).
+# read from the database and table its external model names, and filtered by
+# meta_network_name and by the column its bounds query takes max() of: block
+# models by --block-start/--block-end, slot models by the wall-clock time of
+# --slot-start/--slot-end (whole epochs for epoch_start_date_time). Other
+# interval types are exported whole.
 
 set -euo pipefail
 
@@ -27,6 +31,7 @@ BLOCK_START=""
 BLOCK_END=""
 CLICKHOUSE_URL="${CLICKHOUSE_URL:-http://localhost:8123}"
 DATABASE="default"
+GENESIS_TIMESTAMP=""
 MAX_LOCAL_BYTES=1048576
 UPLOAD_DIR="output/upload"
 UPLOAD_URL_PREFIX="https://data.ethpandaops.io/xatu-cbt/tests"
@@ -42,6 +47,7 @@ while [[ $# -gt 0 ]]; do
         --block-end) BLOCK_END="$2"; shift 2 ;;
         --clickhouse-url) CLICKHOUSE_URL="$2"; shift 2 ;;
         --database) DATABASE="$2"; shift 2 ;;
+        --genesis-timestamp) GENESIS_TIMESTAMP="$2"; shift 2 ;;
         --max-local-bytes) MAX_LOCAL_BYTES="$2"; shift 2 ;;
         --upload-dir) UPLOAD_DIR="$2"; shift 2 ;;
         --upload-url-prefix) UPLOAD_URL_PREFIX="$2"; shift 2 ;;
@@ -55,6 +61,22 @@ if [[ -z "$NETWORK" || -z "$MODEL" ]]; then
     exit 1
 fi
 
+for value in "$NETWORK" "$MODEL" "$DATABASE" ${TABLES//,/ }; do
+    [[ "$value" =~ ^[a-z0-9_]+$ ]] || { echo "Invalid name: $value" >&2; exit 1; }
+done
+
+for value in "$SLOT_START" "$SLOT_END" "$BLOCK_START" "$BLOCK_END" "$GENESIS_TIMESTAMP" "$MAX_LOCAL_BYTES"; do
+    [[ -z "$value" || "$value" =~ ^[0-9]+$ ]] || { echo "Invalid number: $value" >&2; exit 1; }
+done
+
+if [[ -z "$GENESIS_TIMESTAMP" ]]; then
+    case "$NETWORK" in
+        mainnet) GENESIS_TIMESTAMP=1606824023 ;;
+        sepolia) GENESIS_TIMESTAMP=1655733600 ;;
+        hoodi) GENESIS_TIMESTAMP=1742213400 ;;
+    esac
+fi
+
 TEST_FILE="tests/$NETWORK/models/$MODEL.yaml"
 if [[ ! -f "$TEST_FILE" ]]; then
     echo "No test definition at $TEST_FILE" >&2
@@ -65,32 +87,35 @@ if [[ -z "$TABLES" ]]; then
     TABLES=$(yq -r '.external_data | keys | join(",")' "$TEST_FILE")
 fi
 
-# Prints the column a table is filtered by, from its external model's interval type.
-partition_column() {
-    local model_file interval_type
-    model_file=$(ls "models/external/$1".* 2>/dev/null | head -1 || true)
-    interval_type=""
-    if [[ -n "$model_file" ]]; then
-        interval_type=$(sed -n '/^---$/,/^---$/p' "$model_file" | awk '/^ *type:/ {print $2; exit}')
-    fi
+# Prints a frontmatter key of an external model.
+frontmatter() {
+    sed -n '/^---$/,/^---$/p' "models/external/$1.sql" 2>/dev/null | awk -v key="$2" '$1 == key":" {print $2; exit}'
+}
+
+# Prints the WHERE condition that limits a table to the window.
+window_filter() {
+    local model_file="models/external/$1.sql" interval_type column start end
+    interval_type=$(sed -n '/^---$/,/^---$/p' "$model_file" 2>/dev/null | awk '/^ *type:/ {print $2; exit}')
+    column=$(grep -oE 'max\(`?[a-z_]+`?\)' "$model_file" 2>/dev/null | head -1 | tr -d '`' | sed -E 's/max\((.*)\)/\1/')
     case "$interval_type" in
-        block) echo "block_number" ;;
-        entity) echo "index" ;;
-        *) echo "slot" ;;
+        block)
+            [[ -n "$BLOCK_START" && -n "$BLOCK_END" ]] || { echo "--block-start/--block-end needed for $1" >&2; exit 1; }
+            echo "$column BETWEEN $BLOCK_START AND $BLOCK_END" ;;
+        slot)
+            [[ -n "$column" ]] || return 0
+            [[ -n "$SLOT_START" && -n "$SLOT_END" && -n "$GENESIS_TIMESTAMP" ]] ||
+                { echo "--slot-start/--slot-end (and --genesis-timestamp off mainnet, sepolia and hoodi) needed for $1" >&2; exit 1; }
+            start=$SLOT_START
+            if [[ "$column" == "epoch_start_date_time" ]]; then
+                start=$(( SLOT_START - SLOT_START % 32 ))
+            fi
+            end=$(( GENESIS_TIMESTAMP + (SLOT_END + 1) * 12 - 1 ))
+            echo "$column BETWEEN fromUnixTimestamp($(( GENESIS_TIMESTAMP + start * 12 ))) AND fromUnixTimestamp($end)" ;;
     esac
 }
 
-# Prints the range for a partition column.
-range_for() {
-    case "$1" in
-        block_number)
-            [[ -n "$BLOCK_START" && -n "$BLOCK_END" ]] || { echo "--block-start/--block-end needed for $2" >&2; exit 1; }
-            echo "$BLOCK_START AND $BLOCK_END" ;;
-        slot)
-            [[ -n "$SLOT_START" && -n "$SLOT_END" ]] || { echo "--slot-start/--slot-end needed for $2" >&2; exit 1; }
-            echo "$SLOT_START AND $SLOT_END" ;;
-        *) echo "" ;;
-    esac
+query() {
+    curl -sSf --data-binary "$1" "$CLICKHOUSE_URL/?wait_end_of_query=1" "${@:2}"
 }
 
 LOCAL_DIR="tests/$NETWORK/fixtures/$MODEL"
@@ -98,26 +123,36 @@ mkdir -p "$LOCAL_DIR" "$UPLOAD_DIR/$NETWORK/$MODEL"
 
 IFS=',' read -ra TABLE_LIST <<< "$TABLES"
 for table in "${TABLE_LIST[@]}"; do
-    column=$(partition_column "$table")
-    range=$(range_for "$column" "$table")
+    source_db=$(frontmatter "$table" database)
+    source_table=$(frontmatter "$table" table)
+    from="\`${source_db:-$DATABASE}\`.\`${source_table:-$table}\`"
     where="meta_network_name = '$NETWORK'"
-    if [[ -n "$range" ]]; then
-        where="$where AND $column BETWEEN $range"
+    filter=$(window_filter "$table")
+    if [[ -n "$filter" ]]; then
+        where="$where AND $filter"
+    fi
+
+    rows=$(query "SELECT count() FROM $from WHERE $where")
+    if [[ "$rows" -eq 0 ]]; then
+        echo "$table: no rows in $from WHERE $where" >&2
+        exit 1
     fi
 
     out="$UPLOAD_DIR/$NETWORK/$MODEL/$table.parquet"
-    curl -sSf --data-binary "SELECT * FROM \`$DATABASE\`.\`$table\` WHERE $where FORMAT Parquet" \
-        "$CLICKHOUSE_URL/" -o "$out"
-    size=$(stat -c %s "$out")
+    query "SELECT * FROM $from WHERE $where FORMAT Parquet" -o "$out"
+    size=$(wc -c < "$out")
 
     if [[ "$size" -le "$MAX_LOCAL_BYTES" ]]; then
         mv "$out" "$LOCAL_DIR/$table.parquet"
         url="fixtures/$MODEL/$table.parquet"
     else
-        url="$UPLOAD_URL_PREFIX/$NETWORK/$MODEL/$table.parquet"
+        name="$table-$(sha256sum "$out" | cut -c1-12).parquet"
+        mv "$out" "$UPLOAD_DIR/$NETWORK/$MODEL/$name"
+        rm -f "$LOCAL_DIR/$table.parquet"
+        url="$UPLOAD_URL_PREFIX/$NETWORK/$MODEL/$name"
     fi
 
     TABLE="$table" URL="$url" yq -i -I4 '.external_data[strenv(TABLE)].url = strenv(URL) |
         .external_data[strenv(TABLE)].network_column = (.external_data[strenv(TABLE)].network_column // "meta_network_name")' "$TEST_FILE"
-    echo "$table: $size bytes, $column filter -> $url"
+    echo "$table: $rows rows, $size bytes, ${filter:-no window filter} -> $url"
 done
