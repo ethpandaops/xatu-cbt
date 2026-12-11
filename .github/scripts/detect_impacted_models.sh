@@ -41,9 +41,12 @@ fi
 # Get changed files relative to base
 # --no-renames lists a renamed file's old path too, so a model or script that
 # still refers to it is selected.
-CHANGED_FILES=$(git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF"...HEAD 2>/dev/null || \
-                git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null || \
-                echo "")
+# A base that can't be diffed against tests everything.
+if ! CHANGED_FILES=$(git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF"...HEAD 2>/dev/null ||
+                     git -C "$REPO_ROOT" diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null); then
+    echo "all"
+    exit 0
+fi
 
 if [[ -z "$CHANGED_FILES" ]]; then
     echo "none"
@@ -97,6 +100,55 @@ changed_override_models() {
         end'
 }
 
+# Prints the tables an up migration creates, alters, drops, renames or writes,
+# without database qualifier or _local suffix, reading a deleted file from the
+# merge base.
+migration_tables() {
+    local file="$1" merge_base
+    {
+        if [[ -f "$REPO_ROOT/$file" ]]; then
+            cat "$REPO_ROOT/$file"
+        else
+            merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
+            git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null
+        fi
+    } | sed 's/--.*$//' |
+        grep -oiP '\b(TABLE|VIEW|DICTIONARY|INSERT\s+INTO)\s+(IF\s+(NOT\s+)?EXISTS\s+)?[`"]?([A-Za-z0-9_]+[`"]?\.[`"]?)?[A-Za-z0-9_]+' |
+        awk '{print $NF}' | tr -d '`"' | sed 's/^.*\.//; s/_local$//' | sort -u
+}
+
+# Prints the models a changed up migration affects: models named after a table
+# it touches, and models whose SQL reads that table (helper tables such as
+# helper_storage_slot_next_touch_latest_state). Tables nothing reads, such as
+# the tables of removed models, affect no test. Prints "*" for CBT admin tables
+# or a migration whose tables can't be read.
+migration_models() {
+    local file="$1" tables table model_file
+    tables=$(migration_tables "$file")
+    if [[ -z "$tables" ]]; then
+        echo "*"
+        return
+    fi
+    for table in $tables; do
+        if [[ "$table" == admin_* ]]; then
+            echo "*"
+            return
+        fi
+        for model_file in "$MODELS_DIR"/transformations/"$table".* \
+                $(grep -lw -- "$table" "$MODELS_DIR"/transformations/* "$MODELS_DIR"/scripts/* 2>/dev/null); do
+            [[ -f "$model_file" ]] || continue
+            case "$model_file" in
+                "$MODELS_DIR"/scripts/*)
+                    for script in $(script_and_importers "$(basename "$model_file")"); do
+                        grep -lF "/$script" "$MODELS_DIR"/transformations/*.yml 2>/dev/null || true
+                    done
+                    ;;
+                *) echo "$model_file" ;;
+            esac
+        done
+    done | xargs -r -n1 basename | sed 's/\.[^.]*$//' | sort -u
+}
+
 # Check for non-model changes that should trigger a full run
 HAS_NON_MODEL_CHANGES=false
 while IFS= read -r file; do
@@ -107,7 +159,7 @@ while IFS= read -r file; do
         overrides.tests.yaml)                          ;; # test overrides - handled below
         overrides.yaml)                                ;; # production overrides - tests don't read them
         scripts/*)                                     ;; # repo tooling - not used by tests
-        migrations/*)                                  ;; # migrations - tied to specific models
+        migrations/*.sql)                              ;; # migrations - handled below
         pkg/proto/*)                                   ;; # generated proto code for models
         .github/*)                                     ;; # CI files - don't affect models
         *.md)                                          ;; # docs - don't affect models
@@ -163,6 +215,18 @@ while IFS= read -r file; do
                 echo "all"
                 exit 0
             fi
+            ;;
+        migrations/*.up.sql)
+            # Tests build their schema from the up migrations; down migrations never run.
+            migrated_models=$(migration_models "$file")
+            if [[ "$migrated_models" == *"*"* ]]; then
+                echo "all"
+                exit 0
+            fi
+            for model in $migrated_models; do
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
             ;;
         overrides.tests.yaml)
             # Only the models whose override entries changed.

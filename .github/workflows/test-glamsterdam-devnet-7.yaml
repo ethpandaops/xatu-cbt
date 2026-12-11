@@ -27,7 +27,12 @@ jobs:
       - name: Detect impacted models
         id: detect
         run: |
-          IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network glamsterdam-devnet-7 --base origin/${{ github.base_ref || 'master' }})
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # A manual run tests everything, such as against another xatu_ref.
+            IMPACTED=all
+          else
+            IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network glamsterdam-devnet-7 --base origin/${{ github.base_ref || 'master' }})
+          fi
           echo "models=$IMPACTED" >> "$GITHUB_OUTPUT"
           echo "Impacted models: $IMPACTED"
   run-tests:
