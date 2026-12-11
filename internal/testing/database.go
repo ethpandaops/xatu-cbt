@@ -517,7 +517,7 @@ func (m *DatabaseManager) DropDatabase(ctx context.Context, dbName string) error
 		"database": dbName,
 	})
 
-	dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s", dbName, config.CBTClusterName)
+	dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s SYNC", dbName, config.CBTClusterName)
 
 	queryCtx, cancel := context.WithTimeout(ctx, m.config.QueryTimeout)
 	defer cancel()
@@ -1210,11 +1210,11 @@ func loadVerbatimMigrationFS(dir string) (fs.FS, error) {
 	return filesystem, nil
 }
 
-// openDatabaseConn opens a ClickHouse connection whose session database is set
+// openDatabaseConn opens a migration connection whose session database is set
 // to dbName, by overriding the path of the base connection string. Migrations
 // run with unqualified DDL, so they must execute against the target database.
 func openDatabaseConn(connStr, dbName string) (*sql.DB, error) {
-	dsn, err := scopedDSN(connStr, dbName)
+	dsn, err := migrationDSN(connStr, dbName)
 	if err != nil {
 		return nil, err
 	}
@@ -1227,15 +1227,28 @@ func openDatabaseConn(connStr, dbName string) (*sql.DB, error) {
 	return conn, nil
 }
 
-// scopedDSN returns connStr with its path overridden to dbName, so a connection
-// opened from it uses dbName as the session database.
-func scopedDSN(connStr, dbName string) (string, error) {
+// migrationDSN returns connStr with its path overridden to dbName, so a
+// connection opened from it uses dbName as the session database.
+//
+// Some migrations drop a Replicated table without SYNC, such as 080 dropping
+// int_address_last_access_local. In an Atomic database that drop is deferred
+// (database_atomic_delay_before_drop_table_sec, 8 minutes by default) and the
+// table's Keeper replica stays registered until then, so replaying the
+// migration that creates the table fails with REPLICA_ALREADY_EXISTS.
+// database_atomic_wait_for_drop_and_detach_synchronously makes every drop
+// finish before it returns, including on the other hosts of an ON CLUSTER
+// query.
+func migrationDSN(connStr, dbName string) (string, error) {
 	parsed, err := url.Parse(connStr)
 	if err != nil {
 		return "", fmt.Errorf("parsing connection string: %w", err)
 	}
 
 	parsed.Path = "/" + dbName
+
+	query := parsed.Query()
+	query.Set("database_atomic_wait_for_drop_and_detach_synchronously", "1")
+	parsed.RawQuery = query.Encode()
 
 	return parsed.String(), nil
 }

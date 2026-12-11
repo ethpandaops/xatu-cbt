@@ -3,6 +3,7 @@ package testing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -165,25 +166,40 @@ func (c *ModelCache) ResolveTestDependencies(testConfig *testdef.TestDefinition)
 			ParquetURLs: make(map[string]string),
 		}
 
-		// Build parquet URL map
-		if testConfig.ExternalData != nil {
-			for tableName, extData := range testConfig.ExternalData {
-				deps.ParquetURLs[tableName] = extData.URL
-			}
+		if len(testConfig.ExtraModels) > 0 {
+			return nil, fmt.Errorf("%w: %s is an external model", errExtraModelsOnExternal, testConfig.Model)
 		}
 
+		deps.ParquetURLs = fixtureURLs(testConfig, deps.ExternalTables)
+
 		// Validate that required external data is provided
-		if err := c.validateExternalData(deps.ExternalTables, testConfig.ExternalData); err != nil {
+		if err := c.validateExternalData(deps.ExternalTables, availableFixtures(testConfig)); err != nil {
 			return nil, err
 		}
 
 		return deps, nil
 	}
 
-	// Transformation model - build dependency graph
-	transformations, err := c.buildDependencyGraph(testConfig.Model, make(map[string]bool))
+	// Transformation model - build the dependency graph of the model and of
+	// every extra model, sharing nodes.
+	visited := make(map[string]bool)
+
+	transformations, err := c.buildDependencyGraph(testConfig.Model, visited)
 	if err != nil {
 		return nil, fmt.Errorf("building dependency graph: %w", err)
+	}
+
+	for _, extra := range testConfig.ExtraModels {
+		if _, ok := c.transformationModels[extra]; !ok {
+			return nil, fmt.Errorf("%w: %s", errExtraModelNotTransformation, extra)
+		}
+
+		extraTransformations, extraErr := c.buildDependencyGraph(extra, visited)
+		if extraErr != nil {
+			return nil, fmt.Errorf("building dependency graph of extra model %s: %w", extra, extraErr)
+		}
+
+		transformations = append(transformations, extraTransformations...)
 	}
 
 	// Detect circular dependencies
@@ -195,15 +211,9 @@ func (c *ModelCache) ResolveTestDependencies(testConfig *testdef.TestDefinition)
 	externalTables, externalDependents := c.extractLeafExternalTablesWithDependents(transformations)
 
 	// Warn about any missing external tables (non-fatal - assertions will catch actual problems)
-	c.warnMissingExternalData(externalTables, externalDependents, testConfig.ExternalData)
+	c.warnMissingExternalData(externalTables, externalDependents, availableFixtures(testConfig))
 
-	// Build parquet URL map from explicitly provided external data. Tables outside
-	// the dependency graph load too: an external model's bounds query can read
-	// another table, as canonical_beacon_block_withdrawal reads canonical_beacon_block.
-	parquetURLs := make(map[string]string, len(testConfig.ExternalData))
-	for tableName, extData := range testConfig.ExternalData {
-		parquetURLs[tableName] = extData.URL
-	}
+	parquetURLs := fixtureURLs(testConfig, externalTables)
 
 	// Topologically sort transformations
 	sortedTransformations, err := c.topologicalSort(transformations)
@@ -245,6 +255,48 @@ func (c *ModelCache) ResolveTestDependencies(testConfig *testdef.TestDefinition)
 	}).Debug("resolved dependencies")
 
 	return deps, nil
+}
+
+var (
+	errExtraModelsOnExternal       = errors.New("extra_models need a transformation model under test")
+	errExtraModelNotTransformation = errors.New("extra model is not a transformation model")
+)
+
+// fixtureURLs returns the parquet URL of each external table a test loads:
+// every table in its own external_data, and its dataset's tables in graph.
+// Tables outside the graph in external_data load too, because an external
+// model's bounds query can read another table, as
+// canonical_beacon_block_withdrawal reads canonical_beacon_block.
+func fixtureURLs(testConfig *testdef.TestDefinition, graph []string) map[string]string {
+	urls := make(map[string]string, len(testConfig.ExternalData)+len(graph))
+
+	for _, table := range graph {
+		if fixture := testConfig.DatasetData[table]; fixture != nil {
+			urls[table] = fixture.URL
+		}
+	}
+
+	for table, fixture := range testConfig.ExternalData {
+		urls[table] = fixture.URL
+	}
+
+	return urls
+}
+
+// availableFixtures returns the test's fixtures with its own external_data
+// replacing its dataset's.
+func availableFixtures(testConfig *testdef.TestDefinition) map[string]*testdef.ExternalTable {
+	fixtures := make(map[string]*testdef.ExternalTable, len(testConfig.DatasetData)+len(testConfig.ExternalData))
+
+	for table, fixture := range testConfig.DatasetData {
+		fixtures[table] = fixture
+	}
+
+	for table, fixture := range testConfig.ExternalData {
+		fixtures[table] = fixture
+	}
+
+	return fixtures
 }
 
 // IsExternalModel checks if a model exists in the external models.
