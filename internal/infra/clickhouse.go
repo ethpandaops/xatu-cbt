@@ -150,7 +150,7 @@ func (m *clickhouseManager) CleanupEphemeralDatabases(ctx context.Context, maxAg
 
 		m.log.WithField("database", dbName).Info("dropping ephemeral test database")
 
-		dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s", dbName, config.CBTClusterName)
+		dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s SYNC", dbName, config.CBTClusterName)
 		if _, err := conn.ExecContext(ctx, dropSQL); err != nil {
 			m.log.WithError(err).WithField("database", dbName).Error("failed to drop database")
 			continue

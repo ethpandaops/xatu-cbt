@@ -85,7 +85,7 @@ type FctTransactionMempoolOutcome7D struct {
 	IncludedPosition *wrapperspb.UInt32Value `protobuf:"bytes,37,opt,name=included_position,json=includedPosition,proto3" json:"included_position,omitempty"`
 	// Milliseconds from first sighting to the inclusion slot start, when outcome is included. Negative when the transaction was first sighted after its inclusion slot started
 	WaitMs *wrapperspb.Int64Value `protobuf:"bytes,38,opt,name=wait_ms,json=waitMs,proto3" json:"wait_ms,omitempty"`
-	// Whether the including block matched a known relay payload-delivered record, when outcome is included. False is not proof the block was locally built
+	// Whether an external builder built the including block, when outcome is included: a known MEV-Boost relay delivered it before Gloas, and a builder bid won its slot from Gloas on (ePBS). Before Gloas, false is not proof the block was locally built. From Gloas on, false means the proposer built it
 	IncludedViaKnownRelay *wrapperspb.BoolValue `protobuf:"bytes,39,opt,name=included_via_known_relay,json=includedViaKnownRelay,proto3" json:"included_via_known_relay,omitempty"`
 	// The hash of the transaction that consumed the nonce, when outcome is nonce_consumed
 	WinnerHash *wrapperspb.StringValue `protobuf:"bytes,40,opt,name=winner_hash,json=winnerHash,proto3" json:"winner_hash,omitempty"`
@@ -422,7 +422,7 @@ type ListFctTransactionMempoolOutcome7DRequest struct {
 	IncludedPosition *NullableUInt32Filter `protobuf:"bytes,27,opt,name=included_position,json=includedPosition,proto3" json:"included_position,omitempty"`
 	// Filter by wait_ms - Milliseconds from first sighting to the inclusion slot start, when outcome is included. Negative when the transaction was first sighted after its inclusion slot started (optional)
 	WaitMs *NullableInt64Filter `protobuf:"bytes,28,opt,name=wait_ms,json=waitMs,proto3" json:"wait_ms,omitempty"`
-	// Filter by included_via_known_relay - Whether the including block matched a known relay payload-delivered record, when outcome is included. False is not proof the block was locally built (optional)
+	// Filter by included_via_known_relay - Whether an external builder built the including block, when outcome is included: a known MEV-Boost relay delivered it before Gloas, and a builder bid won its slot from Gloas on (ePBS). Before Gloas, false is not proof the block was locally built. From Gloas on, false means the proposer built it (optional)
 	IncludedViaKnownRelay *NullableBoolFilter `protobuf:"bytes,29,opt,name=included_via_known_relay,json=includedViaKnownRelay,proto3" json:"included_via_known_relay,omitempty"`
 	// Filter by winner_hash - The hash of the transaction that consumed the nonce, when outcome is nonce_consumed (optional)
 	WinnerHash *NullableStringFilter `protobuf:"bytes,30,opt,name=winner_hash,json=winnerHash,proto3" json:"winner_hash,omitempty"`
