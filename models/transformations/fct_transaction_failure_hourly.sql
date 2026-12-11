@@ -21,7 +21,7 @@ dependencies:
 ---
 -- Hourly failed and out-of-gas transactions across the whole network, one row an hour, counted as in
 -- fct_transaction_failure_daily, so each day's hours add up to its daily row. The rates are per hour: for several
--- hours add up the counts and divide.
+-- hours add up the counts and divide. The fork's own hour mixes blocks from before and after the fork.
 --
 -- The block range is widened to the whole hours it touches, so the hour at the head is rewritten with its later
 -- blocks and the ReplacingMergeTree keeps the latest row.

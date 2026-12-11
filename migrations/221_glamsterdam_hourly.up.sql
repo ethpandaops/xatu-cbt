@@ -80,12 +80,12 @@ COMMENT 'Gloas (ePBS): per hour and builder, blocks won, payloads delivered and 
 
 CREATE TABLE fct_builder_performance_hourly ON CLUSTER '{cluster}'
 AS fct_builder_performance_hourly_local
-ENGINE = Distributed('{cluster}', currentDatabase(), fct_builder_performance_hourly_local, cityHash64(hour_start_date_time));
+ENGINE = Distributed('{cluster}', currentDatabase(), fct_builder_performance_hourly_local, cityHash64(hour_start_date_time, builder_index));
 
 CREATE TABLE fct_builder_registry_hourly_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `hour_start_date_time` DateTime COMMENT 'The hour (UTC)' CODEC(DoubleDelta, ZSTD(1)),
-    `snapshot_epoch` UInt32 COMMENT 'The hour''s last builder registry snapshot' CODEC(ZSTD(1)),
+    `snapshot_epoch` UInt32 COMMENT 'The first builder registry snapshot after the hour, the registry at its end' CODEC(ZSTD(1)),
     `builder_count` UInt32 COMMENT 'Builders in the registry' CODEC(ZSTD(1)),
     `active_builder_count` UInt32 COMMENT 'Active builders' CODEC(ZSTD(1)),
     `new_builder_count` UInt32 COMMENT 'Builders in the snapshot whose deposit epoch starts in the hour' CODEC(ZSTD(1)),

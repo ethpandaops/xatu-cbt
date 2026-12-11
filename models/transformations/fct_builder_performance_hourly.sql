@@ -3,7 +3,7 @@ table: fct_builder_performance_hourly
 type: incremental
 interval:
   type: slot
-  max: 86400
+  max: 604800
 fill:
   direction: "tail"
   allow_gap_skipping: false

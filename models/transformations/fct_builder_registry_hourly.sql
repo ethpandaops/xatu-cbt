@@ -3,7 +3,7 @@ table: fct_builder_registry_hourly
 type: incremental
 interval:
   type: slot
-  max: 86400
+  max: 604800
 fill:
   direction: "tail"
   allow_gap_skipping: false
@@ -25,8 +25,10 @@ dependencies:
 -- Gloas (ePBS): the hourly state of the builder registry, the capital builders keep staked against the bids they
 -- win, and builders joining and leaving through EIP-8282 execution requests, counted as in fct_builder_registry_daily.
 --
--- The registry columns come from the hour's last builder snapshot, and new_builder_count counts builders in it whose
--- deposit_epoch starts in the hour. Requests are counted in the hour of the block that applied them, and are read
+-- A snapshot is the registry at the start of its epoch, so it counts as the end of the epoch before: a builder
+-- deposited in epoch D first appears in the snapshot of D + 1. The registry columns come from the first snapshot
+-- after the hour, the registry at its end, and new_builder_count counts builders in it whose deposit_epoch starts in
+-- the hour. An hour with no snapshot after it has no row. Requests are counted in the hour of the block that applied them, and are read
 -- from an hour before the range, so ones applied just after an hour starts are counted.
 --
 -- The slot range is widened to the whole hours it touches, so the hour at the head is rewritten with its later
@@ -40,15 +42,15 @@ WITH
     ),
     snapshots AS (
         SELECT
-            toStartOfHour(epoch_start_date_time) AS hour_start_date_time,
+            toStartOfHour(epoch_start_date_time - INTERVAL 384 SECOND) AS hour_start_date_time,
             epoch,
             builder_index,
             status,
             balance,
             toStartOfHour(epoch_start_date_time - toIntervalSecond((toInt64(epoch) - toInt64(deposit_epoch)) * 384)) AS deposit_hour
         FROM {{ index .dep "{{external}}" "canonical_beacon_state_builder" "helpers" "from" }} FINAL
-        WHERE epoch_start_date_time >= (SELECT min_hour FROM hour_bounds)
-            AND epoch_start_date_time < (SELECT max_hour FROM hour_bounds) + INTERVAL 1 HOUR
+        WHERE epoch_start_date_time >= (SELECT min_hour FROM hour_bounds) + INTERVAL 384 SECOND
+            AND epoch_start_date_time < (SELECT max_hour FROM hour_bounds) + INTERVAL 1 HOUR + INTERVAL 384 SECOND
             AND meta_network_name = '{{ .env.NETWORK }}'
     ),
     last_snapshot AS (
