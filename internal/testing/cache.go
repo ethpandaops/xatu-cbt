@@ -167,7 +167,8 @@ func (c *ParquetCache) Get(ctx context.Context, url, tableName string) (string, 
 }
 
 // writeFileAtomic writes data to a temporary file next to path and renames it
-// into place, so concurrent writers and readers never see a partial file.
+// into place, so concurrent writers and readers never see a partial file. The
+// file is world-readable because ClickHouse reads the cache as another user.
 func writeFileAtomic(path string, data []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
@@ -175,6 +176,10 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 
 	_, writeErr := tmp.Write(data)
+	if writeErr == nil {
+		writeErr = tmp.Chmod(0o644) //nolint:gosec // G302: ClickHouse reads cached fixtures as another user
+	}
+
 	closeErr := tmp.Close()
 
 	if writeErr == nil {

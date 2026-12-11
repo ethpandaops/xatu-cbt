@@ -25,6 +25,10 @@ func TestParquetCacheGet_LocalFixtureIsCopiedByContent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, cacheDir, filepath.Dir(first))
 
+	info, err := os.Stat(first)
+	require.NoError(t, err)
+	require.NotZero(t, info.Mode().Perm()&0o004, "ClickHouse reads the cache as another user")
+
 	content, err := os.ReadFile(first)
 	require.NoError(t, err)
 	require.Equal(t, "first", string(content))
