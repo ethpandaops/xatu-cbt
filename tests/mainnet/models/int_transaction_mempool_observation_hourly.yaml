@@ -11,3 +11,11 @@ assertions:
         - type: greater_than
           column: count
           value: 0
+    - name: First sighting falls within its hour (fct_transaction_mempool_outcome_7d reads anchor hashes from the window's hours alone)
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_transaction_mempool_observation_hourly
+        WHERE toStartOfHour(first_seen_date_time) != hour_start_date_time
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0

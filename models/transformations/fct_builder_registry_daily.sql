@@ -25,8 +25,10 @@ dependencies:
 -- Gloas (ePBS): the daily state of the builder registry, the capital builders keep staked against the bids they
 -- win, and builders joining and leaving through EIP-8282 execution requests.
 --
--- The registry columns come from the day's last builder snapshot, and new_builder_count counts builders in it whose
--- deposit_epoch falls in the day. Balances and deposit amounts are in Gwei, as the consensus layer keeps them, and
+-- A snapshot is the registry at the start of its epoch, so it counts as the end of the epoch before: a builder
+-- deposited in epoch D first appears in the snapshot of D + 1. The registry columns come from the first snapshot
+-- after the day, the registry at its end, and new_builder_count counts builders in it whose deposit_epoch falls in
+-- the day. Balances and deposit amounts are in Gwei, as the consensus layer keeps them, and
 -- won_bid_value is in wei, as fct_block_payload_bid stores bids. Self-builds bid nothing and are left out of the
 -- won bids. Deposits include top-ups of existing builders.
 --
@@ -35,26 +37,27 @@ dependencies:
 -- no block built on never applied and are left out. Requests are read from an hour before the day, so ones applied
 -- just after midnight are counted.
 --
--- The slot range is widened to the whole days it touches, so the day at the head is rewritten with its later
--- slots and the ReplacingMergeTree keeps the latest row.
+-- The slot range is widened to the whole days it touches, from an epoch before its start, since a snapshot at the
+-- range's start closes the day before. The day at the head is rewritten with its later slots and the
+-- ReplacingMergeTree keeps the latest row.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     day_bounds AS (
         SELECT
-            toDate(fromUnixTimestamp({{ .bounds.start }})) AS min_day,
+            toDate(fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 384 SECOND) AS min_day,
             toDate(fromUnixTimestamp({{ .bounds.end }})) AS max_day
     ),
     snapshots AS (
         SELECT
-            toDate(epoch_start_date_time) AS day_start_date,
+            toDate(epoch_start_date_time - INTERVAL 384 SECOND) AS day_start_date,
             epoch,
             builder_index,
             status,
             balance,
             toDate(epoch_start_date_time - toIntervalSecond((toInt64(epoch) - toInt64(deposit_epoch)) * 384)) AS deposit_date
         FROM {{ index .dep "{{external}}" "canonical_beacon_state_builder" "helpers" "from" }} FINAL
-        WHERE epoch_start_date_time >= toDateTime((SELECT min_day FROM day_bounds))
-            AND epoch_start_date_time < toDateTime((SELECT max_day FROM day_bounds)) + INTERVAL 1 DAY
+        WHERE epoch_start_date_time >= toDateTime((SELECT min_day FROM day_bounds)) + INTERVAL 384 SECOND
+            AND epoch_start_date_time < toDateTime((SELECT max_day FROM day_bounds)) + INTERVAL 1 DAY + INTERVAL 384 SECOND
             AND meta_network_name = '{{ .env.NETWORK }}'
     ),
     last_snapshot AS (
