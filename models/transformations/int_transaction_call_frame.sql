@@ -122,6 +122,12 @@ dependencies:
 --                       blocks at or after PRAGUE_BLOCK_NUMBER (0, the default, for chains
 --                       that start at Prague or later), NULL elsewhere.
 --
+--   precompile_success, precompile_input_size, precompile_input:
+--                     What a call into a precompile did, on the frame it opens, as
+--                     structlog_agg records it: whether it succeeded, its input size and,
+--                     for modexp (0x05) only, its input. NULL on other frames and on
+--                     frames structlog_agg processed before it recorded them.
+--
 -- =============================================================================
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
@@ -218,8 +224,12 @@ structlog_frames AS (
     if(agg.call_frame_id = 0, tx.receipt_gas_used, NULL) as receipt_gas_used,
     if(agg.call_frame_id = 0 AND agg.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
        toUInt64(21000) + toUInt64(10) * (toUInt64(tx.n_input_zero_bytes) + toUInt64(4) * toUInt64(tx.n_input_nonzero_bytes)),
-       NULL) as calldata_floor_gas
-  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg
+       NULL) as calldata_floor_gas,
+    agg.precompile_success,
+    agg.precompile_input_size,
+    agg.precompile_input
+  -- FINAL keeps the newest copy of a frame that structlog_agg rewrote (a reprocessed block) and has not merged yet.
+  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg FINAL
   -- GLOBAL LEFT ANY JOIN: evaluates subquery once, broadcasts result, uses first match only
   GLOBAL LEFT ANY JOIN (
     SELECT
@@ -291,7 +301,10 @@ simple_transfer_frames AS (
     toUInt64(st.receipt_gas_used) as receipt_gas_used,
     if(st.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
        toUInt64(21000) + toUInt64(10) * (toUInt64(st.n_input_zero_bytes) + toUInt64(4) * toUInt64(st.n_input_nonzero_bytes)),
-       NULL) as calldata_floor_gas
+       NULL) as calldata_floor_gas,
+    CAST(NULL AS Nullable(Bool)) as precompile_success,
+    CAST(NULL AS Nullable(UInt32)) as precompile_input_size,
+    CAST(NULL AS Nullable(String)) as precompile_input
   FROM simple_transfers st
 )
 

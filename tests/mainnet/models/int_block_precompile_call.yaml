@@ -54,3 +54,17 @@ assertions:
       expected:
         calls: 2
         code_addresses: ['0x800c32eaa2a6c93cf4cb51794450ed77fbfbb172']
+    # Invariants that hold whether or not the structlog_agg rows carry precompile outcomes and inputs.
+    - name: Failed counts, input sizes and moduli are consistent with each other
+      sql: |
+        SELECT
+          countIf(failed_call_count > call_count) AS more_failed_than_calls,
+          countIf((failed_call_count IS NULL) != (input_bytes IS NULL)) AS half_known,
+          countIf(notEmpty(modexp_moduli) AND precompile_address != '0x0000000000000000000000000000000000000005') AS stray_moduli,
+          countIf(arrayExists(m -> length(m) < 4 OR NOT startsWith(m, '0x') OR length(m) % 2 = 1, modexp_moduli)) AS malformed_moduli
+        FROM int_block_precompile_call FINAL
+      expected:
+        more_failed_than_calls: 0
+        half_known: 0
+        stray_moduli: 0
+        malformed_moduli: 0
