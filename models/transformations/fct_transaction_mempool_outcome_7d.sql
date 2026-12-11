@@ -67,7 +67,18 @@ SELECT throwIf(
 );
 
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
-WITH obs AS (
+WITH
+-- hashes first sighted in the anchor window, read from the window's hours alone because
+-- an hourly row's first sighting falls within its hour
+anchor_hashes AS (
+    SELECT DISTINCT hash
+    FROM {{ index .dep "{{transformation}}" "int_transaction_mempool_observation_hourly" "helpers" "from" }} FINAL
+    WHERE hour_start_date_time BETWEEN toStartOfHour(fromUnixTimestamp({{ .bounds.start }}))
+        AND toStartOfHour(fromUnixTimestamp({{ .bounds.end }}))
+        AND first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
+),
+-- observations of those hashes from 7 days before the range to 7 days after it
+anchor_obs AS (
     SELECT
         hash,
         first_seen_date_time,
@@ -92,32 +103,19 @@ WITH obs AS (
     FROM {{ index .dep "{{transformation}}" "int_transaction_mempool_observation_hourly" "helpers" "from" }} FINAL
     WHERE hour_start_date_time BETWEEN toStartOfHour(fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 7 DAY)
         AND toStartOfHour(fromUnixTimestamp({{ .bounds.end }}) + INTERVAL 7 DAY)
+        AND hash GLOBAL IN (SELECT hash FROM anchor_hashes)
 ),
--- earliest sighting per hash within the anchor window
-anchor_first AS (
-    SELECT
-        hash,
-        min(first_seen_date_time) AS first_seen
-    FROM obs
-    WHERE first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
-    GROUP BY hash
-),
--- observations of the anchor window's hashes, the only ones the joins below can match
-anchor_obs AS (
-    SELECT *
-    FROM obs
-    WHERE hash GLOBAL IN (SELECT hash FROM anchor_first)
-),
--- keep only hashes with no sighting in the 7 days before their anchor sighting
+-- earliest sighting per hash within the anchor window, kept only with no sighting in
+-- the 7 days before it. The sightings before it are exactly those before the range, so
+-- both come from one read of anchor_obs and the episode check cannot see two snapshots.
 episodes AS (
     SELECT
-        a.hash AS hash,
-        a.first_seen AS first_seen
-    FROM anchor_first a
-    GLOBAL LEFT JOIN anchor_obs o ON o.hash = a.hash
-    GROUP BY a.hash, a.first_seen
-    HAVING countIf(o.first_seen_date_time < a.first_seen
-        AND o.first_seen_date_time >= a.first_seen - INTERVAL 7 DAY) = 0
+        hash,
+        minIf(first_seen_date_time, first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})) AS first_seen
+    FROM anchor_obs
+    GROUP BY hash
+    HAVING countIf(first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})) > 0
+        AND maxIf(first_seen_date_time, first_seen_date_time < fromUnixTimestamp({{ .bounds.start }})) < first_seen - INTERVAL 7 DAY
 ),
 -- summarise each episode over its 7 day horizon
 horizon AS (
