@@ -1,4 +1,4 @@
--- What each call into a precompile did, from the columns xatu migration 044 adds to
+-- What each call into a precompile did, from the columns xatu migration 045 adds to
 -- canonical_execution_transaction_structlog_agg: int_transaction_call_frame carries them on the
 -- frame a call into a precompile opens, and int_block_precompile_call adds them up per row.
 --
