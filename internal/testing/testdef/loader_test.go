@@ -89,8 +89,13 @@ assertions:
     expected: {n: 1}
 `)
 
-			_, err := NewLoader(logrus.New(), dir).LoadForModel("mainnet", "fct_block")
+			loader := NewLoader(logrus.New(), dir)
+
+			_, err := loader.LoadForModel("mainnet", "fct_block")
 			require.Error(t, err)
+
+			_, err = loader.LoadAll("mainnet")
+			require.Error(t, err, "test all fails instead of skipping the test")
 		})
 	}
 }

@@ -163,8 +163,7 @@ func (l *loader) LoadAll(network string) (map[string]*TestDefinition, error) {
 		}
 
 		if err := l.loadDataset(network, config); err != nil {
-			l.log.WithError(err).WithField("model", modelName).Warn("failed to load dataset, skipping")
-			continue
+			return nil, fmt.Errorf("loading dataset for %s: %w", modelName, err)
 		}
 
 		if err := l.validateDefinition(config); err != nil {
