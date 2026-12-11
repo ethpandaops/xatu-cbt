@@ -228,7 +228,8 @@ structlog_frames AS (
     agg.precompile_success,
     agg.precompile_input_size,
     agg.precompile_input
-  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg
+  -- FINAL keeps the newest copy of a frame that structlog_agg rewrote (a reprocessed block) and has not merged yet.
+  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg FINAL
   -- GLOBAL LEFT ANY JOIN: evaluates subquery once, broadcasts result, uses first match only
   GLOBAL LEFT ANY JOIN (
     SELECT

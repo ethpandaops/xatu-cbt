@@ -48,20 +48,20 @@ assertions:
         - type: greater_than
           column: floor_priced
           value: 0
-    - name: Precompile columns stay NULL for frames structlog_agg wrote before it recorded them
+    - name: Precompile columns are set together, and only modexp keeps input
       sql: |
         SELECT
-          countIf(precompile_success IS NOT NULL) AS with_success,
-          countIf(precompile_input_size IS NOT NULL) AS with_input_size,
-          countIf(precompile_input IS NOT NULL) AS with_input
+          countIf((precompile_success IS NULL) != (precompile_input_size IS NULL)) AS half_set,
+          countIf(precompile_input IS NOT NULL AND lower(target_address) != '0x0000000000000000000000000000000000000005') AS non_modexp_input,
+          countIf(precompile_input IS NOT NULL AND precompile_success IS NULL) AS input_without_outcome
         FROM int_transaction_call_frame FINAL
       assertions:
         - type: equals
-          column: with_success
+          column: half_set
           value: 0
         - type: equals
-          column: with_input_size
+          column: non_modexp_input
           value: 0
         - type: equals
-          column: with_input
+          column: input_without_outcome
           value: 0

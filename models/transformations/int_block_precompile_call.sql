@@ -31,8 +31,9 @@ dependencies:
 -- empty only for calls made by the constructor of a creation that failed, which created nothing.
 --
 -- failed_call_count, input_bytes and modexp_moduli come from what structlog_agg records on each call's frame. A
--- row any of whose calls was processed before structlog_agg recorded outcomes and input sizes has NULL in the first
--- two, and calls without a recorded input (processed before then, or traced over RPC) add no modulus. A modulus is
+-- row is incomplete, with NULL in the first two, when any of its calls has no recorded outcome or input size, or is
+-- a modexp call with no recorded input (processed before structlog_agg recorded them, or traced over RPC). Its
+-- modexp_moduli can then be empty or partial and reads as unknown. A modulus is
 -- read as modexp reads it: three 32-byte big-endian lengths, then base, exponent and modulus, zero-padded past the
 -- end of the input. Failed calls add their modulus too. Calls with an empty modulus add none, nor do calls with a
 -- length above 1024 bytes, which fail from Osaka (EIP-7823) and whose input structlog_agg keeps only in part.
@@ -77,6 +78,7 @@ frames AS (
         precompile_success,
         precompile_input_size,
         -- Lengths are capped at 1025 before narrowing, so a declared length of up to 2^256 - 1 cannot wrap.
+        precompile_input IS NOT NULL AS has_input,
         unhex(substring(ifNull(precompile_input, ''), 3)) AS modexp_input,
         toUInt64(least(reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 1, 32), 32, unhex('00')))), 1025)) AS base_length,
         toUInt64(least(reinterpretAsUInt256(reverse(rightPad(substring(modexp_input, 33, 32), 32, unhex('00')))), 1025)) AS exponent_length,
@@ -129,7 +131,7 @@ trees AS (
             [toUInt64(1)],
             [gas],
             [toUInt64(ifNull(NOT precompile_success, false))],
-            [toUInt64(precompile_success IS NULL OR precompile_input_size IS NULL)],
+            [toUInt64(precompile_success IS NULL OR precompile_input_size IS NULL OR (target = modexp AND NOT has_input))],
             [toUInt64(ifNull(precompile_input_size, 0))],
             is_precompile_call
         ) AS sums,
@@ -149,7 +151,7 @@ call_moduli AS (
         (parent_id, target) AS key,
         groupUniqArray(assumeNotNull(modulus)) AS key_moduli
     FROM frames
-    WHERE modulus IS NOT NULL
+    WHERE target = modexp AND has_input AND modulus IS NOT NULL
     GROUP BY block_number, transaction_hash, key
 ),
 resolved AS (
