@@ -3,6 +3,8 @@ package testing
 import (
 	"testing"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -64,6 +66,11 @@ func TestMigrationDSN(t *testing.T) {
 			got, err := migrationDSN(tt.connStr, tt.dbName)
 			require.NoError(t, err)
 			require.Equal(t, tt.want, got)
+
+			options, err := clickhouse.ParseDSN(got)
+			require.NoError(t, err)
+			require.Equal(t, tt.dbName, options.Auth.Database)
+			require.EqualValues(t, 1, options.Settings["database_atomic_wait_for_drop_and_detach_synchronously"])
 		})
 	}
 }

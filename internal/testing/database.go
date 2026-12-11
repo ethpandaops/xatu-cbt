@@ -517,7 +517,7 @@ func (m *DatabaseManager) DropDatabase(ctx context.Context, dbName string) error
 		"database": dbName,
 	})
 
-	dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s", dbName, config.CBTClusterName)
+	dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s SYNC", dbName, config.CBTClusterName)
 
 	queryCtx, cancel := context.WithTimeout(ctx, m.config.QueryTimeout)
 	defer cancel()
