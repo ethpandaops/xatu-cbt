@@ -4,6 +4,7 @@
 package testdef
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,9 @@ var (
 	errTypedCheckInvalidType             = errors.New("typed check has invalid type")
 	errTypedCheckMissingColumn           = errors.New("typed check missing column")
 	errTypedCheckMissingValue            = errors.New("typed check missing value")
+	errDatasetNotFound                   = errors.New("dataset not found")
+	errDatasetInvalidName                = errors.New("dataset must name a file in the network's datasets directory")
+	errDatasetEmpty                      = errors.New("dataset has no external_data")
 )
 
 // TestDefinition represents a complete per-model test specification.
@@ -35,7 +39,31 @@ type TestDefinition struct {
 	Model        string                    `yaml:"model"`
 	Network      string                    `yaml:"network"`
 	ExternalData map[string]*ExternalTable `yaml:"external_data"`
-	Assertions   []*Assertion              `yaml:"assertions"`
+	// Dataset names a file in tests/<network>/datasets whose external_data the
+	// test shares with other tests. Tables the model's dependency graph reads
+	// load from it unless ExternalData lists them.
+	Dataset string `yaml:"dataset,omitempty"`
+	// DatasetData is the external_data of Dataset, filled in by the loader.
+	DatasetData map[string]*ExternalTable `yaml:"-"`
+	// ExtraModels are other models run in the same databases as Model, so
+	// assertions can compare their tables with Model's.
+	ExtraModels []string     `yaml:"extra_models,omitempty"`
+	Assertions  []*Assertion `yaml:"assertions"`
+}
+
+// ExternalTable returns the fixture for an external table: the test's own
+// entry, else its dataset's, else nil.
+func (d *TestDefinition) ExternalTable(name string) *ExternalTable {
+	if table, ok := d.ExternalData[name]; ok {
+		return table
+	}
+
+	return d.DatasetData[name]
+}
+
+// dataset is a file in tests/<network>/datasets.
+type dataset struct {
+	ExternalData map[string]*ExternalTable `yaml:"external_data"`
 }
 
 // ExternalTable defines parquet data for an external table.
@@ -98,6 +126,10 @@ func (l *loader) LoadForModel(network, modelName string) (*TestDefinition, error
 		return nil, fmt.Errorf("loading config from %s: %w", path, err)
 	}
 
+	if err := l.loadDataset(network, config); err != nil {
+		return nil, fmt.Errorf("loading dataset for %s: %w", modelName, err)
+	}
+
 	if err := l.validateDefinition(config); err != nil {
 		return nil, fmt.Errorf("validating definition for %s: %w", modelName, err)
 	}
@@ -128,6 +160,10 @@ func (l *loader) LoadAll(network string) (map[string]*TestDefinition, error) {
 		if err != nil {
 			l.log.WithError(err).WithField("file", entry.Name()).Warn("failed to load config, skipping")
 			continue
+		}
+
+		if err := l.loadDataset(network, config); err != nil {
+			return nil, fmt.Errorf("loading dataset for %s: %w", modelName, err)
 		}
 
 		if err := l.validateDefinition(config); err != nil {
@@ -177,6 +213,45 @@ func (l *loader) loadFile(path string) (*TestDefinition, error) {
 	return &config, nil
 }
 
+// loadDataset fills in the definition's DatasetData from its Dataset file.
+func (l *loader) loadDataset(network string, definition *TestDefinition) error {
+	if definition.Dataset == "" {
+		return nil
+	}
+
+	if filepath.Base(definition.Dataset) != definition.Dataset {
+		return fmt.Errorf("%w: %s", errDatasetInvalidName, definition.Dataset)
+	}
+
+	path := filepath.Join(l.baseDir, network, "datasets", definition.Dataset+".yaml")
+
+	data, err := os.ReadFile(path) //nolint:gosec // G304: Reading datasets from trusted paths
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: %s", errDatasetNotFound, path)
+	}
+
+	if err != nil {
+		return fmt.Errorf("reading dataset %s: %w", path, err)
+	}
+
+	var set dataset
+
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+
+	if err := decoder.Decode(&set); err != nil {
+		return fmt.Errorf("parsing dataset %s: %w", path, err)
+	}
+
+	if len(set.ExternalData) == 0 {
+		return fmt.Errorf("%w: %s", errDatasetEmpty, path)
+	}
+
+	definition.DatasetData = set.ExternalData
+
+	return nil
+}
+
 // validateDefinition ensures the test definition is valid.
 //
 //nolint:gocyclo // conditionals in loop, fine.
@@ -189,10 +264,10 @@ func (l *loader) validateDefinition(definition *TestDefinition) error {
 		return errNetworkRequired
 	}
 
-	// Validate external data if present
-	if definition.ExternalData != nil {
-		for tableName, extData := range definition.ExternalData {
-			if extData.URL == "" {
+	// Validate external data, the test's own and its dataset's
+	for _, tables := range []map[string]*ExternalTable{definition.ExternalData, definition.DatasetData} {
+		for tableName, extData := range tables {
+			if extData == nil || extData.URL == "" {
 				return fmt.Errorf("%w: %s", errExternalTableMissingURL, tableName)
 			}
 

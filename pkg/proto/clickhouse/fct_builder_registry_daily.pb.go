@@ -32,7 +32,7 @@ type FctBuilderRegistryDaily struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// The day (UTC)
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// The day's last builder registry snapshot
+	// The first builder registry snapshot after the day, the registry at its end
 	SnapshotEpoch uint32 `protobuf:"varint,13,opt,name=snapshot_epoch,json=snapshotEpoch,proto3" json:"snapshot_epoch,omitempty"`
 	// Builders in the registry
 	BuilderCount uint32 `protobuf:"varint,14,opt,name=builder_count,json=builderCount,proto3" json:"builder_count,omitempty"`
@@ -198,7 +198,7 @@ type ListFctBuilderRegistryDailyRequest struct {
 	DayStartDate *StringFilter `protobuf:"bytes,1,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,2,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by snapshot_epoch - The day's last builder registry snapshot (optional)
+	// Filter by snapshot_epoch - The first builder registry snapshot after the day, the registry at its end (optional)
 	SnapshotEpoch *UInt32Filter `protobuf:"bytes,3,opt,name=snapshot_epoch,json=snapshotEpoch,proto3" json:"snapshot_epoch,omitempty"`
 	// Filter by builder_count - Builders in the registry (optional)
 	BuilderCount *UInt32Filter `protobuf:"bytes,4,opt,name=builder_count,json=builderCount,proto3" json:"builder_count,omitempty"`

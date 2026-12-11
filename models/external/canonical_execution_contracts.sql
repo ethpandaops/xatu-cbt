@@ -7,11 +7,14 @@ interval:
   type: block
 lag: 384
 ---
+-- Contracts are sparse, so the first row is the first contract creation, not where the table starts covering blocks.
+-- CBT starts a new transformation at the latest start among its dependencies, so a first-row start would make every
+-- model that reads this table skip the blocks before the first creation.
 SELECT
     {{ if .cache.is_incremental_scan }}
       '{{ .cache.previous_min }}' as min,
     {{ else }}
-      min(block_number) as min,
+      least(min(block_number), {{ default "0" .env.EXTERNAL_MODEL_MIN_BLOCK }}) as min,
     {{ end }}
     max(block_number) as max
 FROM {{ .self.helpers.from }}
