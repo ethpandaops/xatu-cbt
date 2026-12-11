@@ -4,6 +4,7 @@
 package testdef
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -27,6 +28,8 @@ var (
 	errTypedCheckMissingColumn           = errors.New("typed check missing column")
 	errTypedCheckMissingValue            = errors.New("typed check missing value")
 	errDatasetNotFound                   = errors.New("dataset not found")
+	errDatasetInvalidName                = errors.New("dataset must name a file in the network's datasets directory")
+	errDatasetEmpty                      = errors.New("dataset has no external_data")
 )
 
 // TestDefinition represents a complete per-model test specification.
@@ -217,6 +220,10 @@ func (l *loader) loadDataset(network string, definition *TestDefinition) error {
 		return nil
 	}
 
+	if filepath.Base(definition.Dataset) != definition.Dataset {
+		return fmt.Errorf("%w: %s", errDatasetInvalidName, definition.Dataset)
+	}
+
 	path := filepath.Join(l.baseDir, network, "datasets", definition.Dataset+".yaml")
 
 	data, err := os.ReadFile(path) //nolint:gosec // G304: Reading datasets from trusted paths
@@ -229,8 +236,16 @@ func (l *loader) loadDataset(network string, definition *TestDefinition) error {
 	}
 
 	var set dataset
-	if err := yaml.Unmarshal(data, &set); err != nil {
+
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+
+	if err := decoder.Decode(&set); err != nil {
 		return fmt.Errorf("parsing dataset %s: %w", path, err)
+	}
+
+	if len(set.ExternalData) == 0 {
+		return fmt.Errorf("%w: %s", errDatasetEmpty, path)
 	}
 
 	definition.DatasetData = set.ExternalData

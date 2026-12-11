@@ -263,9 +263,9 @@ var (
 )
 
 // fixtureURLs returns the parquet URL of each external table a test loads:
-// every table in its own external_data, and the tables of graph it reads from
-// its dataset. Tables outside the graph in external_data load too, because an
-// external model's bounds query can read another table, as
+// every table in its own external_data, and its dataset's tables in graph.
+// Tables outside the graph in external_data load too, because an external
+// model's bounds query can read another table, as
 // canonical_beacon_block_withdrawal reads canonical_beacon_block.
 func fixtureURLs(testConfig *testdef.TestDefinition, graph []string) map[string]string {
 	urls := make(map[string]string, len(testConfig.ExternalData)+len(graph))

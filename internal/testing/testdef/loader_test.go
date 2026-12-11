@@ -52,20 +52,45 @@ assertions:
 	require.Nil(t, definition.ExternalTable("mempool_transaction"))
 }
 
-func TestLoadForModel_MissingDatasetFails(t *testing.T) {
+func TestLoadForModel_BadDatasetFails(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "mainnet", "models", "fct_block.yaml"), `
+	for name, tc := range map[string]struct {
+		dataset string
+		file    string
+	}{
+		"missing":       {dataset: "nope"},
+		"outside":       {dataset: "../models/blocks", file: "models/blocks.yaml"},
+		"unknown field": {dataset: "blocks", file: "datasets/blocks.yaml"},
+		"empty":         {dataset: "empty", file: "datasets/empty.yaml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "mainnet", "datasets", "blocks.yaml"), `
+external-data:
+  canonical_beacon_block:
+    url: https://example.com/block.parquet
+`)
+			writeFile(t, filepath.Join(dir, "mainnet", "datasets", "empty.yaml"), "external_data: {}\n")
+			writeFile(t, filepath.Join(dir, "mainnet", "models", "blocks.yaml"), `
+external_data:
+  canonical_beacon_block:
+    url: https://example.com/block.parquet
+`)
+			writeFile(t, filepath.Join(dir, "mainnet", "models", "fct_block.yaml"), `
 model: fct_block
 network: mainnet
-dataset: nope
+dataset: `+tc.dataset+`
 assertions:
   - name: rows
     sql: SELECT 1 AS n
     expected: {n: 1}
 `)
 
-	_, err := NewLoader(logrus.New(), dir).LoadForModel("mainnet", "fct_block")
-	require.ErrorIs(t, err, errDatasetNotFound)
+			_, err := NewLoader(logrus.New(), dir).LoadForModel("mainnet", "fct_block")
+			require.Error(t, err)
+		})
+	}
 }

@@ -32,7 +32,7 @@ tests/
 ```
 
 - Each network **MUST** have a file for every model being tested in the models directory.
-- A test can name a dataset (`dataset: clients_blocks`) instead of listing each fixture. It loads the dataset's tables its models read; its own `external_data` entries replace the dataset's. Prefer a dataset when models are compared with each other, so they all see one window.
+- A test can name a dataset (`dataset: clients_blocks`) instead of listing each fixture. It loads the dataset's tables its models read; its own `external_data` entries replace the dataset's and always load. List a table in `external_data` too when only an external model's bounds query reads it, as `canonical_beacon_block_withdrawal` reads `canonical_beacon_block`. Prefer a dataset when models are compared with each other, so they all see one window.
 - `extra_models: [other_model]` runs other models, and their dependencies, in the same databases as the tested model, so assertions can compare their tables.
 
 ### CLI

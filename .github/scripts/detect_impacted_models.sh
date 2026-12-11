@@ -148,9 +148,9 @@ while IFS= read -r file; do
             ;;
         tests/*/datasets/*)
             # Shared datasets: the tests that name them.
+            [[ "$(dirname "$(dirname "$file")")" == "tests/$NETWORK" ]] || continue
             dataset=$(basename "$file" | sed 's/\.[^.]*$//')
-            dataset_dir=$(dirname "$(dirname "$file")")
-            for test_file in $(grep -lE "^dataset:[[:space:]]*['\"]?${dataset}['\"]?[[:space:]]*$" "$REPO_ROOT/$dataset_dir"/models/*.yaml 2>/dev/null); do
+            for test_file in $(grep -lE "^dataset:[[:space:]]*['\"]?${dataset}['\"]?[[:space:]]*(#.*)?$" "$TESTS_DIR"/*.yaml 2>/dev/null); do
                 model=$(basename "$test_file" .yaml)
                 CHANGED_MODELS["$model"]=1
                 CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
@@ -244,6 +244,18 @@ for model_file in "$MODELS_DIR"/transformations/*.sql "$MODELS_DIR"/transformati
             fi
         fi
     done < "$model_file"
+done
+
+# A test's extra_models run with its model, so a change to one impacts the test.
+for test_file in "$TESTS_DIR"/*.yaml; do
+    test_model=$(basename "$test_file" .yaml)
+    for extra in $(awk '
+        /^extra_models:/ { sub(/^extra_models:[[:space:]]*/, ""); gsub(/[][,"\047]/, " "); print; in_list = 1; next }
+        in_list && /^[[:space:]]*-[[:space:]]/ { sub(/^[[:space:]]*-[[:space:]]*/, ""); gsub(/["\047]/, ""); print; next }
+        { in_list = 0 }
+    ' "$test_file"); do
+        REVERSE_DEPS["$extra"]="${REVERSE_DEPS[$extra]:-} $test_model"
+    done
 done
 
 # BFS to find all downstream impacted models
