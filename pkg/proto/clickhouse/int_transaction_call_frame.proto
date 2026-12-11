@@ -45,11 +45,11 @@ message IntTransactionCallFrame {
   google.protobuf.UInt64Value receipt_gas_used = 27;
   // EIP-7623 calldata floor, 21000 + 10 * (zero input bytes + 4 * non-zero input bytes). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before
   google.protobuf.UInt64Value calldata_floor_gas = 28;
-  // Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it
+  // The precompile's own outcome: false when it failed (malformed input, out of gas) or the call failed before it ran. A caller that later reverts does not change it. Not whether a check passed: ecrecover (0x01) and P256VERIFY (0x100) succeed with empty output on an invalid signature, the bn254 (0x08) and BLS12-381 (0x0f) pairings succeed with a zero word when the check fails, and KZG (0x0a) fails on an invalid proof. Set on frames entered by a call into a precompile and on the root frame of a transaction sent straight to one. NULL elsewhere, and for such frames whose trace did not report the call: processed before structlog_agg recorded it, or traced over RPC without stacks
   google.protobuf.BoolValue precompile_success = 29;
-  // Length of the input of the call into the precompile, in bytes. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it
+  // Length of the input of the call into the precompile, in bytes. Set and NULL exactly as precompile_success
   google.protobuf.UInt32Value precompile_input_size = 30;
-  // Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes. NULL for other precompiles and for frames processed before structlog_agg recorded it
+  // The bytes a call into modexp (0x05) reads, as 0x-prefixed hex, stored as sent: the 96 bytes of lengths, then base, exponent and modulus, each capped at 1024 bytes (3168 bytes at most). An input shorter than its lengths is not padded here, so pad it with zeros past its end before reading the modulus. NULL for other precompiles and for frames whose input structlog_agg did not record (processed before it did, or traced over RPC)
   google.protobuf.StringValue precompile_input = 31;
 }
 
@@ -94,11 +94,11 @@ message ListIntTransactionCallFrameRequest {
   NullableUInt64Filter receipt_gas_used = 17;
   // Filter by calldata_floor_gas - EIP-7623 calldata floor, 21000 + 10 * (zero input bytes + 4 * non-zero input bytes). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before (optional)
   NullableUInt64Filter calldata_floor_gas = 18;
-  // Filter by precompile_success - Whether the call into the precompile succeeded: false when the precompile failed (invalid input, out of gas) or the call failed before it ran. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it (optional)
+  // Filter by precompile_success - The precompile's own outcome: false when it failed (malformed input, out of gas) or the call failed before it ran. A caller that later reverts does not change it. Not whether a check passed: ecrecover (0x01) and P256VERIFY (0x100) succeed with empty output on an invalid signature, the bn254 (0x08) and BLS12-381 (0x0f) pairings succeed with a zero word when the check fails, and KZG (0x0a) fails on an invalid proof. Set on frames entered by a call into a precompile and on the root frame of a transaction sent straight to one. NULL elsewhere, and for such frames whose trace did not report the call: processed before structlog_agg recorded it, or traced over RPC without stacks (optional)
   NullableBoolFilter precompile_success = 19;
-  // Filter by precompile_input_size - Length of the input of the call into the precompile, in bytes. Set on frames entered by a call into a precompile, NULL elsewhere and for frames processed before structlog_agg recorded it (optional)
+  // Filter by precompile_input_size - Length of the input of the call into the precompile, in bytes. Set and NULL exactly as precompile_success (optional)
   NullableUInt32Filter precompile_input_size = 20;
-  // Filter by precompile_input - Input of a call into modexp (0x05) as 0x-prefixed hex, at most its first 3168 bytes. NULL for other precompiles and for frames processed before structlog_agg recorded it (optional)
+  // Filter by precompile_input - The bytes a call into modexp (0x05) reads, as 0x-prefixed hex, stored as sent: the 96 bytes of lengths, then base, exponent and modulus, each capped at 1024 bytes (3168 bytes at most). An input shorter than its lengths is not padded here, so pad it with zeros past its end before reading the modulus. NULL for other precompiles and for frames whose input structlog_agg did not record (processed before it did, or traced over RPC) (optional)
   NullableStringFilter precompile_input = 21;
 
   // The maximum number of int_transaction_call_frame to return.

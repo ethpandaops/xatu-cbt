@@ -45,11 +45,11 @@ type IntBlockPrecompileCall struct {
 	FirstTransactionHash string `protobuf:"bytes,18,opt,name=first_transaction_hash,json=firstTransactionHash,proto3" json:"first_transaction_hash,omitempty"`
 	// Gas used by the precompile in those calls
 	Gas uint64 `protobuf:"varint,19,opt,name=gas,proto3" json:"gas,omitempty"`
-	// Number of those calls that failed: the precompile failed (invalid input, out of gas) or the call failed before it ran. NULL when any of them was processed before structlog_agg recorded the outcome
+	// Number of those calls whose precompile failed (malformed input, out of gas) or that failed before it ran. A failed signature or pairing check is not a failed call, except KZG point evaluation (0x0a), which fails on an invalid proof. Calls whose callers later reverted count by their own outcome. NULL when the row is incomplete: any of its calls has no recorded outcome or input size, or is a modexp call with no recorded input (processed before structlog_agg recorded them, or traced over RPC)
 	FailedCallCount *wrapperspb.UInt32Value `protobuf:"bytes,20,opt,name=failed_call_count,json=failedCallCount,proto3" json:"failed_call_count,omitempty"`
-	// Total input of those calls, in bytes. NULL when any of them was processed before structlog_agg recorded the input size
+	// Total input of those calls, in bytes. NULL exactly when failed_call_count is
 	InputBytes *wrapperspb.UInt64Value `protobuf:"bytes,21,opt,name=input_bytes,json=inputBytes,proto3" json:"input_bytes,omitempty"`
-	// Distinct moduli of those calls into modexp (0x05), 0x-prefixed hex as modexp reads them (zero-padded when the input is short), sorted. Empty for other precompiles, for calls whose input structlog_agg did not record (processed before it did, or traced over RPC), and for calls with a base, exponent or modulus length above 1024 bytes
+	// Distinct moduli of those calls into modexp (0x05), failed calls included, 0x-prefixed hex as modexp reads them (zero-padded when the input is short), sorted. Empty for other precompiles. Complete only when failed_call_count is not NULL: otherwise read it as unknown, as it can be empty or partial. Calls with an empty modulus and calls with a base, exponent or modulus length above 1024 bytes add none
 	ModexpModuli []string `protobuf:"bytes,22,rep,name=modexp_moduli,json=modexpModuli,proto3" json:"modexp_moduli,omitempty"`
 }
 
@@ -193,11 +193,11 @@ type ListIntBlockPrecompileCallRequest struct {
 	FirstTransactionHash *StringFilter `protobuf:"bytes,8,opt,name=first_transaction_hash,json=firstTransactionHash,proto3" json:"first_transaction_hash,omitempty"`
 	// Filter by gas - Gas used by the precompile in those calls (optional)
 	Gas *UInt64Filter `protobuf:"bytes,9,opt,name=gas,proto3" json:"gas,omitempty"`
-	// Filter by failed_call_count - Number of those calls that failed: the precompile failed (invalid input, out of gas) or the call failed before it ran. NULL when any of them was processed before structlog_agg recorded the outcome (optional)
+	// Filter by failed_call_count - Number of those calls whose precompile failed (malformed input, out of gas) or that failed before it ran. A failed signature or pairing check is not a failed call, except KZG point evaluation (0x0a), which fails on an invalid proof. Calls whose callers later reverted count by their own outcome. NULL when the row is incomplete: any of its calls has no recorded outcome or input size, or is a modexp call with no recorded input (processed before structlog_agg recorded them, or traced over RPC) (optional)
 	FailedCallCount *NullableUInt32Filter `protobuf:"bytes,10,opt,name=failed_call_count,json=failedCallCount,proto3" json:"failed_call_count,omitempty"`
-	// Filter by input_bytes - Total input of those calls, in bytes. NULL when any of them was processed before structlog_agg recorded the input size (optional)
+	// Filter by input_bytes - Total input of those calls, in bytes. NULL exactly when failed_call_count is (optional)
 	InputBytes *NullableUInt64Filter `protobuf:"bytes,11,opt,name=input_bytes,json=inputBytes,proto3" json:"input_bytes,omitempty"`
-	// Filter by modexp_moduli - Distinct moduli of those calls into modexp (0x05), 0x-prefixed hex as modexp reads them (zero-padded when the input is short), sorted. Empty for other precompiles, for calls whose input structlog_agg did not record (processed before it did, or traced over RPC), and for calls with a base, exponent or modulus length above 1024 bytes (optional)
+	// Filter by modexp_moduli - Distinct moduli of those calls into modexp (0x05), failed calls included, 0x-prefixed hex as modexp reads them (zero-padded when the input is short), sorted. Empty for other precompiles. Complete only when failed_call_count is not NULL: otherwise read it as unknown, as it can be empty or partial. Calls with an empty modulus and calls with a base, exponent or modulus length above 1024 bytes add none (optional)
 	ModexpModuli *ArrayStringFilter `protobuf:"bytes,12,opt,name=modexp_moduli,json=modexpModuli,proto3" json:"modexp_moduli,omitempty"`
 	// The maximum number of int_block_precompile_call to return.
 	// If unspecified, at most 100 items will be returned.
