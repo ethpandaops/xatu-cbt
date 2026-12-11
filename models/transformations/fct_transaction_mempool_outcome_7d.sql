@@ -68,10 +68,13 @@ SELECT throwIf(
 
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
--- hashes first sighted in the anchor window, read from the window's hours alone because
--- an hourly row's first sighting falls within its hour
-anchor_hashes AS (
-    SELECT DISTINCT hash
+-- transactions first sighted in the anchor window, read from the window's hours alone
+-- because an hourly row's first sighting falls within its hour
+anchor_txs AS (
+    SELECT
+        hash,
+        `from`,
+        nonce
     FROM {{ index .dep "{{transformation}}" "int_transaction_mempool_observation_hourly" "helpers" "from" }} FINAL
     WHERE hour_start_date_time BETWEEN toStartOfHour(fromUnixTimestamp({{ .bounds.start }}))
         AND toStartOfHour(fromUnixTimestamp({{ .bounds.end }}))
@@ -103,7 +106,7 @@ anchor_obs AS (
     FROM {{ index .dep "{{transformation}}" "int_transaction_mempool_observation_hourly" "helpers" "from" }} FINAL
     WHERE hour_start_date_time BETWEEN toStartOfHour(fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 7 DAY)
         AND toStartOfHour(fromUnixTimestamp({{ .bounds.end }}) + INTERVAL 7 DAY)
-        AND hash GLOBAL IN (SELECT hash FROM anchor_hashes)
+        AND hash GLOBAL IN (SELECT hash FROM anchor_txs)
 ),
 -- earliest sighting per hash within the anchor window, kept only with no sighting in
 -- the 7 days before it. The sightings before it are exactly those before the range, so
@@ -117,7 +120,8 @@ episodes AS (
     HAVING countIf(first_seen_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})) > 0
         AND maxIf(first_seen_date_time, first_seen_date_time < fromUnixTimestamp({{ .bounds.start }})) < first_seen - INTERVAL 7 DAY
 ),
--- summarise each episode over its 7 day horizon
+-- summarise each episode over its 7 day horizon. episodes is the join's right side, so its
+-- hash table holds one row per episode instead of 14 days of observations.
 horizon AS (
     SELECT
         e.hash AS hash,
@@ -141,13 +145,14 @@ horizon AS (
         argMin(o.blob_hashes, o.first_seen_date_time) AS blob_hashes,
         argMin(o.is_cancel_shape, o.first_seen_date_time) AS is_cancel_shape,
         max(if(o.last_seen_date_time >= e.first_seen + INTERVAL 167 HOUR, 1, 0)) AS in_deadline_hour
-    FROM episodes e
-    GLOBAL INNER JOIN anchor_obs o ON o.hash = e.hash
+    FROM anchor_obs o
+    GLOBAL INNER JOIN episodes e ON e.hash = o.hash
     WHERE o.first_seen_date_time >= e.first_seen
         AND o.first_seen_date_time <= e.first_seen + INTERVAL 7 DAY
     GROUP BY e.hash, e.first_seen
 ),
--- inclusions of the observed nonce groups, wide enough to catch consumption before sighting
+-- inclusions of the anchor transactions' nonce groups, wide enough to catch consumption
+-- before sighting
 incl AS (
     SELECT
         hash,
@@ -160,30 +165,41 @@ incl AS (
     FROM {{ index .dep "{{transformation}}" "fct_transaction_inclusion" "helpers" "from" }} FINAL
     WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 14 DAY
         AND fromUnixTimestamp({{ .bounds.end }}) + INTERVAL 7 DAY
-        AND (`from`, nonce) GLOBAL IN (SELECT `from`, nonce FROM horizon)
+        AND (`from`, nonce) GLOBAL IN (SELECT `from`, nonce FROM anchor_txs)
 ),
--- this hash included within its horizon
-own AS (
+-- each episode with its own earliest inclusion and its nonce group's earliest inclusion,
+-- any hash, within its horizon
+resolved AS (
     SELECT
         h.hash AS hash,
-        min(i.slot_start_date_time) AS islot_time,
-        argMin(i.slot, i.slot_start_date_time) AS islot,
-        argMin(i.block_root, i.slot_start_date_time) AS iroot,
-        argMin(i.position, i.slot_start_date_time) AS ipos
+        any(h.first_seen) AS first_seen,
+        any(h.last_seen) AS last_seen,
+        any(h.sighting_count) AS sighting_count,
+        any(h.peak_hourly_unique_sentries) AS peak_hourly_unique_sentries,
+        any(h.`from`) AS `from`,
+        any(h.`to`) AS `to`,
+        any(h.nonce) AS nonce,
+        any(h.type) AS type,
+        any(h.gas) AS gas,
+        any(h.gas_price) AS gas_price,
+        any(h.gas_tip_cap) AS gas_tip_cap,
+        any(h.gas_fee_cap) AS gas_fee_cap,
+        any(h.value) AS value,
+        any(h.size) AS size,
+        any(h.call_data_size) AS call_data_size,
+        any(h.blob_gas) AS blob_gas,
+        any(h.blob_gas_fee_cap) AS blob_gas_fee_cap,
+        any(h.blob_hashes) AS blob_hashes,
+        any(h.is_cancel_shape) AS is_cancel_shape,
+        any(h.in_deadline_hour) AS in_deadline_hour,
+        minIf(i.slot_start_date_time, i.slot_start_date_time <= h.first_seen + INTERVAL 7 DAY AS in_horizon) AS wslot_time,
+        argMinIf(i.hash, i.slot_start_date_time, in_horizon) AS whash,
+        minIf(i.slot_start_date_time, in_horizon AND i.hash = h.hash AS own_in_horizon) AS islot_time,
+        argMinIf(i.slot, i.slot_start_date_time, own_in_horizon) AS islot,
+        argMinIf(i.block_root, i.slot_start_date_time, own_in_horizon) AS iroot,
+        argMinIf(i.position, i.slot_start_date_time, own_in_horizon) AS ipos
     FROM horizon h
-    GLOBAL INNER JOIN incl i ON i.hash = h.hash
-    WHERE i.slot_start_date_time <= h.first_seen + INTERVAL 7 DAY
-    GROUP BY h.hash
-),
--- earliest inclusion of the nonce group within the horizon, any hash
-winner AS (
-    SELECT
-        h.hash AS hash,
-        argMin(i.hash, i.slot_start_date_time) AS whash,
-        min(i.slot_start_date_time) AS wslot_time
-    FROM horizon h
-    GLOBAL INNER JOIN incl i ON i.`from` = h.`from` AND i.nonce = h.nonce
-    WHERE i.slot_start_date_time <= h.first_seen + INTERVAL 7 DAY
+    GLOBAL LEFT JOIN incl i ON i.`from` = h.`from` AND i.nonce = h.nonce
     GROUP BY h.hash
 ),
 -- relay evidence for including blocks
@@ -197,51 +213,49 @@ mev AS (
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
-    h.first_seen AS first_seen_date_time,
-    h.hash AS hash,
-    h.`from` AS `from`,
-    h.`to` AS `to`,
-    h.nonce AS nonce,
-    h.type AS type,
-    h.gas AS gas,
-    h.gas_price AS gas_price,
-    h.gas_tip_cap AS gas_tip_cap,
-    h.gas_fee_cap AS gas_fee_cap,
-    h.value AS value,
-    h.size AS size,
-    h.call_data_size AS call_data_size,
-    h.blob_gas AS blob_gas,
-    h.blob_gas_fee_cap AS blob_gas_fee_cap,
-    h.blob_hashes AS blob_hashes,
-    h.is_cancel_shape AS is_cancel_shape,
-    h.last_seen AS last_seen_date_time,
-    h.sighting_count AS sighting_count,
-    h.peak_hourly_unique_sentries AS peak_hourly_unique_sentries,
+    r.first_seen AS first_seen_date_time,
+    r.hash AS hash,
+    r.`from` AS `from`,
+    r.`to` AS `to`,
+    r.nonce AS nonce,
+    r.type AS type,
+    r.gas AS gas,
+    r.gas_price AS gas_price,
+    r.gas_tip_cap AS gas_tip_cap,
+    r.gas_fee_cap AS gas_fee_cap,
+    r.value AS value,
+    r.size AS size,
+    r.call_data_size AS call_data_size,
+    r.blob_gas AS blob_gas,
+    r.blob_gas_fee_cap AS blob_gas_fee_cap,
+    r.blob_hashes AS blob_hashes,
+    r.is_cancel_shape AS is_cancel_shape,
+    r.last_seen AS last_seen_date_time,
+    r.sighting_count AS sighting_count,
+    r.peak_hourly_unique_sentries AS peak_hourly_unique_sentries,
     multiIf(
-        o.islot_time IS NOT NULL, 'included',
-        w.wslot_time IS NOT NULL, 'nonce_consumed',
+        r.islot_time IS NOT NULL, 'included',
+        r.wslot_time IS NOT NULL, 'nonce_consumed',
         'unincluded'
     ) AS outcome,
     multiIf(
-        o.islot_time IS NOT NULL, toDateTime64(o.islot_time, 3),
-        w.wslot_time IS NOT NULL, toDateTime64(w.wslot_time, 3),
-        h.first_seen + INTERVAL 7 DAY
+        r.islot_time IS NOT NULL, toDateTime64(r.islot_time, 3),
+        r.wslot_time IS NOT NULL, toDateTime64(r.wslot_time, 3),
+        r.first_seen + INTERVAL 7 DAY
     ) AS resolution_date_time,
-    o.islot AS included_slot,
-    o.islot_time AS included_slot_start_date_time,
-    o.iroot AS included_block_root,
-    o.ipos AS included_position,
-    if(o.islot_time IS NOT NULL,
-        dateDiff('millisecond', h.first_seen, toDateTime64(o.islot_time, 3)),
+    r.islot AS included_slot,
+    r.islot_time AS included_slot_start_date_time,
+    r.iroot AS included_block_root,
+    r.ipos AS included_position,
+    if(r.islot_time IS NOT NULL,
+        dateDiff('millisecond', r.first_seen, toDateTime64(r.islot_time, 3)),
         NULL
     ) AS wait_ms,
-    if(o.islot_time IS NOT NULL, m.block_root IS NOT NULL, NULL) AS included_via_known_relay,
-    if(outcome = 'nonce_consumed', w.whash, NULL) AS winner_hash,
-    if(outcome = 'nonce_consumed', w.wslot_time, NULL) AS winner_slot_start_date_time,
-    ifNull(outcome = 'nonce_consumed' AND w.wslot_time < h.first_seen, 0) AS observed_after_nonce_consumed,
-    if(outcome = 'unincluded', h.in_deadline_hour, 0) AS in_mempool_at_deadline
-FROM horizon h
-GLOBAL LEFT JOIN own o ON o.hash = h.hash
-GLOBAL LEFT JOIN winner w ON w.hash = h.hash
-GLOBAL LEFT JOIN mev m ON m.slot_start_date_time = o.islot_time AND m.block_root = o.iroot
+    if(r.islot_time IS NOT NULL, m.block_root IS NOT NULL, NULL) AS included_via_known_relay,
+    if(outcome = 'nonce_consumed', r.whash, NULL) AS winner_hash,
+    if(outcome = 'nonce_consumed', r.wslot_time, NULL) AS winner_slot_start_date_time,
+    ifNull(outcome = 'nonce_consumed' AND r.wslot_time < r.first_seen, 0) AS observed_after_nonce_consumed,
+    if(outcome = 'unincluded', r.in_deadline_hour, 0) AS in_mempool_at_deadline
+FROM resolved r
+GLOBAL LEFT JOIN mev m ON m.slot_start_date_time = r.islot_time AND m.block_root = r.iroot
 SETTINGS join_use_nulls = 1
