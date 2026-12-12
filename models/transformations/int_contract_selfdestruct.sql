@@ -18,9 +18,9 @@ dependencies:
   - "{{transformation}}.int_contract_creation"
 ---
 -- Tracks SELFDESTRUCT operations with EIP-6780 storage clearing implications.
--- Pre-Shanghai: SELFDESTRUCT always clears all storage slots.
--- Post-Shanghai (EIP-6780): SELFDESTRUCT only clears storage if contract was created in same tx.
--- SHANGHAI_BLOCK_NUMBER = 0 means the chain started in EIP-6780 era (post-Shanghai).
+-- Before Cancun: SELFDESTRUCT always clears all storage slots.
+-- From Cancun (EIP-6780): SELFDESTRUCT only clears storage if contract was created in same tx.
+-- CANCUN_BLOCK_NUMBER = 0 means the chain started in the EIP-6780 era.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH
@@ -158,16 +158,16 @@ SELECT
     s.value_transferred,
     -- ephemeral: true if contract was created and destroyed in same transaction
     (lc.creation_block = s.block_number AND lc.creation_transaction_hash = s.transaction_hash) as ephemeral,
-    -- storage_cleared: pre-Shanghai always true, post-Shanghai only if ephemeral
+    -- storage_cleared: before Cancun always true, from Cancun only if ephemeral
     CASE
-        WHEN {{ default "0" .env.SHANGHAI_BLOCK_NUMBER }} = 0 THEN
+        WHEN {{ default "0" .env.CANCUN_BLOCK_NUMBER }} = 0 THEN
             -- Chain started in EIP-6780 era, only clear if ephemeral
             (lc.creation_block = s.block_number AND lc.creation_transaction_hash = s.transaction_hash)
-        WHEN s.block_number < {{ default "0" .env.SHANGHAI_BLOCK_NUMBER }} THEN
-            -- Pre-Shanghai: always clear storage
+        WHEN s.block_number < {{ default "0" .env.CANCUN_BLOCK_NUMBER }} THEN
+            -- Before Cancun: always clear storage
             true
         ELSE
-            -- Post-Shanghai: only clear if ephemeral
+            -- From Cancun: only clear if ephemeral
             (lc.creation_block = s.block_number AND lc.creation_transaction_hash = s.transaction_hash)
     END as storage_cleared,
     lc.creation_block,

@@ -24,6 +24,7 @@ var (
 	testTimeout       time.Duration
 	testVerbose       bool
 	testCacheDir      string
+	testSchemaCache   string
 	testCacheSize     int64
 	testConcurrency   int
 	testForceRebuild  bool
@@ -85,6 +86,21 @@ Example:
 	SilenceUsage: true,
 }
 
+// testSchemaCmd prepares the template databases without running tests
+var testSchemaCmd = &cobra.Command{
+	Use:   "schema",
+	Short: "Prepare the template databases and their schema snapshots",
+	Long: `Apply the xatu and xatu-cbt migrations to the template databases and save
+schema snapshots to --schema-cache-dir, without running any tests. CI runs this
+on master so pull requests restore the schema instead of replaying migrations.
+
+Example:
+  xatu-cbt test schema --network mainnet`,
+	Args:         cobra.NoArgs,
+	RunE:         runTestSchema,
+	SilenceUsage: true,
+}
+
 // runTestsWithConfig sets up the orchestrator, runs tests, and returns results.
 // The testRunner function is called to execute the actual tests.
 // Output is handled by the orchestrator's internal formatter.
@@ -125,10 +141,12 @@ func runTestsWithConfig(
 func init() {
 	testCmd.AddCommand(testModelsCmd)
 	testCmd.AddCommand(testAllCmd)
+	testCmd.AddCommand(testSchemaCmd)
 	testCmd.PersistentFlags().StringVar(&testNetwork, "network", "mainnet", "Network name (mainnet, sepolia)")
 	testCmd.PersistentFlags().DurationVar(&testTimeout, "timeout", 30*time.Minute, "Test timeout")
 	testCmd.PersistentFlags().BoolVar(&testVerbose, "verbose", false, "Verbose output")
 	testCmd.PersistentFlags().StringVar(&testCacheDir, "cache-dir", getDefaultCacheDir(), "Parquet cache directory")
+	testCmd.PersistentFlags().StringVar(&testSchemaCache, "schema-cache-dir", ".schema_cache", "Directory for schema snapshots that replace replaying migrations (empty disables)")
 	testCmd.PersistentFlags().Int64Var(&testCacheSize, "cache-max-size", 10*1024*1024*1024, "Max cache size in bytes (10GB)")
 	testCmd.PersistentFlags().IntVar(&testConcurrency, "concurrency", 15, "Number of tests to run in parallel (max 15)")
 	testCmd.PersistentFlags().BoolVar(&testForceRebuild, "force-rebuild", false, "Force rebuild of xatu cluster (clear tables and re-run migrations)")
@@ -160,6 +178,15 @@ func runTestAll(cmd *cobra.Command, _ []string) error {
 
 	return runTestsWithConfig(ctx, cmd, 0, func(orchestrator *testing.Orchestrator) ([]*testing.TestResult, error) {
 		return orchestrator.TestAll(ctx, testNetwork, testConcurrency)
+	})
+}
+
+func runTestSchema(cmd *cobra.Command, _ []string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+
+	return runTestsWithConfig(ctx, cmd, 0, func(orchestrator *testing.Orchestrator) ([]*testing.TestResult, error) {
+		return nil, orchestrator.PrepareTemplates(ctx, testNetwork)
 	})
 }
 
@@ -205,6 +232,7 @@ func setupOrchestrator(ctx context.Context, _ *cobra.Command) (*testing.Orchestr
 		xatuClickhouseURL,
 		cbtClickhouseURL,
 		xatuMigrationDir,
+		testSchemaCache,
 		testForceRebuild,
 	)
 	cbtEngine := testing.NewCBTEngine(

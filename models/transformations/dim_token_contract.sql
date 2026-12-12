@@ -43,6 +43,9 @@ chunk_first AS (
         FROM {{ index .dep "{{external}}" "canonical_execution_erc20_transfers" "helpers" "from" }} FINAL
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
           AND meta_network_name = '{{ .env.NETWORK }}'
+          -- EIP-7708 ETH transfer logs come from the system address and share the ERC20 Transfer signature.
+          -- Xatu before v2.2.0 stored them as ERC20 transfers.
+          AND erc20 != '0xfffffffffffffffffffffffffffffffffffffffe'
         UNION ALL
         SELECT erc721 AS contract_address, 'erc721' AS token_standard,
                block_number, transaction_index, log_index

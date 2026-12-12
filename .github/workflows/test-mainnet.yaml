@@ -8,6 +8,10 @@ on:
         required: false
         default: 'master'
         type: string
+concurrency:
+  # A new push supersedes the running suite: free the self-hosted runner.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -23,7 +27,12 @@ jobs:
       - name: Detect impacted models
         id: detect
         run: |
-          IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network mainnet --base origin/${{ github.base_ref || 'master' }})
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # A manual run tests everything, such as against another xatu_ref.
+            IMPACTED=all
+          else
+            IMPACTED=$(./.github/scripts/detect_impacted_models.sh --network mainnet --base origin/${{ github.base_ref || 'master' }})
+          fi
           echo "models=$IMPACTED" >> "$GITHUB_OUTPUT"
           echo "Impacted models: $IMPACTED"
   run-tests:
@@ -56,9 +65,23 @@ jobs:
         run: make build
       - name: Create cache directory
         run: mkdir -p .parquet_cache
+      # Schema snapshots let the harness create the template tables directly and
+      # apply only the migrations added since, instead of replaying all of them.
+      - name: Restore schema snapshots
+        id: schema-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .schema_cache
+          key: schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-${{ hashFiles('migrations/*.up.sql') }}
+          restore-keys: |
+            schema-${{ env.XATU_REF }}-${{ hashFiles('example.env', 'docker-compose.platform.yml', 'go.sum', 'internal/testing/database.go') }}-
       - name: Start infrastructure
         id: start-infra
         run: ./bin/xatu-cbt infra start --xatu-ref "$XATU_REF"
+      # The suite's peak memory decides how many heavy tests can run at once on this runner.
+      - name: Sample memory
+        run: |
+          nohup bash -c 'while true; do free -m | awk "/Mem:/ {print \$2, \$3}"; sleep 5; done' > "$RUNNER_TEMP/memory.log" 2>&1 &
       - name: Run mainnet tests (full suite)
         if: needs.detect.outputs.models == 'all'
         # 2 shards do ~2x the per-test work (ON CLUSTER DDL + distributed inserts +
@@ -68,11 +91,36 @@ jobs:
         # blow the 5m QueryTimeout, while 10-wide loads it fine. DDL pool_size=4 keeps the
         # up-front clone phase fast regardless.
         run: ./bin/xatu-cbt test all --network mainnet --verbose --concurrency 10 --timeout 60m --xatu-ref "$XATU_REF"
+      # A migration no tested model reads: check that the migrations apply.
+      - name: Apply mainnet migrations
+        if: needs.detect.outputs.models == 'schema'
+        run: ./bin/xatu-cbt test schema --network mainnet --xatu-ref "$XATU_REF"
       - name: Run mainnet tests (impacted only)
-        if: needs.detect.outputs.models != 'all'
+        if: needs.detect.outputs.models != 'all' && needs.detect.outputs.models != 'schema'
         run: |
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
           ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network mainnet --verbose --concurrency 10 --xatu-ref "$XATU_REF"
+      - name: Save schema snapshots
+        # Not on cancel: a run cancelled between the xatu and CBT templates would
+        # cache an incomplete set under the exact key, and no later run replaces it.
+        if: >-
+          ${{ !cancelled() && steps.schema-cache.outputs.cache-hit != 'true'
+          && hashFiles('.schema_cache/default.*.json') != ''
+          && hashFiles('.schema_cache/cbt_template.*.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .schema_cache
+          key: ${{ steps.schema-cache.outputs.cache-primary-key }}
+      - name: Report peak memory
+        if: always() && steps.start-infra.outcome != 'skipped'
+        run: |
+          [ -f "$RUNNER_TEMP/memory.log" ] || exit 0
+          {
+            awk '$2 > peak {peak = $2; total = $1} END {printf "Peak memory used: %d of %d MiB\n", peak, total}' "$RUNNER_TEMP/memory.log"
+            if [ -r /sys/fs/cgroup/memory.peak ]; then
+              echo "Runner cgroup peak: $(( $(cat /sys/fs/cgroup/memory.peak) / 1048576 )) MiB, limit: $(cat /sys/fs/cgroup/memory.max)"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop infrastructure
         if: always() && steps.start-infra.outcome != 'skipped'
         run: ./bin/xatu-cbt infra stop

@@ -24,6 +24,11 @@
              drain the clone storm ~4x faster. Prod has no such storm, so it keeps default. -->
         <pool_size>4</pool_size>
     </distributed_ddl>
+    <!-- Remove a dropped table, and its Keeper replica, straight away instead of after
+         8 minutes, so the harness can recreate a table at the same replica path, as
+         a forced rebuild does when it replays the migrations. Covers drops left by
+         older harness builds and other connections. -->
+    <database_atomic_delay_before_drop_table_sec>0</database_atomic_delay_before_drop_table_sec>
     <remote_servers>
         <!-- Refined cluster: 2 shards x 1 replica. Sharding (cross-shard / missing-GLOBAL
              coverage) without the 2nd replica per shard, which doubles ON CLUSTER DDL cost

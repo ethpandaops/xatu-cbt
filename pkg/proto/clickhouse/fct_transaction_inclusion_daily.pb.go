@@ -34,9 +34,9 @@ type FctTransactionInclusionDaily struct {
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
 	// Number of transactions included in canonical blocks this day
 	IncludedCount uint64 `protobuf:"varint,13,opt,name=included_count,json=includedCount,proto3" json:"included_count,omitempty"`
-	// Included transactions whose block matched a known relay payload-delivered record
+	// Included transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS)
 	RelayDeliveredCount uint64 `protobuf:"varint,14,opt,name=relay_delivered_count,json=relayDeliveredCount,proto3" json:"relay_delivered_count,omitempty"`
-	// Included transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built
+	// Included transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it
 	UnknownBuildCount uint64 `protobuf:"varint,15,opt,name=unknown_build_count,json=unknownBuildCount,proto3" json:"unknown_build_count,omitempty"`
 	// Included legacy type 0 transactions
 	Type0Count uint64 `protobuf:"varint,16,opt,name=type0_count,json=type0Count,proto3" json:"type0_count,omitempty"`
@@ -209,9 +209,9 @@ type ListFctTransactionInclusionDailyRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,2,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by included_count - Number of transactions included in canonical blocks this day (optional)
 	IncludedCount *UInt64Filter `protobuf:"bytes,3,opt,name=included_count,json=includedCount,proto3" json:"included_count,omitempty"`
-	// Filter by relay_delivered_count - Included transactions whose block matched a known relay payload-delivered record (optional)
+	// Filter by relay_delivered_count - Included transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS) (optional)
 	RelayDeliveredCount *UInt64Filter `protobuf:"bytes,4,opt,name=relay_delivered_count,json=relayDeliveredCount,proto3" json:"relay_delivered_count,omitempty"`
-	// Filter by unknown_build_count - Included transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built (optional)
+	// Filter by unknown_build_count - Included transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it (optional)
 	UnknownBuildCount *UInt64Filter `protobuf:"bytes,5,opt,name=unknown_build_count,json=unknownBuildCount,proto3" json:"unknown_build_count,omitempty"`
 	// Filter by type0_count - Included legacy type 0 transactions (optional)
 	Type0Count *UInt64Filter `protobuf:"bytes,6,opt,name=type0_count,json=type0Count,proto3" json:"type0_count,omitempty"`

@@ -1,0 +1,35 @@
+model: int_address_eth_withdrawal_by_slot
+network: mainnet
+external_data:
+    # Slots 15,825,706 to 15,825,714 (blocks 26,585,450 to 26,585,458): 144
+    # withdrawals to 11 addresses. canonical_beacon_block supplies the
+    # withdrawal external's bounds. Expected values below were computed from the
+    # parquet files outside ClickHouse.
+    canonical_beacon_block_withdrawal:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/address_eth_balance_canonical_beacon_block_withdrawal.parquet
+        network_column: meta_network_name
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/address_eth_balance_canonical_beacon_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every withdrawal counted once per slot and address, in wei
+      sql: |
+        SELECT
+          count() AS slot_address_rows,
+          uniqExact(address) AS addresses,
+          sum(withdrawal_count) AS withdrawals,
+          toString(sum(amount)) AS total_wei
+        FROM int_address_eth_withdrawal_by_slot FINAL
+      expected:
+        slot_address_rows: 21
+        addresses: 11
+        withdrawals: 144
+        total_wei: "2109692711000000000"
+    - name: Checksummed addresses are lowercased
+      sql: |
+        SELECT sum(withdrawal_count) AS withdrawals, toString(sum(amount)) AS total_wei
+        FROM int_address_eth_withdrawal_by_slot FINAL
+        WHERE address = '0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f'
+      expected:
+        withdrawals: 118
+        total_wei: "1756566611000000000"

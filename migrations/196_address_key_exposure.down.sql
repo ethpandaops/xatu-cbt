@@ -1,0 +1,16 @@
+DROP TABLE IF EXISTS fct_address_key_exposure_transition_daily ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_address_key_exposure_transition_daily_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_address_eth_balance_by_key_exposure_daily ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_address_eth_balance_by_key_exposure_daily_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_address_eth_balance_daily ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_address_eth_balance_daily_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_eth_balance_seed ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_eth_balance_seed_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_eth_balance_daily ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_eth_balance_daily_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS dim_address_irregular_balance ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS dim_address_irregular_balance_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_eth_reward_by_block ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_eth_reward_by_block_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_first_signed ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_address_first_signed_local ON CLUSTER '{cluster}';

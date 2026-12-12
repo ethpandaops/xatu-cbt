@@ -1,38 +1,13 @@
 model: fct_block_proposal_by_entity_daily
 network: mainnet
+dataset: clients_blocks
+# Runs fct_block_proposal_by_client_daily in the same databases, so the
+# assertions below can check both count the same blocks.
+extra_models:
+    - fct_block_proposal_by_client_daily
 external_data:
-    canonical_beacon_block_graffiti:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_canonical_beacon_block_graffiti.parquet
-        network_column: meta_network_name
     ethseer_validator_entity:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_graffiti_ethseer_validator_entity.parquet
-        network_column: meta_network_name
-    canonical_beacon_block:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_canonical_beacon_block.parquet
-        network_column: meta_network_name
-    canonical_beacon_proposer_duty:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_canonical_beacon_proposer_duty.parquet
-        network_column: meta_network_name
-    beacon_api_eth_v1_proposer_duty:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_beacon_api_eth_v1_proposer_duty.parquet
-        network_column: meta_network_name
-    beacon_api_eth_v1_events_block:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_beacon_api_eth_v1_events_block.parquet
-        network_column: meta_network_name
-    beacon_api_eth_v1_events_block_gossip:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_beacon_api_eth_v1_events_block_gossip.parquet
-        network_column: meta_network_name
-    beacon_api_eth_v1_events_head:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_beacon_api_eth_v1_events_head.parquet
-        network_column: meta_network_name
-    libp2p_gossipsub_beacon_block:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_libp2p_gossipsub_beacon_block.parquet
-        network_column: meta_network_name
-    mev_relay_bid_trace:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_mev_relay_bid_trace.parquet
-        network_column: meta_network_name
-    mev_relay_proposer_payload_delivered:
-        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_blocks_mev_relay_proposer_payload_delivered.parquet
         network_column: meta_network_name
 assertions:
     - name: Every proposal counts once
@@ -70,4 +45,31 @@ assertions:
           value: 0
         - type: equals
           column: bad_rows
+          value: 0
+    - name: Entity and client daily tables count the same canonical and MEV blocks each day
+      sql: |
+        SELECT
+          countIf(e.blocks != c.blocks) AS block_mismatch_days,
+          countIf(e.mev_blocks != c.mev_blocks) AS mev_mismatch_days,
+          count() AS days
+        FROM (
+          SELECT day_start_date, sum(block_count) AS blocks, sum(mev_block_count) AS mev_blocks
+          FROM fct_block_proposal_by_entity_daily FINAL
+          GROUP BY day_start_date
+        ) AS e
+        GLOBAL FULL OUTER JOIN (
+          SELECT day_start_date, sum(block_count) AS blocks, sum(mev_block_count) AS mev_blocks
+          FROM fct_block_proposal_by_client_daily FINAL
+          WHERE layer = 'consensus'
+          GROUP BY day_start_date
+        ) AS c USING (day_start_date)
+      assertions:
+        - type: equals
+          column: block_mismatch_days
+          value: 0
+        - type: equals
+          column: mev_mismatch_days
+          value: 0
+        - type: greater_than
+          column: days
           value: 0

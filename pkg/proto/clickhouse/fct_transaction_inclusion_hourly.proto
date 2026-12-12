@@ -17,9 +17,9 @@ message FctTransactionInclusionHourly {
   uint32 hour_start_date_time = 12;
   // Number of transactions included in canonical blocks this hour
   uint64 included_count = 13;
-  // Included transactions whose block matched a known relay payload-delivered record
+  // Included transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS)
   uint64 relay_delivered_count = 14;
-  // Included transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built
+  // Included transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it
   uint64 unknown_build_count = 15;
   // Included legacy type 0 transactions
   uint64 type0_count = 16;
@@ -52,9 +52,9 @@ message ListFctTransactionInclusionHourlyRequest {
   UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
   // Filter by included_count - Number of transactions included in canonical blocks this hour (optional)
   UInt64Filter included_count = 3 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by relay_delivered_count - Included transactions whose block matched a known relay payload-delivered record (optional)
+  // Filter by relay_delivered_count - Included transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS) (optional)
   UInt64Filter relay_delivered_count = 4 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by unknown_build_count - Included transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built (optional)
+  // Filter by unknown_build_count - Included transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it (optional)
   UInt64Filter unknown_build_count = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by type0_count - Included legacy type 0 transactions (optional)
   UInt64Filter type0_count = 6 [(google.api.field_behavior) = OPTIONAL];

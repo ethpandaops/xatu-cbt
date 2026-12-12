@@ -3,12 +3,13 @@ table: int_contract_creation
 type: incremental
 interval:
   type: block
-  max: 1000
+  max: 20000
 fill:
   direction: "tail"
   allow_gap_skipping: false
 schedules:
   forwardfill: "@every 1m"
+  backfill: "@every 10s"
 tags:
   - execution
   - contract

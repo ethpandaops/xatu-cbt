@@ -38,9 +38,9 @@ type FctBlockProposalByClientPairDaily struct {
 	ExecutionClient string `protobuf:"bytes,14,opt,name=execution_client,json=executionClient,proto3" json:"execution_client,omitempty"`
 	// Canonical blocks proposed
 	BlockCount uint32 `protobuf:"varint,15,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
-	// Canonical blocks delivered by an MEV relay, the rest were built locally
+	// Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay
 	MevBlockCount uint32 `protobuf:"varint,16,opt,name=mev_block_count,json=mevBlockCount,proto3" json:"mev_block_count,omitempty"`
-	// Mean relay-reported value of the MEV blocks in ETH, NULL when there were none
+	// Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none
 	AvgMevValueEth *wrapperspb.DoubleValue `protobuf:"bytes,17,opt,name=avg_mev_value_eth,json=avgMevValueEth,proto3" json:"avg_mev_value_eth,omitempty"`
 	// Mean execution gas used per canonical block
 	AvgGasUsed *wrapperspb.DoubleValue `protobuf:"bytes,18,opt,name=avg_gas_used,json=avgGasUsed,proto3" json:"avg_gas_used,omitempty"`
@@ -204,9 +204,9 @@ type ListFctBlockProposalByClientPairDailyRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by block_count - Canonical blocks proposed (optional)
 	BlockCount *UInt32Filter `protobuf:"bytes,5,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
-	// Filter by mev_block_count - Canonical blocks delivered by an MEV relay, the rest were built locally (optional)
+	// Filter by mev_block_count - Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay (optional)
 	MevBlockCount *UInt32Filter `protobuf:"bytes,6,opt,name=mev_block_count,json=mevBlockCount,proto3" json:"mev_block_count,omitempty"`
-	// Filter by avg_mev_value_eth - Mean relay-reported value of the MEV blocks in ETH, NULL when there were none (optional)
+	// Filter by avg_mev_value_eth - Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none (optional)
 	AvgMevValueEth *wrapperspb.DoubleValue `protobuf:"bytes,7,opt,name=avg_mev_value_eth,json=avgMevValueEth,proto3" json:"avg_mev_value_eth,omitempty"`
 	// Filter by avg_gas_used - Mean execution gas used per canonical block (optional)
 	AvgGasUsed *wrapperspb.DoubleValue `protobuf:"bytes,8,opt,name=avg_gas_used,json=avgGasUsed,proto3" json:"avg_gas_used,omitempty"`

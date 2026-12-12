@@ -11,7 +11,7 @@ SELECT
     {{ if .cache.is_incremental_scan }}
       '{{ .cache.previous_min }}' as min,
     {{ else }}
-      toUnixTimestamp(min(event_date_time)) as min,
+      toUnixTimestamp(greatest(min(event_date_time), toDateTime64(0, 3))) as min,
     {{ end }}
     toUnixTimestamp(max(event_date_time)) as max
 FROM {{ .self.helpers.from }}
@@ -25,7 +25,9 @@ WHERE
         {{- $ts = .cache.previous_max -}}
       {{- end -}}
     {{- end }}
+    {{- if ne (toString $ts) "0" }}
     AND event_date_time >= fromUnixTimestamp({{ $ts }})
+    {{- end }}
     {{- if .cache.is_incremental_scan }}
       AND event_date_time <= fromUnixTimestamp({{ $ts }}) + {{ default "100000" .env.EXTERNAL_MODEL_SCAN_SIZE_TIMESTAMP }}
     {{- end }}

@@ -618,7 +618,7 @@ func (o *Orchestrator) executeTestWithDBs(
 		for tableName := range standardURLs {
 			tables = append(tables, tableName)
 
-			if ext, ok := testConfig.ExternalData[tableName]; ok && ext.Optional {
+			if ext := testConfig.ExternalTable(tableName); ext != nil && ext.Optional {
 				optionalTables[tableName] = true
 			}
 		}
@@ -630,7 +630,7 @@ func (o *Orchestrator) executeTestWithDBs(
 	}
 
 	// Step 3: Run transformations (reads extDB, writes cbtDB)
-	if transformErr := o.runTestTransformations(ctx, network, cbtDB, extDB, deps); transformErr != nil {
+	if transformErr := o.runTestTransformations(ctx, network, cbtDB, extDB, deps, testConfig.SkipWait); transformErr != nil {
 		result.Error = transformErr
 		return result
 	}
@@ -692,6 +692,7 @@ func (o *Orchestrator) runTestTransformations(
 	ctx context.Context,
 	network, cbtDB, extDB string,
 	deps *Dependencies,
+	skipWait []string,
 ) error {
 	// Skip for external model tests - no transformations to run
 	if len(deps.TransformationModels) == 0 {
@@ -703,7 +704,7 @@ func (o *Orchestrator) runTestTransformations(
 	allModels = append(allModels, deps.ExternalTables...)
 	allModels = append(allModels, transformationNames...)
 
-	if err := o.cbtEngine.RunTransformations(ctx, network, cbtDB, extDB, allModels, transformationNames); err != nil {
+	if err := o.cbtEngine.RunTransformations(ctx, network, cbtDB, extDB, allModels, transformationNames, skipWait); err != nil {
 		return fmt.Errorf("running transformations: %w", err)
 	}
 
@@ -830,6 +831,11 @@ func extractCloneTableNames(models []*ModelMetadata) []string {
 	}
 
 	return names
+}
+
+// PrepareTemplates creates the template databases that per-test databases are cloned from.
+func (o *Orchestrator) PrepareTemplates(ctx context.Context, network string) error {
+	return o.ensureTemplatesPrepared(ctx, network)
 }
 
 // ensureTemplatesPrepared runs both xatu and xatu-cbt migrations once to create template databases.

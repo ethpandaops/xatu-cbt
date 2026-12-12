@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Execution block to beacon slot, from the EIP-7843 slot_number header field
+message IntExecutionBlockSlot {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block number
+  uint64 block_number = 12;
+  // The execution block hash
+  string block_hash = 13;
+  // The block timestamp
+  int64 block_date_time = 14;
+  // The beacon slot from the block header
+  uint64 slot = 15;
+}
+
+// Request for listing int_execution_block_slot records
+message ListIntExecutionBlockSlotRequest {
+  // Filter by slot - The beacon slot from the block header (PRIMARY KEY - required)
+  UInt64Filter slot = 1;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2;
+  // Filter by block_number - The block number (optional)
+  UInt64Filter block_number = 3;
+  // Filter by block_hash - The execution block hash (optional)
+  StringFilter block_hash = 4;
+  // Filter by block_date_time - The block timestamp (optional)
+  Int64Filter block_date_time = 5;
+
+  // The maximum number of int_execution_block_slot to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 6;
+  // A page token, received from a previous `ListIntExecutionBlockSlot` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 7;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 8;
+}
+
+// Response for listing int_execution_block_slot records
+message ListIntExecutionBlockSlotResponse {
+  // The list of int_execution_block_slot.
+  repeated IntExecutionBlockSlot int_execution_block_slot = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_execution_block_slot record by primary key
+message GetIntExecutionBlockSlotRequest {
+  // The beacon slot from the block header
+  uint64 slot = 1; // Primary key (required)
+}
+
+// Response for getting a single int_execution_block_slot record
+message GetIntExecutionBlockSlotResponse {
+  IntExecutionBlockSlot item = 1;
+}
+
+// Query int_execution_block_slot data
+service IntExecutionBlockSlotService {
+  // List records | Execution block to beacon slot, from the EIP-7843 slot_number header field
+  rpc List(ListIntExecutionBlockSlotRequest) returns (ListIntExecutionBlockSlotResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntExecutionBlockSlotRequest) returns (GetIntExecutionBlockSlotResponse);
+}

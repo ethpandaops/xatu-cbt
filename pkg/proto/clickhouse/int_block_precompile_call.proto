@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Calls to precompiles per block, precompile, execution context and calling code, including calls made inside a transaction. On mainnet from block 23,272,871 only: earlier blocks are missing, not zero
+message IntBlockPrecompileCall {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block number
+  uint64 block_number = 12;
+  // The precompile called, lowercase 0x-prefixed
+  string precompile_address = 13;
+  // The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for calls made by the constructor of a contract-creation transaction that failed
+  string caller_address = 14;
+  // The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. For an EIP-7702 account it is the account, not its delegate. Empty for calls made by the constructor of a contract-creation transaction that failed
+  string code_address = 15;
+  // Number of calls in the block, failed calls included
+  uint32 call_count = 16;
+  // Number of transactions in the block that made those calls
+  uint32 transaction_count = 17;
+  // The first transaction in the block that made such a call
+  string first_transaction_hash = 18;
+  // Gas used by the precompile in those calls
+  uint64 gas = 19;
+}
+
+// Request for listing int_block_precompile_call records
+message ListIntBlockPrecompileCallRequest {
+  // Filter by precompile_address - The precompile called, lowercase 0x-prefixed (PRIMARY KEY - required)
+  StringFilter precompile_address = 1;
+
+  // Filter by caller_address - The execution context that made the call: the first frame up the call tree not entered by DELEGATECALL or CALLCODE. Empty for calls made by the constructor of a contract-creation transaction that failed (ORDER BY column 2 - optional)
+  StringFilter caller_address = 2;
+
+  // Filter by code_address - The contract whose code made the call, the target of the calling frame. Differs from caller_address under DELEGATECALL. For an EIP-7702 account it is the account, not its delegate. Empty for calls made by the constructor of a contract-creation transaction that failed (ORDER BY column 3 - optional)
+  StringFilter code_address = 3;
+
+  // Filter by block_number - The block number (ORDER BY column 4 - optional)
+  UInt64Filter block_number = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by call_count - Number of calls in the block, failed calls included (optional)
+  UInt32Filter call_count = 6;
+  // Filter by transaction_count - Number of transactions in the block that made those calls (optional)
+  UInt32Filter transaction_count = 7;
+  // Filter by first_transaction_hash - The first transaction in the block that made such a call (optional)
+  StringFilter first_transaction_hash = 8;
+  // Filter by gas - Gas used by the precompile in those calls (optional)
+  UInt64Filter gas = 9;
+
+  // The maximum number of int_block_precompile_call to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntBlockPrecompileCall` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_block_precompile_call records
+message ListIntBlockPrecompileCallResponse {
+  // The list of int_block_precompile_call.
+  repeated IntBlockPrecompileCall int_block_precompile_call = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_block_precompile_call record by primary key
+message GetIntBlockPrecompileCallRequest {
+  // The precompile called, lowercase 0x-prefixed
+  string precompile_address = 1; // Primary key (required)
+}
+
+// Response for getting a single int_block_precompile_call record
+message GetIntBlockPrecompileCallResponse {
+  IntBlockPrecompileCall item = 1;
+}
+
+// Query int_block_precompile_call data
+service IntBlockPrecompileCallService {
+  // List records | Calls to precompiles per block, precompile, execution context and calling code, including calls made inside a transaction. On mainnet from block 23,272,871 only: earlier blocks are missing, not zero
+  rpc List(ListIntBlockPrecompileCallRequest) returns (ListIntBlockPrecompileCallResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntBlockPrecompileCallRequest) returns (GetIntBlockPrecompileCallResponse);
+}

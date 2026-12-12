@@ -1,0 +1,38 @@
+model: int_address_eth_balance_last_diff
+network: mainnet
+external_data:
+    # Blocks 26,585,450 to 26,585,458: 5,975 balance diffs across 2,237 addresses.
+    # Expected values below were computed from the parquet files outside ClickHouse.
+    canonical_execution_balance_diffs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/address_eth_balance_canonical_execution_balance_diffs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/address_eth_balance_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per address, holding the to_value of its last diff and that block's time
+      sql: |
+        SELECT
+          count() AS addresses,
+          toString(sum(balance)) AS total_balance,
+          sum(block_number) AS total_block_number,
+          sum(transaction_index) AS total_transaction_index,
+          sum(toUnixTimestamp(block_date_time)) AS total_block_date_time
+        FROM int_address_eth_balance_last_diff FINAL
+      expected:
+        addresses: 2237
+        total_balance: "3480864749900943250928754"
+        total_block_number: 59471661937
+        total_transaction_index: 358012
+        total_block_date_time: 4019290714759
+    # This address both transacts and receives withdrawals in the window.
+    - name: The withdrawal sweeper keeps its one diff
+      sql: |
+        SELECT block_number, toString(block_date_time) AS block_date_time, transaction_index, toString(balance) AS balance
+        FROM int_address_eth_balance_last_diff FINAL
+        WHERE address = '0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f'
+      expected:
+        block_number: 26585453
+        block_date_time: "2026-12-08 12:22:11"
+        transaction_index: 7
+        balance: "17236850449000000000"

@@ -88,7 +88,10 @@ engine_payloads AS (
         meta_client_geo_autonomous_system_number,
         meta_client_geo_autonomous_system_organization
     FROM {{ index .dep "{{external}}" "execution_engine_new_payload" "helpers" "from" }} FINAL
-    WHERE meta_network_name = '{{ .env.NETWORK }}'
+    -- ClickHouse does not move filters to PREWHERE under FINAL, so without it every run decompresses
+    -- all of the network's rows. Both columns are in the sorting key, so filtering before FINAL keeps
+    -- the same rows.
+    PREWHERE meta_network_name = '{{ .env.NETWORK }}'
         -- Filter execution events by the slot time window (with some buffer for timing differences)
         AND event_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) - INTERVAL 1 MINUTE
             AND fromUnixTimestamp({{ .bounds.end }}) + INTERVAL 1 MINUTE

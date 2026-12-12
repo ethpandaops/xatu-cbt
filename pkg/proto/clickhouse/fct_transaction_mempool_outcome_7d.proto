@@ -68,7 +68,7 @@ message FctTransactionMempoolOutcome7d {
   google.protobuf.UInt32Value included_position = 37;
   // Milliseconds from first sighting to the inclusion slot start, when outcome is included. Negative when the transaction was first sighted after its inclusion slot started
   google.protobuf.Int64Value wait_ms = 38;
-  // Whether the including block matched a known relay payload-delivered record, when outcome is included. False is not proof the block was locally built
+  // Whether an external builder built the including block, when outcome is included: a known MEV-Boost relay delivered it before Gloas, and a builder bid won its slot from Gloas on (ePBS). Before Gloas, false is not proof the block was locally built. From Gloas on, false means the proposer built it
   google.protobuf.BoolValue included_via_known_relay = 39;
   // The hash of the transaction that consumed the nonce, when outcome is nonce_consumed
   google.protobuf.StringValue winner_hash = 40;
@@ -140,7 +140,7 @@ message ListFctTransactionMempoolOutcome7dRequest {
   NullableUInt32Filter included_position = 27 [(google.api.field_behavior) = OPTIONAL];
   // Filter by wait_ms - Milliseconds from first sighting to the inclusion slot start, when outcome is included. Negative when the transaction was first sighted after its inclusion slot started (optional)
   NullableInt64Filter wait_ms = 28 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by included_via_known_relay - Whether the including block matched a known relay payload-delivered record, when outcome is included. False is not proof the block was locally built (optional)
+  // Filter by included_via_known_relay - Whether an external builder built the including block, when outcome is included: a known MEV-Boost relay delivered it before Gloas, and a builder bid won its slot from Gloas on (ePBS). Before Gloas, false is not proof the block was locally built. From Gloas on, false means the proposer built it (optional)
   NullableBoolFilter included_via_known_relay = 29 [(google.api.field_behavior) = OPTIONAL];
   // Filter by winner_hash - The hash of the transaction that consumed the nonce, when outcome is nonce_consumed (optional)
   NullableStringFilter winner_hash = 30 [(google.api.field_behavior) = OPTIONAL];

@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// When each address's nonce first rose from zero other than at its own contract creation, which for an account without code is the first time its key signed. Its earliest row is the first time
+message IntAddressFirstSigned {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Address, lowercase 0x-prefixed
+  string address = 12;
+  // Block the address's nonce rose from zero in, where no contract was created at it. For an account without code its key signed a transaction or an EIP-7702 authorization there
+  uint32 block_number = 13;
+}
+
+// Request for listing int_address_first_signed records
+message ListIntAddressFirstSignedRequest {
+  // Filter by address - Address, lowercase 0x-prefixed (PRIMARY KEY - required unless using alternatives: block_number)
+  StringFilter address = 1;
+
+  // Filter by block_number - Block the address's nonce rose from zero in, where no contract was created at it. For an account without code its key signed a transaction or an EIP-7702 authorization there (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+
+  // The maximum number of int_address_first_signed to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntAddressFirstSigned` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_address_first_signed records
+message ListIntAddressFirstSignedResponse {
+  // The list of int_address_first_signed.
+  repeated IntAddressFirstSigned int_address_first_signed = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_address_first_signed record by primary key
+message GetIntAddressFirstSignedRequest {
+  // Address, lowercase 0x-prefixed
+  string address = 1; // Primary key (required)
+}
+
+// Response for getting a single int_address_first_signed record
+message GetIntAddressFirstSignedResponse {
+  IntAddressFirstSigned item = 1;
+}
+
+// Query int_address_first_signed data
+service IntAddressFirstSignedService {
+  // List records | When each address's nonce first rose from zero other than at its own contract creation, which for an account without code is the first time its key signed. Its earliest row is the first time
+  rpc List(ListIntAddressFirstSignedRequest) returns (ListIntAddressFirstSignedResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntAddressFirstSignedRequest) returns (GetIntAddressFirstSignedResponse);
+}

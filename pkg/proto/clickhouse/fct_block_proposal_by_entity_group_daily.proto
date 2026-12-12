@@ -22,9 +22,9 @@ message FctBlockProposalByEntityGroupDaily {
   uint32 entity_count = 14;
   // Canonical blocks proposed
   uint32 block_count = 15;
-  // Canonical blocks delivered by an MEV relay, the rest were built locally
+  // Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay
   uint32 mev_block_count = 16;
-  // Mean relay-reported value of the MEV blocks in ETH, NULL when there were none
+  // Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none
   google.protobuf.DoubleValue avg_mev_value_eth = 17;
   // Blocks proposed that did not make the finalized chain
   uint32 orphaned_block_count = 18;
@@ -46,9 +46,9 @@ message ListFctBlockProposalByEntityGroupDailyRequest {
   UInt32Filter entity_count = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_count - Canonical blocks proposed (optional)
   UInt32Filter block_count = 5 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by mev_block_count - Canonical blocks delivered by an MEV relay, the rest were built locally (optional)
+  // Filter by mev_block_count - Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay (optional)
   UInt32Filter mev_block_count = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by avg_mev_value_eth - Mean relay-reported value of the MEV blocks in ETH, NULL when there were none (optional)
+  // Filter by avg_mev_value_eth - Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none (optional)
   google.protobuf.DoubleValue avg_mev_value_eth = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by orphaned_block_count - Blocks proposed that did not make the finalized chain (optional)
   UInt32Filter orphaned_block_count = 8 [(google.api.field_behavior) = OPTIONAL];

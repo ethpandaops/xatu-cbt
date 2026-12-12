@@ -24,9 +24,9 @@ message FctTransactionMempoolOutcomeHourly {
   uint64 nonce_consumed_count = 15;
   // Observed transactions with no inclusion of their nonce within 7 days
   uint64 unincluded_count = 16;
-  // Included observed transactions whose block matched a known relay payload-delivered record
+  // Included observed transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS)
   uint64 included_relay_delivered_count = 17;
-  // Included observed transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built
+  // Included observed transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it
   uint64 included_unknown_build_count = 18;
   // Unincluded transactions with a sighting in the final hour before the 7 day deadline
   uint64 in_mempool_at_deadline_count = 19;
@@ -77,9 +77,9 @@ message ListFctTransactionMempoolOutcomeHourlyRequest {
   UInt64Filter nonce_consumed_count = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by unincluded_count - Observed transactions with no inclusion of their nonce within 7 days (optional)
   UInt64Filter unincluded_count = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by included_relay_delivered_count - Included observed transactions whose block matched a known relay payload-delivered record (optional)
+  // Filter by included_relay_delivered_count - Included observed transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS) (optional)
   UInt64Filter included_relay_delivered_count = 7 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by included_unknown_build_count - Included observed transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built (optional)
+  // Filter by included_unknown_build_count - Included observed transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it (optional)
   UInt64Filter included_unknown_build_count = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by in_mempool_at_deadline_count - Unincluded transactions with a sighting in the final hour before the 7 day deadline (optional)
   UInt64Filter in_mempool_at_deadline_count = 9 [(google.api.field_behavior) = OPTIONAL];

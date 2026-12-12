@@ -37,9 +37,9 @@ type FctBlockProposalByEntityDaily struct {
 	Entity string `protobuf:"bytes,13,opt,name=entity,proto3" json:"entity,omitempty"`
 	// Canonical blocks proposed
 	BlockCount uint32 `protobuf:"varint,14,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
-	// Canonical blocks delivered by an MEV relay, the rest were built locally
+	// Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay
 	MevBlockCount uint32 `protobuf:"varint,15,opt,name=mev_block_count,json=mevBlockCount,proto3" json:"mev_block_count,omitempty"`
-	// Mean relay-reported value of the MEV blocks in ETH, NULL when there were none
+	// Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none
 	AvgMevValueEth *wrapperspb.DoubleValue `protobuf:"bytes,16,opt,name=avg_mev_value_eth,json=avgMevValueEth,proto3" json:"avg_mev_value_eth,omitempty"`
 	// Blocks proposed that did not make the finalized chain
 	OrphanedBlockCount uint32 `protobuf:"varint,17,opt,name=orphaned_block_count,json=orphanedBlockCount,proto3" json:"orphaned_block_count,omitempty"`
@@ -149,9 +149,9 @@ type ListFctBlockProposalByEntityDailyRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,3,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by block_count - Canonical blocks proposed (optional)
 	BlockCount *UInt32Filter `protobuf:"bytes,4,opt,name=block_count,json=blockCount,proto3" json:"block_count,omitempty"`
-	// Filter by mev_block_count - Canonical blocks delivered by an MEV relay, the rest were built locally (optional)
+	// Filter by mev_block_count - Canonical blocks an external builder built: delivered by an MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS). The rest were built by the proposer, or before Gloas by no known relay (optional)
 	MevBlockCount *UInt32Filter `protobuf:"bytes,5,opt,name=mev_block_count,json=mevBlockCount,proto3" json:"mev_block_count,omitempty"`
-	// Filter by avg_mev_value_eth - Mean relay-reported value of the MEV blocks in ETH, NULL when there were none (optional)
+	// Filter by avg_mev_value_eth - Mean value of the externally built blocks in ETH: the relay-reported value before Gloas, the winning bid plus its trusted execution payment from Gloas on. NULL when there were none (optional)
 	AvgMevValueEth *wrapperspb.DoubleValue `protobuf:"bytes,6,opt,name=avg_mev_value_eth,json=avgMevValueEth,proto3" json:"avg_mev_value_eth,omitempty"`
 	// Filter by orphaned_block_count - Blocks proposed that did not make the finalized chain (optional)
 	OrphanedBlockCount *UInt32Filter `protobuf:"bytes,7,opt,name=orphaned_block_count,json=orphanedBlockCount,proto3" json:"orphaned_block_count,omitempty"`

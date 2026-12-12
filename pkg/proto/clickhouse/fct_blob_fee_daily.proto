@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Daily blob fees paid, against execution fees, fee-cap headroom and the EIP-7918 reserve price
+message FctBlobFeeDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // Blocks with blob transactions
+  uint32 block_count = 13;
+  // Blocks with blob transactions whose blob base fee was below the EIP-7918 reserve price
+  uint32 below_reserve_block_count = 14;
+  // Blob transactions
+  uint32 blob_transaction_count = 15;
+  // Blobs
+  uint64 blob_count = 16;
+  // Distinct blob senders
+  uint32 sender_count = 17;
+  // Lowest blob gas price paid, in wei
+  uint64 min_blob_gas_price = 18;
+  // Median blob gas price paid per transaction, in wei
+  uint64 p50_blob_gas_price = 19;
+  // 95th percentile blob gas price paid per transaction, in wei
+  uint64 p95_blob_gas_price = 20;
+  // Highest blob gas price paid, in wei
+  uint64 max_blob_gas_price = 21;
+  // Blob fees paid, in wei
+  string blob_fee = 22;
+  // Execution fees the blob transactions paid, in wei
+  string execution_fee = 23;
+  // Median max_fee_per_blob_gas / blob_gas_price
+  google.protobuf.DoubleValue p50_fee_cap_headroom = 24;
+  // 5th percentile max_fee_per_blob_gas / blob_gas_price
+  google.protobuf.DoubleValue p05_fee_cap_headroom = 25;
+}
+
+// Request for listing fct_blob_fee_daily records
+message ListFctBlobFeeDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_count - Blocks with blob transactions (optional)
+  UInt32Filter block_count = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by below_reserve_block_count - Blocks with blob transactions whose blob base fee was below the EIP-7918 reserve price (optional)
+  UInt32Filter below_reserve_block_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by blob_transaction_count - Blob transactions (optional)
+  UInt32Filter blob_transaction_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by blob_count - Blobs (optional)
+  UInt64Filter blob_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by sender_count - Distinct blob senders (optional)
+  UInt32Filter sender_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by min_blob_gas_price - Lowest blob gas price paid, in wei (optional)
+  UInt64Filter min_blob_gas_price = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_blob_gas_price - Median blob gas price paid per transaction, in wei (optional)
+  UInt64Filter p50_blob_gas_price = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p95_blob_gas_price - 95th percentile blob gas price paid per transaction, in wei (optional)
+  UInt64Filter p95_blob_gas_price = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_blob_gas_price - Highest blob gas price paid, in wei (optional)
+  UInt64Filter max_blob_gas_price = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by blob_fee - Blob fees paid, in wei (optional)
+  StringFilter blob_fee = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by execution_fee - Execution fees the blob transactions paid, in wei (optional)
+  StringFilter execution_fee = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_fee_cap_headroom - Median max_fee_per_blob_gas / blob_gas_price (optional)
+  google.protobuf.DoubleValue p50_fee_cap_headroom = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p05_fee_cap_headroom - 5th percentile max_fee_per_blob_gas / blob_gas_price (optional)
+  google.protobuf.DoubleValue p05_fee_cap_headroom = 15 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_blob_fee_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 16 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctBlobFeeDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 17 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 18 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_blob_fee_daily records
+message ListFctBlobFeeDailyResponse {
+  // The list of fct_blob_fee_daily.
+  repeated FctBlobFeeDaily fct_blob_fee_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_blob_fee_daily record by primary key
+message GetFctBlobFeeDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_blob_fee_daily record
+message GetFctBlobFeeDailyResponse {
+  FctBlobFeeDaily item = 1;
+}
+
+// Query fct_blob_fee_daily data
+service FctBlobFeeDailyService {
+  // List records | Daily blob fees paid, against execution fees, fee-cap headroom and the EIP-7918 reserve price
+  rpc List(ListFctBlobFeeDailyRequest) returns (ListFctBlobFeeDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_blob_fee_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctBlobFeeDailyRequest) returns (GetFctBlobFeeDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_blob_fee_daily/{day_start_date}"
+    };
+  }
+}

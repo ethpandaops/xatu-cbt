@@ -15,9 +15,11 @@ WITH
     -- latest nonzero block number
     (SELECT max(block_number) AS block_number FROM `{{ .self.database }}`.`{{ .self.table }}` FINAL) AS latest_block_number,
 
-    -- earliest block number
+    -- earliest block number. ClickHouse evaluates this on every run even when latest_block_number is set.
+    -- Without FINAL it is answered from part metadata instead of a scan of the whole table, and FINAL
+    -- cannot change a min().
     (SELECT min(block_number)
-     FROM {{ index .dep "{{external}}" "execution_transaction" "helpers" "from" }} FINAL
+     FROM {{ index .dep "{{external}}" "execution_transaction" "helpers" "from" }}
      WHERE meta_network_name = '{{ .env.NETWORK }}'
     ) AS earliest_block_number,
 

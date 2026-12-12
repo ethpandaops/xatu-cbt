@@ -35,6 +35,7 @@ type DatabaseManager struct {
 	xatuConnStr      string
 	cbtConnStr       string
 	xatuMigrationDir string
+	schemaCacheDir   string
 	forceRebuild     bool
 	log              logrus.FieldLogger
 	config           *TestConfig
@@ -51,6 +52,7 @@ func NewDatabaseManager(
 	xatuConnStr,
 	cbtConnStr,
 	xatuMigrationDir string,
+	schemaCacheDir string,
 	forceRebuild bool,
 ) *DatabaseManager {
 	if cfg == nil {
@@ -61,6 +63,7 @@ func NewDatabaseManager(
 		xatuConnStr:      xatuConnStr,
 		cbtConnStr:       cbtConnStr,
 		xatuMigrationDir: xatuMigrationDir,
+		schemaCacheDir:   schemaCacheDir,
 		forceRebuild:     forceRebuild,
 		log:              log.WithField("component", "database_manager"),
 		config:           cfg,
@@ -514,7 +517,7 @@ func (m *DatabaseManager) DropDatabase(ctx context.Context, dbName string) error
 		"database": dbName,
 	})
 
-	dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s", dbName, config.CBTClusterName)
+	dropSQL := fmt.Sprintf("DROP DATABASE IF EXISTS `%s` ON CLUSTER %s SYNC", dbName, config.CBTClusterName)
 
 	queryCtx, cancel := context.WithTimeout(ctx, m.config.QueryTimeout)
 	defer cancel()
@@ -1111,13 +1114,17 @@ func (m *DatabaseManager) loadParquetFile(ctx context.Context, database, tableNa
 	localTableName := tableName + "_local"
 	// canonical_execution_traces carries large blob columns (action_init/action_input); a
 	// single read block briefly needs ~2GB on the read stage, which tripped the old 2GB
-	// max_memory_usage (code 241). Raising the ceiling to 3GB fixes that on its own. Keep the
-	// parquet read block at 8k rows: shrinking it lowers peak memory but slows large loads
-	// (libp2p_gossipsub_beacon_attestation) enough to blow the 5m QueryTimeout.
+	// max_memory_usage (code 241), and up to 2.8GB under a full suite's load, so the ceiling
+	// is 4GB. Keep the parquet read block at 8k rows: shrinking it lowers peak memory but
+	// slows large loads (libp2p_gossipsub_beacon_attestation) enough to blow the 5m
+	// QueryTimeout.
 	// - max_insert_block_size: flush every 10k rows (smaller batches)
 	// - min_insert_block_size_bytes: flush when buffer hits 10MB
 	// - input_format_parquet_max_block_size: read parquet in 8k row chunks
-	// - max_memory_usage: 3GB ceiling (was 2GB)
+	// - max_memory_usage: 4GB ceiling
+	// - input_format_parquet_memory_high_watermark: let the parquet reader buffer 256MB
+	//   instead of its 4GB default; at the default each load held about 1.2GB, so the
+	//   ~20 loads a full suite runs at once were most of its peak memory
 	insertSQL := fmt.Sprintf( //nolint:gosec // G201: Safe SQL with controlled identifiers and file path
 		`INSERT INTO "%s"."%s"
 		 SELECT * FROM file('%s', Parquet)
@@ -1125,7 +1132,8 @@ func (m *DatabaseManager) loadParquetFile(ctx context.Context, database, tableNa
 		   max_insert_block_size = 10000,
 		   min_insert_block_size_bytes = 10485760,
 		   input_format_parquet_max_block_size = 8192,
-		   max_memory_usage = 3000000000`,
+		   max_memory_usage = 4000000000,
+		   input_format_parquet_memory_high_watermark = 268435456`,
 		database, localTableName, filePath,
 	)
 
@@ -1153,73 +1161,25 @@ func (m *DatabaseManager) generateDatabaseName(network, spec string) string {
 	return fmt.Sprintf("test_%s_%s_%s_%s", network, spec, timestamp, randomSuffix)
 }
 
-// runMigrations executes all pending migrations for a database.
 // runXatuSetMigrations applies a single database-agnostic xatu migration set to
 // its target database on the xatu cluster, tracked in schema_migrations_<set>.
 // The set SQL is applied verbatim (no templating): xatu's migrations resolve the
 // database via the connection, not via qualified table names.
 func (m *DatabaseManager) runXatuSetMigrations(ctx context.Context, set config.XatuMigrationSet) error {
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	default:
-	}
-
 	setDir := filepath.Join(m.xatuMigrationDir, set.Name)
 	if _, statErr := os.Stat(setDir); statErr != nil {
 		return fmt.Errorf("xatu migration set %q not found at %s (xatu ref may predate the per-set layout): %w",
 			set.Name, setDir, statErr)
 	}
 
-	sourceFS, err := loadVerbatimMigrationFS(setDir)
-	if err != nil {
-		return fmt.Errorf("loading %s migrations: %w", set.Name, err)
-	}
-
-	sourceDriver, err := iofs.New(sourceFS, ".")
-	if err != nil {
-		return fmt.Errorf("creating source driver: %w", err)
-	}
-
-	// Scope the migration connection to the target database so unqualified DDL
-	// lands in set.Database rather than the connection's default database.
-	conn, err := openDatabaseConn(m.xatuConnStr, set.Database)
-	if err != nil {
-		return fmt.Errorf("opening migration connection for %s: %w", set.Database, err)
-	}
-	defer func() { _ = conn.Close() }()
-
-	dbDriver, err := clickhouse.WithInstance(conn, &clickhouse.Config{
-		DatabaseName:          set.Database,
-		MigrationsTable:       fmt.Sprintf("%s%s", config.SchemaMigrationsPrefix, set.Name),
-		MultiStatementEnabled: true,
-		MultiStatementMaxSize: 1024 * 1024,
+	return m.migrateDatabase(ctx, &migrationTarget{
+		conn:            m.xatuConn,
+		cluster:         config.XatuClusterName,
+		connStr:         m.xatuConnStr,
+		database:        set.Database,
+		migrationsTable: fmt.Sprintf("%s%s", config.SchemaMigrationsPrefix, set.Name),
+		dir:             setDir,
 	})
-	if err != nil {
-		return fmt.Errorf("creating clickhouse driver: %w", err)
-	}
-
-	mig, err := migrate.NewWithInstance("iofs", sourceDriver, set.Database, dbDriver)
-	if err != nil {
-		return fmt.Errorf("creating migrate instance: %w", err)
-	}
-
-	done := make(chan error, 1)
-	go func() {
-		if upErr := mig.Up(); upErr != nil && !errors.Is(upErr, migrate.ErrNoChange) {
-			done <- fmt.Errorf("running migrations: %w", upErr)
-
-			return
-		}
-		done <- nil
-	}()
-
-	select {
-	case <-ctx.Done():
-		return fmt.Errorf("migration canceled: %w", ctx.Err())
-	case err := <-done:
-		return err
-	}
 }
 
 // loadVerbatimMigrationFS loads .sql migration files from dir into an in-memory
@@ -1255,11 +1215,11 @@ func loadVerbatimMigrationFS(dir string) (fs.FS, error) {
 	return filesystem, nil
 }
 
-// openDatabaseConn opens a ClickHouse connection whose session database is set
+// openDatabaseConn opens a migration connection whose session database is set
 // to dbName, by overriding the path of the base connection string. Migrations
 // run with unqualified DDL, so they must execute against the target database.
 func openDatabaseConn(connStr, dbName string) (*sql.DB, error) {
-	dsn, err := scopedDSN(connStr, dbName)
+	dsn, err := migrationDSN(connStr, dbName)
 	if err != nil {
 		return nil, err
 	}
@@ -1272,9 +1232,18 @@ func openDatabaseConn(connStr, dbName string) (*sql.DB, error) {
 	return conn, nil
 }
 
-// scopedDSN returns connStr with its path overridden to dbName, so a connection
-// opened from it uses dbName as the session database.
-func scopedDSN(connStr, dbName string) (string, error) {
+// migrationDSN returns connStr with its path overridden to dbName, so a
+// connection opened from it uses dbName as the session database.
+//
+// Some migrations drop a Replicated table without SYNC, such as 080 dropping
+// int_address_last_access_local. In an Atomic database that drop is deferred
+// (database_atomic_delay_before_drop_table_sec, 8 minutes by default) and the
+// table's Keeper replica stays registered until then, so replaying the
+// migration that creates the table fails with REPLICA_ALREADY_EXISTS.
+// database_atomic_wait_for_drop_and_detach_synchronously makes every drop
+// finish before it returns, including on the other hosts of an ON CLUSTER
+// query.
+func migrationDSN(connStr, dbName string) (string, error) {
 	parsed, err := url.Parse(connStr)
 	if err != nil {
 		return "", fmt.Errorf("parsing connection string: %w", err)
@@ -1282,27 +1251,55 @@ func scopedDSN(connStr, dbName string) (string, error) {
 
 	parsed.Path = "/" + dbName
 
+	query := parsed.Query()
+	query.Set("database_atomic_wait_for_drop_and_detach_synchronously", "1")
+	parsed.RawQuery = query.Encode()
+
 	return parsed.String(), nil
 }
 
+// runMigrations executes all pending migrations for a database on the CBT cluster.
 func (m *DatabaseManager) runMigrations(
 	ctx context.Context,
 	connStr,
 	dbName,
 	migrationDir string,
 ) error {
+	return m.migrateDatabase(ctx, &migrationTarget{
+		conn:            m.cbtConn,
+		cluster:         config.CBTClusterName,
+		connStr:         connStr,
+		database:        dbName,
+		migrationsTable: fmt.Sprintf("%s%s", config.SchemaMigrationsPrefix, dbName),
+		dir:             migrationDir,
+	})
+}
+
+// migrationTarget is a database built by a directory of migrations.
+type migrationTarget struct {
+	conn            *sql.DB
+	cluster         string
+	connStr         string
+	database        string
+	migrationsTable string
+	dir             string
+}
+
+// migrateDatabase applies the pending migrations in target.dir to target.database.
+func (m *DatabaseManager) migrateDatabase(ctx context.Context, target *migrationTarget) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
 	default:
 	}
 
-	sourceFS, err := loadVerbatimMigrationFS(migrationDir)
+	sourceFS, err := loadVerbatimMigrationFS(target.dir)
 	if err != nil {
 		return fmt.Errorf("loading migrations: %w", err)
 	}
 
-	m.log.WithField("database", dbName).Debug("running migrations, please wait")
+	log := m.log.WithField("database", target.database)
+	log.Debug("running migrations, please wait")
 
 	sourceDriver, err := iofs.New(sourceFS, ".")
 	if err != nil {
@@ -1311,18 +1308,17 @@ func (m *DatabaseManager) runMigrations(
 
 	// Scope the migration connection to the target database. Migrations use
 	// unqualified table names and Distributed(currentDatabase(), ...), so they
-	// must run with dbName as the session database; otherwise the tables are
-	// created in the connection's default database rather than dbName.
-	conn, err := openDatabaseConn(connStr, dbName)
+	// must run with the target as the session database; otherwise the tables are
+	// created in the connection's default database.
+	conn, err := openDatabaseConn(target.connStr, target.database)
 	if err != nil {
-		return fmt.Errorf("opening migration connection for %s: %w", dbName, err)
+		return fmt.Errorf("opening migration connection for %s: %w", target.database, err)
 	}
 	defer func() { _ = conn.Close() }()
 
-	migrationsTableName := fmt.Sprintf("schema_migrations_%s", dbName)
 	dbDriver, err := clickhouse.WithInstance(conn, &clickhouse.Config{
-		DatabaseName:          dbName,
-		MigrationsTable:       migrationsTableName,
+		DatabaseName:          target.database,
+		MigrationsTable:       target.migrationsTable,
 		MultiStatementEnabled: true,
 		MultiStatementMaxSize: 1024 * 1024,
 	})
@@ -1330,15 +1326,48 @@ func (m *DatabaseManager) runMigrations(
 		return fmt.Errorf("creating clickhouse driver: %w", err)
 	}
 
-	mig, err := migrate.NewWithInstance("iofs", sourceDriver, dbName, dbDriver)
+	mig, err := migrate.NewWithInstance("iofs", sourceDriver, target.database, dbDriver)
 	if err != nil {
 		return fmt.Errorf("creating migrate instance: %w", err)
 	}
 
+	ids, err := migrationIDs(target.dir)
+	if err != nil {
+		return err
+	}
+
+	// Snapshots are only restored into, and saved from, a database built from
+	// nothing here: one that already had migrations may hold tables from
+	// different versions of them.
+	_, _, versionErr := mig.Version()
+	fresh := m.schemaCacheDir != "" && errors.Is(versionErr, migrate.ErrNilVersion)
+
+	if fresh && !m.forceRebuild {
+		if err := m.restoreFreshDatabase(ctx, log, mig, target, ids); err != nil {
+			return err
+		}
+	}
+
+	if err := runMigrationsUp(ctx, mig); err != nil {
+		return err
+	}
+
+	if fresh {
+		if err := m.saveSchemaSnapshot(ctx, log, target, ids); err != nil {
+			log.WithError(err).Warn("failed to save schema snapshot")
+		}
+	}
+
+	return nil
+}
+
+// runMigrationsUp applies every pending migration, returning early when ctx ends.
+func runMigrationsUp(ctx context.Context, mig *migrate.Migrate) error {
 	done := make(chan error, 1)
 	go func() {
-		if err := mig.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
-			done <- fmt.Errorf("running migrations: %w", err)
+		if upErr := mig.Up(); upErr != nil && !errors.Is(upErr, migrate.ErrNoChange) {
+			done <- fmt.Errorf("running migrations: %w", upErr)
+
 			return
 		}
 		done <- nil
@@ -1348,12 +1377,8 @@ func (m *DatabaseManager) runMigrations(
 	case <-ctx.Done():
 		return fmt.Errorf("migration canceled: %w", ctx.Err())
 	case err := <-done:
-		if err != nil {
-			return err
-		}
+		return err
 	}
-
-	return nil
 }
 
 // displayHostnameValidationError displays a big red warning box when hostname validation fails

@@ -1,0 +1,7 @@
+table: dim_address_irregular_balance
+type: scheduled
+schedule: "@every 24h"
+tags:
+  - execution
+  - balance
+exec: "python3 ${MODELS_SCRIPTS_PATH:-/models/scripts}/dim_address_irregular_balance.py"

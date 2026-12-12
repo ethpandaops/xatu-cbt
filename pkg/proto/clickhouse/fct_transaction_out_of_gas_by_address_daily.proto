@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Daily failed and out-of-gas transactions per recipient address, for addresses with a failed transaction that day
+message FctTransactionOutOfGasByAddressDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // The transaction recipient, lower-case hex, empty for a contract creation
+  string to_address = 13;
+  // Transactions sent to the address
+  uint32 transaction_count = 14;
+  // Transactions sent to the address that failed
+  uint32 failed_count = 15;
+  // Failed transactions that used at least 98% of their gas limit
+  uint32 out_of_gas_count = 16;
+  // Distinct senders
+  uint32 sender_count = 17;
+  // Distinct senders of out-of-gas transactions
+  uint32 out_of_gas_sender_count = 18;
+  // Transactions with a gas limit of exactly 21,000
+  uint32 gas_limit_21000_count = 19;
+  // Transactions with a gas limit of exactly 21,000 that failed
+  uint32 gas_limit_21000_failed_count = 20;
+}
+
+// Request for listing fct_transaction_out_of_gas_by_address_daily records
+message ListFctTransactionOutOfGasByAddressDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by to_address - The transaction recipient, lower-case hex, empty for a contract creation (ORDER BY column 2 - optional)
+  StringFilter to_address = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transaction_count - Transactions sent to the address (optional)
+  UInt32Filter transaction_count = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by failed_count - Transactions sent to the address that failed (optional)
+  UInt32Filter failed_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by out_of_gas_count - Failed transactions that used at least 98% of their gas limit (optional)
+  UInt32Filter out_of_gas_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by sender_count - Distinct senders (optional)
+  UInt32Filter sender_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by out_of_gas_sender_count - Distinct senders of out-of-gas transactions (optional)
+  UInt32Filter out_of_gas_sender_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas_limit_21000_count - Transactions with a gas limit of exactly 21,000 (optional)
+  UInt32Filter gas_limit_21000_count = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas_limit_21000_failed_count - Transactions with a gas limit of exactly 21,000 that failed (optional)
+  UInt32Filter gas_limit_21000_failed_count = 10 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_transaction_out_of_gas_by_address_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 11 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctTransactionOutOfGasByAddressDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 12 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 13 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_transaction_out_of_gas_by_address_daily records
+message ListFctTransactionOutOfGasByAddressDailyResponse {
+  // The list of fct_transaction_out_of_gas_by_address_daily.
+  repeated FctTransactionOutOfGasByAddressDaily fct_transaction_out_of_gas_by_address_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_transaction_out_of_gas_by_address_daily record by primary key
+message GetFctTransactionOutOfGasByAddressDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_transaction_out_of_gas_by_address_daily record
+message GetFctTransactionOutOfGasByAddressDailyResponse {
+  FctTransactionOutOfGasByAddressDaily item = 1;
+}
+
+// Query fct_transaction_out_of_gas_by_address_daily data
+service FctTransactionOutOfGasByAddressDailyService {
+  // List records | Daily failed and out-of-gas transactions per recipient address, for addresses with a failed transaction that day
+  rpc List(ListFctTransactionOutOfGasByAddressDailyRequest) returns (ListFctTransactionOutOfGasByAddressDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_transaction_out_of_gas_by_address_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctTransactionOutOfGasByAddressDailyRequest) returns (GetFctTransactionOutOfGasByAddressDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_transaction_out_of_gas_by_address_daily/{day_start_date}"
+    };
+  }
+}

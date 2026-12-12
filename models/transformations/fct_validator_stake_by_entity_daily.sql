@@ -95,7 +95,9 @@ WITH
     -- activation epoch. Earlier requests cannot have applied (the validator was
     -- not active, or still had 0x00 credentials), and the earliest one passing
     -- these checks did apply: the only other reason to reject it is an exit having
-    -- started, after which the validator could never have switched.
+    -- started, after which the validator could never have switched. From Gloas
+    -- (EIP-7732) a payload's requests are applied by the next block, so a switch
+    -- request in the payload at slot s applies at slot s + 1.
     credentials AS (
         SELECT
             `index` AS validator_index,
@@ -116,6 +118,7 @@ WITH
         SELECT
             k.validator_index AS validator_index,
             r.slot AS slot,
+            r.slot + if(r.block_version IN ('phase0', 'altair', 'bellatrix', 'capella', 'deneb', 'electra', 'fulu'), 0, 1) AS applied_slot,
             toString(r.source_address) AS source_address
         FROM {{ index .dep "{{external}}" "canonical_beacon_block_execution_request_consolidation" "helpers" "from" }} AS r FINAL
         GLOBAL INNER JOIN (
@@ -143,7 +146,7 @@ WITH
           AND `index` GLOBAL IN (SELECT validator_index FROM switch_requests)
     ),
     switches AS (
-        SELECT q.validator_index AS validator_index, min(q.slot) AS switch_slot
+        SELECT q.validator_index AS validator_index, min(q.applied_slot) AS switch_slot
         FROM switch_requests AS q
         GLOBAL INNER JOIN credentials AS c ON c.validator_index = q.validator_index
         GLOBAL INNER JOIN activation AS a ON a.validator_index = q.validator_index
@@ -153,7 +156,7 @@ WITH
           AND (c.initial_type = '0x01' OR (b.bls_change_slot IS NOT NULL AND b.bls_change_slot <= q.slot))
           AND lower(q.source_address) = lower(c.withdrawal_address)
           AND a.activation_epoch IS NOT NULL
-          AND a.activation_epoch <= intDiv(q.slot, 32)
+          AND a.activation_epoch <= intDiv(q.applied_slot, 32)
         GROUP BY q.validator_index
     ),
     credential_changes AS (

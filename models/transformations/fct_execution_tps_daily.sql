@@ -68,6 +68,7 @@ WITH
             count() AS tx_count
         FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }} FINAL
         WHERE block_number GLOBAL IN (SELECT block_number FROM blocks_in_days)
+          AND meta_network_name = '{{ .env.NETWORK }}'
         GROUP BY block_number
     ),
     -- Join blocks with transactions and calculate per-block TPS

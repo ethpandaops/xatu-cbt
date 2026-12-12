@@ -15,6 +15,9 @@ bin/**
 # Parquet cache
 .parquet_cache/
 
+# Schema snapshots (xatu-cbt test --schema-cache-dir)
+.schema_cache/
+
 # Go coverage
 *.coverprofile
 coverage.txt

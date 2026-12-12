@@ -41,9 +41,9 @@ type FctTransactionMempoolOutcomeDaily struct {
 	NonceConsumedCount uint64 `protobuf:"varint,15,opt,name=nonce_consumed_count,json=nonceConsumedCount,proto3" json:"nonce_consumed_count,omitempty"`
 	// Observed transactions with no inclusion of their nonce within 7 days
 	UnincludedCount uint64 `protobuf:"varint,16,opt,name=unincluded_count,json=unincludedCount,proto3" json:"unincluded_count,omitempty"`
-	// Included observed transactions whose block matched a known relay payload-delivered record
+	// Included observed transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS)
 	IncludedRelayDeliveredCount uint64 `protobuf:"varint,17,opt,name=included_relay_delivered_count,json=includedRelayDeliveredCount,proto3" json:"included_relay_delivered_count,omitempty"`
-	// Included observed transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built
+	// Included observed transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it
 	IncludedUnknownBuildCount uint64 `protobuf:"varint,18,opt,name=included_unknown_build_count,json=includedUnknownBuildCount,proto3" json:"included_unknown_build_count,omitempty"`
 	// Unincluded transactions with a sighting in the final hour before the 7 day deadline
 	InMempoolAtDeadlineCount uint64 `protobuf:"varint,19,opt,name=in_mempool_at_deadline_count,json=inMempoolAtDeadlineCount,proto3" json:"in_mempool_at_deadline_count,omitempty"`
@@ -297,9 +297,9 @@ type ListFctTransactionMempoolOutcomeDailyRequest struct {
 	NonceConsumedCount *UInt64Filter `protobuf:"bytes,5,opt,name=nonce_consumed_count,json=nonceConsumedCount,proto3" json:"nonce_consumed_count,omitempty"`
 	// Filter by unincluded_count - Observed transactions with no inclusion of their nonce within 7 days (optional)
 	UnincludedCount *UInt64Filter `protobuf:"bytes,6,opt,name=unincluded_count,json=unincludedCount,proto3" json:"unincluded_count,omitempty"`
-	// Filter by included_relay_delivered_count - Included observed transactions whose block matched a known relay payload-delivered record (optional)
+	// Filter by included_relay_delivered_count - Included observed transactions whose block an external builder built: delivered by a known MEV-Boost relay before Gloas, won with a builder bid from Gloas on (ePBS) (optional)
 	IncludedRelayDeliveredCount *UInt64Filter `protobuf:"bytes,7,opt,name=included_relay_delivered_count,json=includedRelayDeliveredCount,proto3" json:"included_relay_delivered_count,omitempty"`
-	// Filter by included_unknown_build_count - Included observed transactions whose block matched no known relay payload-delivered record. Not proof the block was locally built (optional)
+	// Filter by included_unknown_build_count - Included observed transactions whose block no external builder is known to have built. Before Gloas not proof the block was locally built. From Gloas on the proposer built it (optional)
 	IncludedUnknownBuildCount *UInt64Filter `protobuf:"bytes,8,opt,name=included_unknown_build_count,json=includedUnknownBuildCount,proto3" json:"included_unknown_build_count,omitempty"`
 	// Filter by in_mempool_at_deadline_count - Unincluded transactions with a sighting in the final hour before the 7 day deadline (optional)
 	InMempoolAtDeadlineCount *UInt64Filter `protobuf:"bytes,9,opt,name=in_mempool_at_deadline_count,json=inMempoolAtDeadlineCount,proto3" json:"in_mempool_at_deadline_count,omitempty"`
