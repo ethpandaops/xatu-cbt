@@ -49,6 +49,10 @@ type TestDefinition struct {
 	// assertions can compare their tables with Model's.
 	ExtraModels []string     `yaml:"extra_models,omitempty"`
 	Assertions  []*Assertion `yaml:"assertions"`
+	// SkipWait lists transformations the fixtures cannot drive (such as a fill
+	// buffer longer than the data window). The harness does not wait for them to
+	// run and treats them as complete for their dependents.
+	SkipWait []string `yaml:"skip_wait,omitempty"`
 }
 
 // ExternalTable returns the fixture for an external table: the test's own

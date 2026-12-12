@@ -630,7 +630,7 @@ func (o *Orchestrator) executeTestWithDBs(
 	}
 
 	// Step 3: Run transformations (reads extDB, writes cbtDB)
-	if transformErr := o.runTestTransformations(ctx, network, cbtDB, extDB, deps); transformErr != nil {
+	if transformErr := o.runTestTransformations(ctx, network, cbtDB, extDB, deps, testConfig.SkipWait); transformErr != nil {
 		result.Error = transformErr
 		return result
 	}
@@ -692,6 +692,7 @@ func (o *Orchestrator) runTestTransformations(
 	ctx context.Context,
 	network, cbtDB, extDB string,
 	deps *Dependencies,
+	skipWait []string,
 ) error {
 	// Skip for external model tests - no transformations to run
 	if len(deps.TransformationModels) == 0 {
@@ -703,7 +704,7 @@ func (o *Orchestrator) runTestTransformations(
 	allModels = append(allModels, deps.ExternalTables...)
 	allModels = append(allModels, transformationNames...)
 
-	if err := o.cbtEngine.RunTransformations(ctx, network, cbtDB, extDB, allModels, transformationNames); err != nil {
+	if err := o.cbtEngine.RunTransformations(ctx, network, cbtDB, extDB, allModels, transformationNames, skipWait); err != nil {
 		return fmt.Errorf("running transformations: %w", err)
 	}
 

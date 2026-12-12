@@ -84,4 +84,12 @@ func TestResolveTestDependencies_ExtraModelsAndDataset(t *testing.T) {
 
 	_, err = cache.ResolveTestDependencies(&testdef.TestDefinition{Model: "blocks", ExtraModels: []string{"by_client"}})
 	require.ErrorIs(t, err, errExtraModelsOnExternal)
+
+	_, err = cache.ResolveTestDependencies(&testdef.TestDefinition{Model: "by_client", SkipWait: []string{"client_blocks"}})
+	require.NoError(t, err, "a skip_wait model in the graph")
+
+	for _, skipped := range []string{"by_entity", "blocks", "client_blocs"} {
+		_, err = cache.ResolveTestDependencies(&testdef.TestDefinition{Model: "by_client", SkipWait: []string{skipped}})
+		require.ErrorIs(t, err, errSkipWaitNotInGraph, skipped)
+	}
 }

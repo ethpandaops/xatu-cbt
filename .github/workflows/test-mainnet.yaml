@@ -78,6 +78,10 @@ jobs:
       - name: Start infrastructure
         id: start-infra
         run: ./bin/xatu-cbt infra start --xatu-ref "$XATU_REF"
+      # The suite's peak memory decides how many heavy tests can run at once on this runner.
+      - name: Sample memory
+        run: |
+          nohup bash -c 'while true; do free -m | awk "/Mem:/ {print \$2, \$3}"; sleep 5; done' > "$RUNNER_TEMP/memory.log" 2>&1 &
       - name: Run mainnet tests (full suite)
         if: needs.detect.outputs.models == 'all'
         # 2 shards do ~2x the per-test work (ON CLUSTER DDL + distributed inserts +
@@ -107,6 +111,16 @@ jobs:
         with:
           path: .schema_cache
           key: ${{ steps.schema-cache.outputs.cache-primary-key }}
+      - name: Report peak memory
+        if: always() && steps.start-infra.outcome != 'skipped'
+        run: |
+          [ -f "$RUNNER_TEMP/memory.log" ] || exit 0
+          {
+            awk '$2 > peak {peak = $2; total = $1} END {printf "Peak memory used: %d of %d MiB\n", peak, total}' "$RUNNER_TEMP/memory.log"
+            if [ -r /sys/fs/cgroup/memory.peak ]; then
+              echo "Runner cgroup peak: $(( $(cat /sys/fs/cgroup/memory.peak) / 1048576 )) MiB, limit: $(cat /sys/fs/cgroup/memory.max)"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop infrastructure
         if: always() && steps.start-infra.outcome != 'skipped'
         run: ./bin/xatu-cbt infra stop
