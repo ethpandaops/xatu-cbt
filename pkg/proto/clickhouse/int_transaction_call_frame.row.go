@@ -32,6 +32,9 @@ type IntTransactionCallFrameRow struct {
 	IntrinsicGas *uint64 `ch:"intrinsic_gas" json:"intrinsic_gas"`
 	ReceiptGasUsed *uint64 `ch:"receipt_gas_used" json:"receipt_gas_used"`
 	CalldataFloorGas *uint64 `ch:"calldata_floor_gas" json:"calldata_floor_gas"`
+	PrecompileSuccess *bool `ch:"precompile_success" json:"precompile_success"`
+	PrecompileInputSize *uint32 `ch:"precompile_input_size" json:"precompile_input_size"`
+	PrecompileInput *string `ch:"precompile_input" json:"precompile_input"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -76,6 +79,15 @@ func (r *IntTransactionCallFrameRow) ToProto() *IntTransactionCallFrame {
 	}
 	if r.CalldataFloorGas != nil {
 		p.CalldataFloorGas = wrapperspb.UInt64(*r.CalldataFloorGas)
+	}
+	if r.PrecompileSuccess != nil {
+		p.PrecompileSuccess = wrapperspb.Bool(*r.PrecompileSuccess)
+	}
+	if r.PrecompileInputSize != nil {
+		p.PrecompileInputSize = wrapperspb.UInt32(*r.PrecompileInputSize)
+	}
+	if r.PrecompileInput != nil {
+		p.PrecompileInput = wrapperspb.String(*r.PrecompileInput)
 	}
 	return p
 }

@@ -294,6 +294,106 @@ func BuildListIntBlockPrecompileCallQuery(req *ListIntBlockPrecompileCallRequest
 		}
 	}
 
+	// Add filter for column: failed_call_count
+	if req.FailedCallCount != nil {
+		switch filter := req.FailedCallCount.Filter.(type) {
+		case *NullableUInt32Filter_Eq:
+			qb.AddCondition("failed_call_count", "=", filter.Eq)
+		case *NullableUInt32Filter_Ne:
+			qb.AddCondition("failed_call_count", "!=", filter.Ne)
+		case *NullableUInt32Filter_Lt:
+			qb.AddCondition("failed_call_count", "<", filter.Lt)
+		case *NullableUInt32Filter_Lte:
+			qb.AddCondition("failed_call_count", "<=", filter.Lte)
+		case *NullableUInt32Filter_Gt:
+			qb.AddCondition("failed_call_count", ">", filter.Gt)
+		case *NullableUInt32Filter_Gte:
+			qb.AddCondition("failed_call_count", ">=", filter.Gte)
+		case *NullableUInt32Filter_Between:
+			qb.AddBetweenCondition("failed_call_count", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("failed_call_count", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("failed_call_count", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("failed_call_count")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("failed_call_count")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: input_bytes
+	if req.InputBytes != nil {
+		switch filter := req.InputBytes.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("input_bytes", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("input_bytes", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("input_bytes", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("input_bytes", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("input_bytes", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("input_bytes", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("input_bytes", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("input_bytes", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("input_bytes", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("input_bytes")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("input_bytes")
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: modexp_moduli
+	if req.ModexpModuli != nil {
+		switch filter := req.ModexpModuli.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("modexp_moduli", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("modexp_moduli", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("modexp_moduli", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("modexp_moduli", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("modexp_moduli", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("modexp_moduli", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("modexp_moduli", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("modexp_moduli", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("modexp_moduli")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("modexp_moduli")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -319,7 +419,7 @@ func BuildListIntBlockPrecompileCallQuery(req *ListIntBlockPrecompileCallRequest
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_number", "precompile_address", "caller_address", "code_address", "call_count", "transaction_count", "first_transaction_hash", "gas"}
+		validFields := []string{"updated_date_time", "block_number", "precompile_address", "caller_address", "code_address", "call_count", "transaction_count", "first_transaction_hash", "gas", "failed_call_count", "input_bytes", "modexp_moduli"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -327,11 +427,11 @@ func BuildListIntBlockPrecompileCallQuery(req *ListIntBlockPrecompileCallRequest
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY precompile_address" + ", caller_address" + ", code_address" + ", block_number"
+		orderByClause = " ORDER BY _t.precompile_address" + ", _t.caller_address" + ", _t.code_address" + ", _t.block_number"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "precompile_address", "caller_address", "code_address", "call_count", "transaction_count", "NULLIF(`first_transaction_hash`, repeat('\x00', 66)) AS `first_transaction_hash`", "gas"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "precompile_address", "caller_address", "code_address", "call_count", "transaction_count", "NULLIF(`first_transaction_hash`, repeat('\x00', 66)) AS `first_transaction_hash`", "gas", "failed_call_count", "input_bytes", "modexp_moduli"}
 
 	return BuildParameterizedQuery("int_block_precompile_call", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -348,10 +448,10 @@ func BuildGetIntBlockPrecompileCallQuery(req *GetIntBlockPrecompileCallRequest, 
 	qb.AddCondition("precompile_address", "=", req.PrecompileAddress)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY precompile_address, caller_address, code_address, block_number"
+	orderByClause := " ORDER BY _t.precompile_address, _t.caller_address, _t.code_address, _t.block_number"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "precompile_address", "caller_address", "code_address", "call_count", "transaction_count", "NULLIF(`first_transaction_hash`, repeat('\x00', 66)) AS `first_transaction_hash`", "gas"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "block_number", "precompile_address", "caller_address", "code_address", "call_count", "transaction_count", "NULLIF(`first_transaction_hash`, repeat('\x00', 66)) AS `first_transaction_hash`", "gas", "failed_call_count", "input_bytes", "modexp_moduli"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_block_precompile_call", columns, qb, orderByClause, 1, 0, options...)
