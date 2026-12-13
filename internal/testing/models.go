@@ -202,6 +202,12 @@ func (c *ModelCache) ResolveTestDependencies(testConfig *testdef.TestDefinition)
 		transformations = append(transformations, extraTransformations...)
 	}
 
+	for _, skipped := range testConfig.SkipWait {
+		if _, ok := c.transformationModels[skipped]; !ok || !visited[skipped] {
+			return nil, fmt.Errorf("%w: %s", errSkipWaitNotInGraph, skipped)
+		}
+	}
+
 	// Detect circular dependencies
 	if circErr := c.detectCircularDependencies(transformations); circErr != nil {
 		return nil, circErr
@@ -260,6 +266,7 @@ func (c *ModelCache) ResolveTestDependencies(testConfig *testdef.TestDefinition)
 var (
 	errExtraModelsOnExternal       = errors.New("extra_models need a transformation model under test")
 	errExtraModelNotTransformation = errors.New("extra model is not a transformation model")
+	errSkipWaitNotInGraph          = errors.New("skip_wait model is not a transformation in the test's dependency graph")
 )
 
 // fixtureURLs returns the parquet URL of each external table a test loads:

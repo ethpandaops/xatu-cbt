@@ -1,5 +1,8 @@
 model: fct_transaction_replacement
 network: mainnet
+# The 7 day fill buffer is longer than the fixture window, so this model never runs.
+skip_wait:
+    - fct_transaction_replacement
 external_data:
     beacon_api_eth_v2_beacon_block:
         url: https://data.ethpandaops.io/xatu-cbt/mainnet/fusaka/fct_transaction_replacement_beacon_api_eth_v2_beacon_block.parquet
