@@ -189,7 +189,8 @@ func (e *CBTEngine) RunTransformations(
 	dbName,
 	externalDB string,
 	allModels,
-	transformationModels []string,
+	transformationModels,
+	skipWait []string,
 ) error {
 	// Acquire a Redis DB number from the pool for isolation.
 	// This ensures each concurrent CBT container uses a separate Redis database.
@@ -232,7 +233,7 @@ func (e *CBTEngine) RunTransformations(
 	}
 
 	// Execute CBT via docker, but only wait for test models
-	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, configPath); err != nil {
+	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, skipWait, configPath); err != nil {
 		return fmt.Errorf("running CBT docker: %w", err)
 	}
 
@@ -454,7 +455,8 @@ func (e *CBTEngine) runDockerCBT(
 	network,
 	dbName,
 	externalDB string,
-	models []string,
+	models,
+	skipWait []string,
 	configPath string,
 ) error {
 	e.log.WithFields(logrus.Fields{
@@ -521,7 +523,7 @@ func (e *CBTEngine) runDockerCBT(
 		e.runningContainersMu.Unlock()
 	}()
 
-	if err := e.waitForTransformations(ctx, dbName, externalDB, models); err != nil {
+	if err := e.waitForTransformations(ctx, dbName, externalDB, models, skipWait); err != nil {
 		e.log.WithError(err).Warn("error waiting for transformations, continuing anyway")
 	}
 
@@ -531,11 +533,17 @@ func (e *CBTEngine) runDockerCBT(
 // waitForTransformations polls admin tables until all transformation models have been
 // processed by CBT. Once a model appears in admin tables, CBT has executed it.
 // Correctness (row counts, data quality) is validated by assertions, not here.
-func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName, _ string, models []string) error {
+// Models in skipWait are not waited for and count as complete for their dependents.
+func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName, _ string, models, skipWait []string) error {
+	skipped := make(map[string]bool, len(skipWait))
+	for _, model := range skipWait {
+		skipped[model] = true
+	}
+
 	allModels := make(map[string]bool)
 
 	for _, model := range models {
-		if e.modelCache.IsTransformationModel(model) {
+		if e.modelCache.IsTransformationModel(model) && !skipped[model] {
 			allModels[model] = true
 		}
 	}
@@ -563,7 +571,7 @@ func (e *CBTEngine) waitForTransformations(ctx context.Context, dbName, _ string
 		return fmt.Errorf("waiting for admin tables: %w", err)
 	}
 
-	return e.pollUntilAllCompleted(ctx, conn, dbName, allModels, timeout)
+	return e.pollUntilAllCompleted(ctx, conn, dbName, allModels, skipped, timeout)
 }
 
 // pollUntilAllCompleted polls admin tables with backoff until all models appear or timeout.
@@ -571,7 +579,8 @@ func (e *CBTEngine) pollUntilAllCompleted(
 	ctx context.Context,
 	conn *sql.DB,
 	dbName string,
-	allModels map[string]bool,
+	allModels,
+	skipped map[string]bool,
 	timeout *time.Timer,
 ) error {
 	interval := e.config.InitialPollInterval
@@ -586,11 +595,11 @@ func (e *CBTEngine) pollUntilAllCompleted(
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-timeout.C:
-			pending, _ := e.checkTransformationProgress(ctx, conn, dbName, allModels, readyAt)
+			pending, _ := e.checkTransformationProgress(ctx, conn, dbName, allModels, skipped, readyAt)
 
 			return fmt.Errorf("timeout waiting for transformations: %v still pending", pending) //nolint:err113 // Dynamic timeout message
 		case <-ticker.C:
-			pending, err := e.checkTransformationProgress(ctx, conn, dbName, allModels, readyAt)
+			pending, err := e.checkTransformationProgress(ctx, conn, dbName, allModels, skipped, readyAt)
 			if err != nil {
 				continue
 			}
@@ -619,7 +628,8 @@ func (e *CBTEngine) checkTransformationProgress(
 	ctx context.Context,
 	conn *sql.DB,
 	dbName string,
-	allModels map[string]bool,
+	allModels,
+	skipped map[string]bool,
 	readyAt map[string]time.Time,
 ) ([]string, error) {
 	// incrementalTimes maps each incremental model to when it last wrote data;
@@ -657,6 +667,10 @@ func (e *CBTEngine) checkTransformationProgress(
 			return v
 		}
 
+		if skipped[model] {
+			return true
+		}
+
 		// Guard against cycles (should not happen in a valid DAG).
 		memo[model] = false
 
@@ -674,8 +688,8 @@ func (e *CBTEngine) checkTransformationProgress(
 			result = true
 
 			for _, dep := range tm.Dependencies {
-				if !e.modelCache.IsTransformationModel(dep) {
-					continue // external deps are seeded up front, always ready
+				if !e.modelCache.IsTransformationModel(dep) || skipped[dep] {
+					continue // external deps are seeded up front, and skipped deps never gate
 				}
 
 				if !isComplete(dep) || !runTime.After(e.modelReadyTime(dep, incrementalTimes, readyAt)) {
