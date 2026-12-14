@@ -219,7 +219,9 @@ structlog_frames AS (
     if(agg.call_frame_id = 0 AND agg.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
        toUInt64(21000) + toUInt64(10) * (toUInt64(tx.n_input_zero_bytes) + toUInt64(4) * toUInt64(tx.n_input_nonzero_bytes)),
        NULL) as calldata_floor_gas
-  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg
+  -- FINAL: a reprocessed block keeps its old rows beside the new ones until ClickHouse merges them,
+  -- and the versions can disagree (intrinsic_gas before and after execution-processor#106).
+  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} AS agg FINAL
   -- GLOBAL LEFT ANY JOIN: evaluates subquery once, broadcasts result, uses first match only
   GLOBAL LEFT ANY JOIN (
     SELECT
@@ -304,4 +306,5 @@ UNION ALL
 SELECT * FROM simple_transfer_frames
 SETTINGS
   max_bytes_before_external_group_by = 10000000000,
-  distributed_aggregation_memory_efficient = 1;
+  distributed_aggregation_memory_efficient = 1,
+  do_not_merge_across_partitions_select_final = 1;
