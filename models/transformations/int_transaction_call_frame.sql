@@ -151,6 +151,7 @@ all_transactions AS (
 -- =============================================================================
 
 structlog_tx_keys AS (
+  -- Every write of a transaction has the same keys, so this needs no latest-write filter.
   SELECT DISTINCT block_number, transaction_hash
   FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
   WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
@@ -219,9 +220,7 @@ structlog_frames AS (
     if(agg.call_frame_id = 0 AND agg.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
        toUInt64(21000) + toUInt64(10) * (toUInt64(tx.n_input_zero_bytes) + toUInt64(4) * toUInt64(tx.n_input_nonzero_bytes)),
        NULL) as calldata_floor_gas
-  -- FINAL: a reprocessed block keeps its old rows beside the new ones until ClickHouse merges them,
-  -- and the versions can disagree (intrinsic_gas before and after execution-processor#106).
-  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} AS agg FINAL
+  FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg
   -- GLOBAL LEFT ANY JOIN: evaluates subquery once, broadcasts result, uses first match only
   GLOBAL LEFT ANY JOIN (
     SELECT
@@ -255,6 +254,18 @@ structlog_frames AS (
   WHERE agg.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND agg.meta_network_name = '{{ .env.NETWORK }}'
     AND agg.operation = ''  -- Summary rows only
+    -- A reprocessed transaction keeps its old rows beside the new ones until ClickHouse merges
+    -- them, and the old write can hold frames the new one no longer has, which FINAL would keep.
+    -- Every row of one write shares its updated_date_time, so only the latest write is read.
+    AND (agg.block_number, agg.transaction_hash, agg.updated_date_time) GLOBAL IN (
+      SELECT block_number, transaction_hash, max(updated_date_time)
+      FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
+      WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        AND meta_network_name = '{{ .env.NETWORK }}'
+        AND operation = ''
+        AND call_frame_id = 0
+      GROUP BY block_number, transaction_hash
+    )
 ),
 
 -- =============================================================================
@@ -306,5 +317,4 @@ UNION ALL
 SELECT * FROM simple_transfer_frames
 SETTINGS
   max_bytes_before_external_group_by = 10000000000,
-  distributed_aggregation_memory_efficient = 1,
-  do_not_merge_across_partitions_select_final = 1;
+  distributed_aggregation_memory_efficient = 1;
