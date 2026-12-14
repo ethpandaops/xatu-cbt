@@ -151,6 +151,7 @@ all_transactions AS (
 -- =============================================================================
 
 structlog_tx_keys AS (
+  -- Every write of a transaction has the same keys, so this needs no latest-write filter.
   SELECT DISTINCT block_number, transaction_hash
   FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
   WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
@@ -253,6 +254,18 @@ structlog_frames AS (
   WHERE agg.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND agg.meta_network_name = '{{ .env.NETWORK }}'
     AND agg.operation = ''  -- Summary rows only
+    -- A reprocessed transaction keeps its old rows beside the new ones until ClickHouse merges
+    -- them, and the old write can hold frames the new one no longer has, which FINAL would keep.
+    -- Every row of one write shares its updated_date_time, so only the latest write is read.
+    AND (agg.block_number, agg.transaction_hash, agg.updated_date_time) GLOBAL IN (
+      SELECT block_number, transaction_hash, max(updated_date_time)
+      FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
+      WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        AND meta_network_name = '{{ .env.NETWORK }}'
+        AND operation = ''
+        AND call_frame_id = 0
+      GROUP BY block_number, transaction_hash
+    )
 ),
 
 -- =============================================================================
