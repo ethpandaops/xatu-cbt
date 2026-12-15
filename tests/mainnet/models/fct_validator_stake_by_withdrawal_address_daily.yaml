@@ -1,0 +1,42 @@
+model: fct_validator_stake_by_withdrawal_address_daily
+network: mainnet
+external_data:
+    canonical_beacon_validators:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_validator_count_by_entity_by_status_daily_canonical_beacon_validators.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_withdrawal_credentials:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_rocketpool_node_canonical_beacon_validators_withdrawal_credentials.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_pubkeys:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_rocketpool_node_canonical_beacon_validators_pubkeys.parquet
+        network_column: meta_network_name
+    ethseer_validator_entity:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_validator_count_by_entity_by_status_daily_ethseer_validator_entity.parquet
+        network_column: meta_network_name
+assertions:
+  - name: Has rows
+    sql: |
+      SELECT COUNT(*) AS row_count FROM fct_validator_stake_by_withdrawal_address_daily FINAL WHERE validator_count > 0
+    assertions:
+      - type: greater_than
+        column: row_count
+        value: 0
+  - name: Every written pair holds at least 64 ETH
+    sql: |
+      SELECT COUNT(*) AS small FROM fct_validator_stake_by_withdrawal_address_daily FINAL
+      WHERE validator_count > 0 AND effective_balance < 64000000000
+    assertions:
+      - type: equals
+        column: small
+        value: 0
+  - name: Large balances are part of the pair's stake, largest first
+    sql: |
+      SELECT COUNT(*) AS bad FROM fct_validator_stake_by_withdrawal_address_daily FINAL
+      WHERE arraySum(large_effective_balances) > effective_balance
+         OR length(large_effective_balances) > validator_count
+         OR large_effective_balances != arrayReverseSort(large_effective_balances)
+         OR compounding_effective_balance > effective_balance
+    assertions:
+      - type: equals
+        column: bad
+        value: 0

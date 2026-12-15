@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Validators and stake by entity among the top N active, unslashed validators by effective balance, one snapshot per day. Read the rows of each day's latest epoch: runs that write one day at the same time can leave rows of an earlier snapshot. An entity with no validator in the top N has no row, or a row of zeros when an earlier run of the day wrote one
+
+message FctValidatorTopNByEntityDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // Epoch of the snapshot: the last epoch of the day, or the latest epoch for today
+  uint32 epoch = 13;
+  // Wall clock time when the snapshot epoch started
+  uint32 epoch_start_date_time = 14;
+  // Number of validators ranked: the top N active, unslashed validators by effective balance
+  uint32 top_n = 15;
+  // Entity label from dim_node when the day was written, else the entity holding at least 90% of the labelled validators at the same withdrawal address, else unknown
+  string entity = 16;
+  // The entity's validators in the top N
+  uint32 validator_count = 17;
+  // Effective balance of the entity's validators in the top N in Gwei
+  uint64 effective_balance = 18;
+  // All of the entity's active, unslashed validators
+  uint32 entity_validator_count = 19;
+  // Effective balance of all of the entity's active, unslashed validators in Gwei
+  uint64 entity_effective_balance = 20;
+  // Effective balance of the whole top N in Gwei
+  uint64 top_n_effective_balance = 21;
+  // Effective balance of every active, unslashed validator in Gwei
+  uint64 network_effective_balance = 22;
+  // Smallest effective balance in the top N in Gwei
+  uint64 min_effective_balance = 23;
+}
+
+// Request for listing fct_validator_top_n_by_entity_daily records
+message ListFctValidatorTopNByEntityDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by top_n - Number of validators ranked: the top N active, unslashed validators by effective balance (ORDER BY column 2 - optional)
+  UInt32Filter top_n = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by entity - Entity label from dim_node when the day was written, else the entity holding at least 90% of the labelled validators at the same withdrawal address, else unknown (ORDER BY column 3 - optional)
+  StringFilter entity = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch - Epoch of the snapshot: the last epoch of the day, or the latest epoch for today (optional)
+  UInt32Filter epoch = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch_start_date_time - Wall clock time when the snapshot epoch started (optional)
+  UInt32Filter epoch_start_date_time = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by validator_count - The entity's validators in the top N (optional)
+  UInt32Filter validator_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by effective_balance - Effective balance of the entity's validators in the top N in Gwei (optional)
+  UInt64Filter effective_balance = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity_validator_count - All of the entity's active, unslashed validators (optional)
+  UInt32Filter entity_validator_count = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity_effective_balance - Effective balance of all of the entity's active, unslashed validators in Gwei (optional)
+  UInt64Filter entity_effective_balance = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by top_n_effective_balance - Effective balance of the whole top N in Gwei (optional)
+  UInt64Filter top_n_effective_balance = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by network_effective_balance - Effective balance of every active, unslashed validator in Gwei (optional)
+  UInt64Filter network_effective_balance = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by min_effective_balance - Smallest effective balance in the top N in Gwei (optional)
+  UInt64Filter min_effective_balance = 13 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_validator_top_n_by_entity_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 14 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctValidatorTopNByEntityDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 15 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 16 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_validator_top_n_by_entity_daily records
+message ListFctValidatorTopNByEntityDailyResponse {
+  // The list of fct_validator_top_n_by_entity_daily.
+  repeated FctValidatorTopNByEntityDaily fct_validator_top_n_by_entity_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_validator_top_n_by_entity_daily record by primary key
+message GetFctValidatorTopNByEntityDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_validator_top_n_by_entity_daily record
+message GetFctValidatorTopNByEntityDailyResponse {
+  FctValidatorTopNByEntityDaily item = 1;
+}
+
+// Query fct_validator_top_n_by_entity_daily data
+service FctValidatorTopNByEntityDailyService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListFctValidatorTopNByEntityDailyRequest) returns (ListFctValidatorTopNByEntityDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_top_n_by_entity_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctValidatorTopNByEntityDailyRequest) returns (GetFctValidatorTopNByEntityDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_top_n_by_entity_daily/{day_start_date}"
+    };
+  }
+}

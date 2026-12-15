@@ -1,0 +1,72 @@
+model: fct_validator_top_n_by_entity_daily
+network: mainnet
+external_data:
+    canonical_beacon_validators:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_validator_count_by_entity_by_status_daily_canonical_beacon_validators.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_withdrawal_credentials:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_rocketpool_node_canonical_beacon_validators_withdrawal_credentials.parquet
+        network_column: meta_network_name
+    ethseer_validator_entity:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_validator_count_by_entity_by_status_daily_ethseer_validator_entity.parquet
+        network_column: meta_network_name
+assertions:
+  - name: Has rows
+    sql: |
+      SELECT COUNT(*) AS row_count FROM fct_validator_top_n_by_entity_daily FINAL WHERE validator_count > 0
+    assertions:
+      - type: greater_than
+        column: row_count
+        value: 0
+  - name: Each top N holds at most N validators
+    sql: |
+      SELECT COUNT(*) AS over FROM (
+        SELECT day_start_date, top_n, sum(validator_count) AS seats
+        FROM fct_validator_top_n_by_entity_daily FINAL
+        GROUP BY day_start_date, top_n
+        HAVING seats > top_n
+      )
+    assertions:
+      - type: equals
+        column: over
+        value: 0
+  - name: Entity seats of a day's latest snapshot add up to the top N stake
+    sql: |
+      SELECT COUNT(*) AS mismatched FROM (
+        SELECT t.day_start_date, t.top_n, sum(t.effective_balance) AS stake, max(t.top_n_effective_balance) AS total
+        FROM fct_validator_top_n_by_entity_daily AS t FINAL
+        GLOBAL INNER JOIN (
+          SELECT day_start_date, max(epoch) AS epoch FROM fct_validator_top_n_by_entity_daily FINAL GROUP BY day_start_date
+        ) AS l ON l.day_start_date = t.day_start_date AND l.epoch = t.epoch
+        GROUP BY t.day_start_date, t.top_n
+        HAVING stake != total
+      )
+    assertions:
+      - type: equals
+        column: mismatched
+        value: 0
+  - name: A larger N never holds less stake
+    sql: |
+      SELECT COUNT(*) AS shrinking FROM (
+        SELECT day_start_date, groupArray(top_n_effective_balance) AS totals
+        FROM (
+          SELECT day_start_date, top_n, max(top_n_effective_balance) AS top_n_effective_balance
+          FROM fct_validator_top_n_by_entity_daily FINAL
+          GROUP BY day_start_date, top_n
+          ORDER BY top_n
+        )
+        GROUP BY day_start_date
+        HAVING NOT arrayAll((a, b) -> a <= b, arrayPopBack(totals), arrayPopFront(totals))
+      )
+    assertions:
+      - type: equals
+        column: shrinking
+        value: 0
+  - name: An entity's top N stake never exceeds its stake
+    sql: |
+      SELECT COUNT(*) AS bad FROM fct_validator_top_n_by_entity_daily FINAL
+      WHERE effective_balance > entity_effective_balance OR validator_count > entity_validator_count
+    assertions:
+      - type: equals
+        column: bad
+        value: 0
