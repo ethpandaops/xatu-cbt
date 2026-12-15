@@ -46,11 +46,11 @@ type FctSlotPayloadOutcome struct {
 	BlockRoot *wrapperspb.StringValue `protobuf:"bytes,18,opt,name=block_root,json=blockRoot,proto3" json:"block_root,omitempty"`
 	// canonical, orphaned or missed
 	ProposalStatus string `protobuf:"bytes,19,opt,name=proposal_status,json=proposalStatus,proto3" json:"proposal_status,omitempty"`
-	// full, empty, missed (including orphaned) or unknown if canonical settlement is missing
+	// full, empty, missed (including orphaned) or unknown if either canonical bid is missing
 	PayloadOutcome string `protobuf:"bytes,20,opt,name=payload_outcome,json=payloadOutcome,proto3" json:"payload_outcome,omitempty"`
-	// Winning builder index, zero for self-builds, null without settlement
+	// Winning builder index, zero for self-builds, null without a canonical bid
 	BuilderIndex *wrapperspb.UInt64Value `protobuf:"bytes,21,opt,name=builder_index,json=builderIndex,proto3" json:"builder_index,omitempty"`
-	// True for a self-build, null without settlement
+	// True for a self-build, null without a canonical bid
 	IsSelfBuild *wrapperspb.BoolValue `protobuf:"bytes,22,opt,name=is_self_build,json=isSelfBuild,proto3" json:"is_self_build,omitempty"`
 	// Included PTC votes, zero when none were included and null without a PTC record
 	PtcValidators *wrapperspb.UInt32Value `protobuf:"bytes,23,opt,name=ptc_validators,json=ptcValidators,proto3" json:"ptc_validators,omitempty"`
@@ -221,11 +221,11 @@ type ListFctSlotPayloadOutcomeRequest struct {
 	BlockRoot *NullableStringFilter `protobuf:"bytes,8,opt,name=block_root,json=blockRoot,proto3" json:"block_root,omitempty"`
 	// Filter by proposal_status - canonical, orphaned or missed (optional)
 	ProposalStatus *StringFilter `protobuf:"bytes,9,opt,name=proposal_status,json=proposalStatus,proto3" json:"proposal_status,omitempty"`
-	// Filter by payload_outcome - full, empty, missed (including orphaned) or unknown if canonical settlement is missing (optional)
+	// Filter by payload_outcome - full, empty, missed (including orphaned) or unknown if either canonical bid is missing (optional)
 	PayloadOutcome *StringFilter `protobuf:"bytes,10,opt,name=payload_outcome,json=payloadOutcome,proto3" json:"payload_outcome,omitempty"`
-	// Filter by builder_index - Winning builder index, zero for self-builds, null without settlement (optional)
+	// Filter by builder_index - Winning builder index, zero for self-builds, null without a canonical bid (optional)
 	BuilderIndex *NullableUInt64Filter `protobuf:"bytes,11,opt,name=builder_index,json=builderIndex,proto3" json:"builder_index,omitempty"`
-	// Filter by is_self_build - True for a self-build, null without settlement (optional)
+	// Filter by is_self_build - True for a self-build, null without a canonical bid (optional)
 	IsSelfBuild *NullableBoolFilter `protobuf:"bytes,12,opt,name=is_self_build,json=isSelfBuild,proto3" json:"is_self_build,omitempty"`
 	// Filter by ptc_validators - Included PTC votes, zero when none were included and null without a PTC record (optional)
 	PtcValidators *NullableUInt32Filter `protobuf:"bytes,13,opt,name=ptc_validators,json=ptcValidators,proto3" json:"ptc_validators,omitempty"`

@@ -30,11 +30,11 @@ message FctSlotPayloadOutcome {
   google.protobuf.StringValue block_root = 18;
   // canonical, orphaned or missed
   string proposal_status = 19;
-  // full, empty, missed (including orphaned) or unknown if canonical settlement is missing
+  // full, empty, missed (including orphaned) or unknown if either canonical bid is missing
   string payload_outcome = 20;
-  // Winning builder index, zero for self-builds, null without settlement
+  // Winning builder index, zero for self-builds, null without a canonical bid
   google.protobuf.UInt64Value builder_index = 21;
-  // True for a self-build, null without settlement
+  // True for a self-build, null without a canonical bid
   google.protobuf.BoolValue is_self_build = 22;
   // Included PTC votes, zero when none were included and null without a PTC record
   google.protobuf.UInt32Value ptc_validators = 23;
@@ -65,11 +65,11 @@ message ListFctSlotPayloadOutcomeRequest {
   NullableStringFilter block_root = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by proposal_status - canonical, orphaned or missed (optional)
   StringFilter proposal_status = 9 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by payload_outcome - full, empty, missed (including orphaned) or unknown if canonical settlement is missing (optional)
+  // Filter by payload_outcome - full, empty, missed (including orphaned) or unknown if either canonical bid is missing (optional)
   StringFilter payload_outcome = 10 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by builder_index - Winning builder index, zero for self-builds, null without settlement (optional)
+  // Filter by builder_index - Winning builder index, zero for self-builds, null without a canonical bid (optional)
   NullableUInt64Filter builder_index = 11 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by is_self_build - True for a self-build, null without settlement (optional)
+  // Filter by is_self_build - True for a self-build, null without a canonical bid (optional)
   NullableBoolFilter is_self_build = 12 [(google.api.field_behavior) = OPTIONAL];
   // Filter by ptc_validators - Included PTC votes, zero when none were included and null without a PTC record (optional)
   NullableUInt32Filter ptc_validators = 13 [(google.api.field_behavior) = OPTIONAL];
