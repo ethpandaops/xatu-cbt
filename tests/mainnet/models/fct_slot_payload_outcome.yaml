@@ -1,0 +1,26 @@
+model: fct_slot_payload_outcome
+network: mainnet
+dataset: clients_blocks
+# This fixture predates Gloas. Neither branch has bids or payload votes.
+skip_wait:
+  - fct_block_payload_settlement
+  - int_block_payload_ptc_vote_canonical
+assertions:
+  - name: Every scheduled proposal appears once, including misses
+    sql: |
+      SELECT count() AS n, count() - uniqExact(slot) AS duplicates,
+             (SELECT count() FROM fct_block_proposer FINAL) - count() AS missing
+      FROM fct_slot_payload_outcome FINAL
+    assertions:
+      - {type: greater_than, column: n, value: 0}
+      - {type: equals, column: duplicates, value: 0}
+      - {type: equals, column: missing, value: 0}
+  - name: Pre-Gloas canonical blocks are full and have no ePBS fields
+    sql: |
+      SELECT count() AS errors FROM fct_slot_payload_outcome FINAL
+      WHERE slot_in_epoch != slot % 32
+         OR payload_outcome != if(proposal_status = 'canonical', 'full', 'missed')
+         OR builder_index IS NOT NULL OR is_self_build IS NOT NULL
+         OR ptc_validators IS NOT NULL OR payload_present_votes IS NOT NULL OR blob_data_available_votes IS NOT NULL
+    expected:
+      errors: 0

@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Canonical execution outcome for each scheduled proposal, independent of the PTC verdict
+
+message FctSlotPayloadOutcome {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Beacon slot
+  uint32 slot = 12;
+  // Start of the slot in UTC
+  uint32 slot_start_date_time = 13;
+  // Epoch containing the slot
+  uint32 epoch = 14;
+  // Start of the epoch in UTC
+  uint32 epoch_start_date_time = 15;
+  // Zero-based slot offset within the epoch
+  uint32 slot_in_epoch = 16;
+  // Scheduled proposer validator index
+  uint32 proposer_validator_index = 17;
+  // Canonical or orphaned beacon root, null for missed proposals
+  google.protobuf.StringValue block_root = 18;
+  // canonical, orphaned or missed
+  string proposal_status = 19;
+  // full, empty, missed (including orphaned) or unknown if canonical settlement is missing
+  string payload_outcome = 20;
+  // Winning builder index, zero for self-builds, null without settlement
+  google.protobuf.UInt64Value builder_index = 21;
+  // True for a self-build, null without settlement
+  google.protobuf.BoolValue is_self_build = 22;
+  // Included PTC votes, zero when none were included and null without a PTC record
+  google.protobuf.UInt32Value ptc_validators = 23;
+  // Included PTC votes for payload presence
+  google.protobuf.UInt32Value payload_present_votes = 24;
+  // Included PTC votes for blob availability
+  google.protobuf.UInt32Value blob_data_available_votes = 25;
+}
+
+// Request for listing fct_slot_payload_outcome records
+message ListFctSlotPayloadOutcomeRequest {
+  // Filter by slot_start_date_time - Start of the slot in UTC (PRIMARY KEY - required)
+  UInt32Filter slot_start_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by slot - Beacon slot (optional)
+  UInt32Filter slot = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch - Epoch containing the slot (optional)
+  UInt32Filter epoch = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch_start_date_time - Start of the epoch in UTC (optional)
+  UInt32Filter epoch_start_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by slot_in_epoch - Zero-based slot offset within the epoch (optional)
+  UInt32Filter slot_in_epoch = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by proposer_validator_index - Scheduled proposer validator index (optional)
+  UInt32Filter proposer_validator_index = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_root - Canonical or orphaned beacon root, null for missed proposals (optional)
+  NullableStringFilter block_root = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by proposal_status - canonical, orphaned or missed (optional)
+  StringFilter proposal_status = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by payload_outcome - full, empty, missed (including orphaned) or unknown if canonical settlement is missing (optional)
+  StringFilter payload_outcome = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by builder_index - Winning builder index, zero for self-builds, null without settlement (optional)
+  NullableUInt64Filter builder_index = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by is_self_build - True for a self-build, null without settlement (optional)
+  NullableBoolFilter is_self_build = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by ptc_validators - Included PTC votes, zero when none were included and null without a PTC record (optional)
+  NullableUInt32Filter ptc_validators = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by payload_present_votes - Included PTC votes for payload presence (optional)
+  NullableUInt32Filter payload_present_votes = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by blob_data_available_votes - Included PTC votes for blob availability (optional)
+  NullableUInt32Filter blob_data_available_votes = 15 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_slot_payload_outcome to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 16 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctSlotPayloadOutcome` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 17 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 18 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_slot_payload_outcome records
+message ListFctSlotPayloadOutcomeResponse {
+  // The list of fct_slot_payload_outcome.
+  repeated FctSlotPayloadOutcome fct_slot_payload_outcome = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_slot_payload_outcome record by primary key
+message GetFctSlotPayloadOutcomeRequest {
+  // Start of the slot in UTC
+  uint32 slot_start_date_time = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_slot_payload_outcome record
+message GetFctSlotPayloadOutcomeResponse {
+  FctSlotPayloadOutcome item = 1;
+}
+
+// Query fct_slot_payload_outcome data
+service FctSlotPayloadOutcomeService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListFctSlotPayloadOutcomeRequest) returns (ListFctSlotPayloadOutcomeResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_slot_payload_outcome"
+    };
+  }
+  // Get record | Retrieve a single record by slot_start_date_time
+  rpc Get(GetFctSlotPayloadOutcomeRequest) returns (GetFctSlotPayloadOutcomeResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_slot_payload_outcome/{slot_start_date_time}"
+    };
+  }
+}

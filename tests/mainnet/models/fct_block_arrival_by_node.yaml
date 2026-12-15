@@ -1,0 +1,22 @@
+model: fct_block_arrival_by_node
+network: mainnet
+dataset: clients_blocks
+assertions:
+  - name: One arrival row per observer, source, slot and root
+    sql: |
+      SELECT count() AS n, count() - uniqExact(slot,block_root,meta_client_name,source) AS duplicates,
+             uniqExact(source) AS sources
+      FROM fct_block_arrival_by_node FINAL
+    assertions:
+      - {type: greater_than, column: n, value: 0}
+      - {type: equals, column: duplicates, value: 0}
+      - {type: equals, column: sources, value: 2}
+  - name: Block-only observations leave missing arrivals and deltas null
+    sql: |
+      SELECT count() AS errors FROM fct_block_arrival_by_node FINAL
+      WHERE block_seen_ms IS NULL OR column_count != 0 OR first_column_seen_ms IS NOT NULL
+         OR last_column_seen_ms IS NOT NULL OR payload_seen_ms IS NOT NULL
+         OR payload_available_ms IS NOT NULL OR payload_minus_block_ms IS NOT NULL
+         OR first_column_minus_block_ms IS NOT NULL
+    expected:
+      errors: 0
