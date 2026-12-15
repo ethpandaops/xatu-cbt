@@ -5,11 +5,6 @@
 # docs: https://github.com/ethpandaops/cbt?tab=readme-ov-file#model-overrides
 models:
   overrides:
-    # The pre-Gloas clients_blocks fixture spans only 23 minutes and has no settlement lag.
-    fct_slot_payload_outcome:
-      config:
-        fill:
-          buffer: 0
     # Stagger transformation schedules to ensure deps initialize first
     # int_ models (intermediate) should run before fct_ models (final)
     int_attestation_first_seen:

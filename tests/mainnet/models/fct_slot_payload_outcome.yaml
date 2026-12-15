@@ -1,6 +1,24 @@
 model: fct_slot_payload_outcome
 network: mainnet
-dataset: clients_blocks
+external_data:
+    beacon_api_eth_v1_events_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_beacon_api_eth_v1_events_block.parquet
+        network_column: meta_network_name
+    beacon_api_eth_v1_events_block_gossip:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_beacon_api_eth_v1_events_block_gossip.parquet
+        network_column: meta_network_name
+    beacon_api_eth_v1_proposer_duty:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_beacon_api_eth_v1_proposer_duty.parquet
+        network_column: meta_network_name
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_canonical_beacon_block.parquet
+        network_column: meta_network_name
+    canonical_beacon_proposer_duty:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_canonical_beacon_proposer_duty.parquet
+        network_column: meta_network_name
+    libp2p_gossipsub_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_libp2p_gossipsub_beacon_block.parquet
+        network_column: meta_network_name
 # This fixture predates Gloas. Neither branch has bids or payload votes.
 skip_wait:
   - fct_block_payload_settlement
@@ -9,12 +27,16 @@ assertions:
   - name: Every scheduled proposal appears once, including misses
     sql: |
       SELECT count() AS n, count() - uniqExact(slot) AS duplicates,
-             (SELECT count() FROM fct_block_proposer FINAL) - count() AS missing
+             max(slot) - min(slot) + 1 - count() AS missing,
+             countIf(payload_outcome = 'missed') AS misses,
+             countIf(payload_outcome = 'full') AS full_slots
       FROM fct_slot_payload_outcome FINAL
     assertions:
       - {type: greater_than, column: n, value: 0}
       - {type: equals, column: duplicates, value: 0}
       - {type: equals, column: missing, value: 0}
+      - {type: greater_than, column: misses, value: 0}
+      - {type: greater_than, column: full_slots, value: 0}
   - name: Pre-Gloas canonical blocks are full and have no ePBS fields
     sql: |
       SELECT count() AS errors FROM fct_slot_payload_outcome FINAL
