@@ -70,7 +70,7 @@ CREATE TABLE fct_slot_payload_outcome_local ON CLUSTER '{cluster}' (
     `block_root` Nullable(String) COMMENT 'Canonical or orphaned beacon root, null for missed proposals' CODEC(ZSTD(1)),
     `proposal_status` LowCardinality(String) COMMENT 'canonical, orphaned or missed' CODEC(ZSTD(1)),
     `payload_outcome` LowCardinality(String) COMMENT 'full, empty, missed (including orphaned) or unknown if either canonical bid is missing' CODEC(ZSTD(1)),
-    `builder_index` Nullable(UInt64) COMMENT 'Winning builder index, zero for self-builds, null without a canonical bid' CODEC(ZSTD(1)),
+    `builder_index` Nullable(UInt64) COMMENT 'Winning builder index, null without a canonical bid. Self-builds store 0, which is also a real builder, so check is_self_build' CODEC(ZSTD(1)),
     `is_self_build` Nullable(Bool) COMMENT 'True for a self-build, null without a canonical bid' CODEC(ZSTD(1)),
     `ptc_validators` Nullable(UInt32) COMMENT 'Included PTC votes, zero when none were included and null without a PTC record' CODEC(ZSTD(1)),
     `payload_present_votes` Nullable(UInt32) COMMENT 'Included PTC votes for payload presence' CODEC(ZSTD(1)),

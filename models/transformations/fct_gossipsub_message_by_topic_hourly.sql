@@ -12,9 +12,12 @@ tags:
   - gossipsub
   - networking
 dependencies:
-  - - "{{external}}.libp2p_deliver_message"
-    - "{{external}}.libp2p_duplicate_message"
-    - "{{external}}.libp2p_reject_message"
+  # An hour counts only once every trace has reached it, so a trace that lags,
+  # stops or starts later never reads as zero events. History therefore starts
+  # with the reject trace, the newest of the three (2025-07-17 in production).
+  - "{{external}}.libp2p_deliver_message"
+  - "{{external}}.libp2p_duplicate_message"
+  - "{{external}}.libp2p_reject_message"
 ---
 -- These independent traces can be sampled. Count recorded remote events and message
 -- sizes, not transport bytes. Recount every touched UTC hour so retries replace a bucket.

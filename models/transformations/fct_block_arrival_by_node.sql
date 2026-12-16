@@ -3,7 +3,11 @@ table: fct_block_arrival_by_node
 type: incremental
 interval:
   type: slot
-  max: 384
+  max: 3600
+fill:
+  # A root counts once a second beacon node reports it. Hold the newest minute
+  # back so a slow node's event arrives before the root is checked.
+  buffer: 60
 schedules:
   forwardfill: "@every 30s"
   backfill: "@every 1m"
@@ -14,12 +18,12 @@ tags:
   - data_column
   - networking
 dependencies:
-  # Bound history by the beacon events used to validate roots. Isolated old
-  # libp2p observations must not set the start of the backfill.
+  # Gossip validation events confirm roots and bound the history, so isolated
+  # old libp2p observations never set where the backfill starts.
   - "{{external}}.beacon_api_eth_v1_events_block_gossip"
-  - "{{external}}.beacon_api_eth_v1_events_block"
-  # Beacon-only networks can still supply block timings.
-  - - "{{external}}.beacon_api_eth_v1_events_block_gossip"
+  # Observations, and the import events that can confirm a root. Any of these
+  # can lag or stop without holding back the rest.
+  - - "{{external}}.beacon_api_eth_v1_events_block"
     - "{{external}}.libp2p_gossipsub_beacon_block"
     - "{{external}}.libp2p_gossipsub_execution_payload_envelope"
     - "{{external}}.libp2p_gossipsub_data_column_sidecar"

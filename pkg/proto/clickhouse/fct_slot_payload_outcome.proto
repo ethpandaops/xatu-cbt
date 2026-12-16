@@ -32,7 +32,7 @@ message FctSlotPayloadOutcome {
   string proposal_status = 19;
   // full, empty, missed (including orphaned) or unknown if either canonical bid is missing
   string payload_outcome = 20;
-  // Winning builder index, zero for self-builds, null without a canonical bid
+  // Winning builder index, null without a canonical bid. Self-builds store 0, which is also a real builder, so check is_self_build
   google.protobuf.UInt64Value builder_index = 21;
   // True for a self-build, null without a canonical bid
   google.protobuf.BoolValue is_self_build = 22;
@@ -67,7 +67,7 @@ message ListFctSlotPayloadOutcomeRequest {
   StringFilter proposal_status = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by payload_outcome - full, empty, missed (including orphaned) or unknown if either canonical bid is missing (optional)
   StringFilter payload_outcome = 10 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by builder_index - Winning builder index, zero for self-builds, null without a canonical bid (optional)
+  // Filter by builder_index - Winning builder index, null without a canonical bid. Self-builds store 0, which is also a real builder, so check is_self_build (optional)
   NullableUInt64Filter builder_index = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by is_self_build - True for a self-build, null without a canonical bid (optional)
   NullableBoolFilter is_self_build = 12 [(google.api.field_behavior) = OPTIONAL];
