@@ -1,0 +1,144 @@
+"""Render isolated fixtures for the real incremental inserts.
+
+Run from the repository root with
+python3 scripts/test-networking-models.py | clickhouse local --multiquery
+"""
+
+import re
+from pathlib import Path
+
+
+def model(name, task=7300):
+    """Use a short window inside an hour, with a canonical child beyond the end."""
+    sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[2]
+    sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
+    sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
+    sql = sql.replace('{{ .env.NETWORK }}', 'hoodi').replace('{{ .task.start }}', str(task))
+    sql = sql.replace('{{ .bounds.start }}', '3612').replace('{{ .bounds.end }}', '3700')
+    print(sql.rstrip() + ';')
+
+
+def source(name, columns):
+    key = ", ".join(column.split()[0] for column in columns.split(","))
+    print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree "
+          f"ORDER BY ({key}) SETTINGS allow_nullable_key=1;")
+
+
+def target(name):
+    # Exercise the migration's column order, types and replacement key without a cluster.
+    migration = Path("migrations/225_gloas_networking.up.sql").read_text()
+    ddl = migration.split(f"CREATE TABLE {name}_local ON CLUSTER '{{cluster}}' (")[1]
+    columns = ddl.split(') ENGINE')[0]
+    key = ddl.split('ORDER BY ')[1].splitlines()[0]
+    print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
+
+
+def seconds(path, key):
+    match = re.search(rf"^\s*{key}: (\d+)", Path(f"models/{path}.sql").read_text(), re.M)
+    return int(match[1])
+
+
+# The integration harness sets external lags to zero. Check the production schedule here.
+blocks = seconds("external/canonical_beacon_block", "lag")
+votes = seconds("external/canonical_beacon_block_payload_attestation", "lag")
+if blocks + seconds("transformations/fct_slot_payload_outcome", "buffer") < votes + 12:
+    raise ValueError("The outcome window outruns the included votes and successor bid")
+
+slot = "slot UInt32, slot_start_date_time DateTime, epoch UInt32, epoch_start_date_time DateTime"
+target("fct_slot_payload_outcome")
+source("fct_block_proposer", slot + ", block_root Nullable(String), status String, proposer_validator_index UInt32")
+source("int_block_canonical", "slot UInt32, slot_start_date_time DateTime, block_root String, block_version String")
+source("canonical_beacon_block_execution_payload_bid", """
+    slot UInt32, slot_start_date_time DateTime, block_root String, builder_index Nullable(UInt64),
+    block_hash String, parent_block_root String, parent_block_hash String, meta_network_name String""")
+source("int_block_payload_ptc_vote_canonical", """
+    slot UInt32, slot_start_date_time DateTime, block_root String, ptc_validators UInt32,
+    payload_present_votes UInt32, blob_data_available_votes UInt32""")
+print("""
+INSERT INTO fct_block_proposer VALUES
+    (32,3612,1,3612,'a','canonical',3), (33,3624,1,3612,NULL,'missed',4),
+    (34,3636,1,3612,'b','orphaned',5), (35,3648,1,3612,'c','canonical',6),
+    (36,3660,1,3612,'d','canonical',7), (37,3672,1,3612,'e','canonical',8);
+INSERT INTO int_block_canonical VALUES
+    (32,3612,'a','fulu'), (35,3648,'c','gloas'), (36,3660,'d','gloas'), (37,3672,'e','gloas');
+INSERT INTO canonical_beacon_block_execution_payload_bid VALUES
+    (35,3648,'c',42,'cc','a','aa','hoodi'), (36,3660,'d',NULL,'dd','c','aa','hoodi'),
+    (37,3672,'e',NULL,'ee','unlinked','dd','hoodi'), (41,3720,'f',1,'ff','e','ee','hoodi');
+INSERT INTO int_block_payload_ptc_vote_canonical VALUES
+    (35,3648,'c',512,512,512), (36,3660,'d',400,400,400), (37,3672,'e',0,0,0);
+""")
+model("fct_slot_payload_outcome")
+print("""
+SELECT throwIf(count() != 6
+    OR countIf(slot = 32 AND payload_outcome = 'full' AND isNull(builder_index)) != 1
+    OR countIf(slot IN (33,34) AND payload_outcome = 'missed') != 2
+    OR countIf(slot = 35 AND payload_outcome = 'empty' AND builder_index = 42 AND payload_present_votes = 512) != 1
+    OR countIf(slot = 36 AND payload_outcome = 'unknown') != 1
+    OR countIf(slot = 37 AND payload_outcome = 'full' AND is_self_build AND ptc_validators = 0) != 1,
+    'Wrong outcome for a linked or unlinked bid, missed proposal or cross-window child')
+FROM fct_slot_payload_outcome FINAL;
+""")
+
+target("fct_gossipsub_message_by_topic_hourly")
+for kind in ("deliver", "duplicate", "reject"):
+    source(f"libp2p_{kind}_message", """
+        event_date_time DateTime64(3), meta_client_name String, topic_name String, topic_fork_digest_value String,
+        peer_id_unique_key Int64, message_id String, message_size UInt32, meta_network_name String, local_delivery Bool""")
+print("""
+INSERT INTO libp2p_deliver_message VALUES
+    (toDateTime64(3601,3),'a','bid','f',1,'msg',15,'hoodi',0), (toDateTime64(7200,3),'a','bid','f',1,'next',15,'hoodi',0),
+    (toDateTime64(3620,3),'a','bid','f',1,'foreign',65,'sepolia',0), (toDateTime64(3620,3),'a','bid','f',1,'local',65,'hoodi',1),
+    (toDateTime64(3620,3),'b','bid','f',1,'msg',15,'hoodi',0), (toDateTime64(3620,3),'a','bid','g',1,'msg',15,'hoodi',0);
+INSERT INTO libp2p_duplicate_message VALUES (toDateTime64(3650,3),'a','bid','f',2,'msg',15,'hoodi',0);
+""")
+model("fct_gossipsub_message_by_topic_hourly")
+print("INSERT INTO libp2p_reject_message VALUES (toDateTime64(7199,3),'a','bid','f',2,'bad',17,'hoodi',0);")
+model("fct_gossipsub_message_by_topic_hourly", task=7600)
+print("""
+SELECT throwIf(count() != 3 OR sum(delivered_count) != 3 OR sum(duplicate_count) != 1 OR sum(rejected_count) != 1
+    OR sum(delivered_bytes) != 45 OR sum(duplicate_bytes) != 15 OR sum(rejected_bytes) != 17
+    OR countIf(meta_client_name = 'a' AND topic_fork_digest_value = 'f'
+               AND unique_message_count = 2 AND unique_peer_count = 2 AND rejected_count = 1) != 1,
+    'Wrong remote totals or duplicate rows after a late event')
+FROM fct_gossipsub_message_by_topic_hourly FINAL;
+""")
+
+target("fct_block_arrival_by_node")
+for name, root in {
+    "libp2p_gossipsub_beacon_block": "block",
+    "libp2p_gossipsub_execution_payload_envelope": "block_root",
+    "libp2p_gossipsub_data_column_sidecar": "beacon_block_root",
+    "beacon_api_eth_v1_events_block": "block",
+    "beacon_api_eth_v1_events_block_gossip": "block",
+    "beacon_api_eth_v1_events_execution_payload_gossip": "block_root",
+    "beacon_api_eth_v1_events_data_column_sidecar": "block_root",
+    "beacon_api_eth_v1_events_execution_payload_available": "block_root",
+}.items():
+    source(name, slot + f""", meta_client_name String, meta_network_name String, {root} FixedString(66),
+           propagation_slot_start_diff UInt32, column_index UInt64""")
+print("""
+INSERT INTO beacon_api_eth_v1_events_block_gossip VALUES
+    (32,3612,1,3612,'a','hoodi','0xabc',300,0), (32,3612,1,3612,'a','hoodi','0xbad',100,0);
+INSERT INTO beacon_api_eth_v1_events_block VALUES
+    (32,3612,1,3612,'b','hoodi','0xabc',310,0), (32,3612,1,3612,'a','hoodi','0xbad',110,0),
+    (32,3612,1,3612,'b','hoodi','0xdef',300,0), (32,3612,1,3612,'c','hoodi','0xdef',320,0);
+INSERT INTO libp2p_gossipsub_beacon_block VALUES
+    (32,3612,1,3612,'a','hoodi','0xabc',200,0), (32,3612,1,3612,'a','hoodi','0xdef',175,0),
+    (32,3612,1,3612,'a','hoodi','0xbad',110,0), (32,3612,1,3612,'a','hoodi','0xeee',125,0);
+INSERT INTO libp2p_gossipsub_execution_payload_envelope VALUES
+    (32,3612,1,3612,'a','hoodi','abc',255,0), (32,3612,1,3612,'b','hoodi','abc',300,0);
+INSERT INTO libp2p_gossipsub_data_column_sidecar VALUES
+    (32,3612,1,3612,'a','hoodi','abc',110,2), (32,3612,1,3612,'a','hoodi','abc',500,2),
+    (32,3612,1,3612,'a','hoodi','abc',270,3);
+INSERT INTO beacon_api_eth_v1_events_execution_payload_available VALUES (32,3612,1,3612,'a','hoodi','0xabc',700,0);
+""")
+model("fct_block_arrival_by_node")
+print("""
+SELECT throwIf(count() != 4 OR countIf(block_root = '0xdef') != 1 OR countIf(block_root = '0xabc') != 3
+    OR countIf(payload_minus_block_ms = 55 AND first_column_minus_block_ms = -90
+               AND last_column_seen_ms = 270 AND column_count = 2) != 1
+    OR countIf(payload_available_ms = 700 AND block_seen_ms = 300) != 1
+    OR countIf(payload_seen_ms = 300 AND isNull(block_seen_ms) AND isNull(payload_minus_block_ms)) != 1,
+    'Unexpected root, source or arrival timing')
+FROM fct_block_arrival_by_node FINAL;
+""")

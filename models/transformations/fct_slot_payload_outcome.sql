@@ -5,8 +5,9 @@ interval:
   type: slot
   max: 50000
 fill:
-  # End before the newest canonical block so its parent has a finalized child.
-  buffer: 12
+  # Canonical blocks lag 384s and payload attestations lag 768s. Leave
+  # another slot for the child bid and headroom for independently scheduled fills.
+  buffer: 900
 schedules:
   forwardfill: "@every 30s"
   backfill: "@every 1m"

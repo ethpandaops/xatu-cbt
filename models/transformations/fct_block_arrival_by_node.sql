@@ -14,20 +14,43 @@ tags:
   - data_column
   - networking
 dependencies:
-  - - "{{external}}.libp2p_gossipsub_beacon_block"
+  # Bound history by the beacon events used to validate roots. Isolated old
+  # libp2p observations must not set the start of the backfill.
+  - "{{external}}.beacon_api_eth_v1_events_block_gossip"
+  - "{{external}}.beacon_api_eth_v1_events_block"
+  # Beacon-only networks can still supply block timings.
+  - - "{{external}}.beacon_api_eth_v1_events_block_gossip"
+    - "{{external}}.libp2p_gossipsub_beacon_block"
     - "{{external}}.libp2p_gossipsub_execution_payload_envelope"
     - "{{external}}.libp2p_gossipsub_data_column_sidecar"
-    - "{{external}}.beacon_api_eth_v1_events_block_gossip"
     - "{{external}}.beacon_api_eth_v1_events_execution_payload_gossip"
     - "{{external}}.beacon_api_eth_v1_events_data_column_sidecar"
     - "{{external}}.beacon_api_eth_v1_events_execution_payload_available"
 ---
--- Keep observations of competing roots and unmatched messages. A sentry receiving
+-- Keep validated competing roots even when an observer missed the block. A sentry receiving
 -- a message on the wire and a beacon node emitting an event are different clocks.
 -- Column times describe full sidecars only. Collapse repeat sightings per column
 -- before taking the last first-seen time. This does not assert custody completion.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
-WITH events AS (
+-- As in fct_block_first_seen_by_node, a relay can re-encode a gossip message.
+-- Require two distinct beacon nodes across gossip validation and block import.
+WITH validated_roots AS (
+    SELECT slot, if(startsWith(root, '0x'), root, concat('0x', root)) AS block_root
+    FROM (
+        SELECT slot, toStringCutToZero(block) AS root, meta_client_name
+        FROM {{ index .dep "{{external}}" "beacon_api_eth_v1_events_block_gossip" "helpers" "from" }}
+        WHERE meta_network_name = '{{ .env.NETWORK }}'
+          AND slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
+        UNION ALL
+        SELECT slot, toStringCutToZero(block) AS root, meta_client_name
+        FROM {{ index .dep "{{external}}" "beacon_api_eth_v1_events_block" "helpers" "from" }}
+        WHERE meta_network_name = '{{ .env.NETWORK }}'
+          AND slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
+    )
+    GROUP BY slot, block_root
+    HAVING uniqExact(meta_client_name) >= 2
+),
+events AS (
     SELECT slot, slot_start_date_time, epoch, epoch_start_date_time, meta_client_name,
            'gossipsub' AS source, 'block' AS kind, toStringCutToZero(block) AS observed_root,
            toUInt64(0) AS idx, toInt64(propagation_slot_start_diff) AS ms
@@ -97,4 +120,5 @@ SELECT
     payload_seen_ms - block_seen_ms AS payload_minus_block_ms,
     first_column_seen_ms - block_seen_ms AS first_column_minus_block_ms
 FROM first_seen
+GLOBAL INNER JOIN validated_roots USING (slot, block_root)
 GROUP BY slot, slot_start_date_time, epoch, epoch_start_date_time, block_root, meta_client_name, source
