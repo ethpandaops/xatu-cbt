@@ -5,6 +5,9 @@ on:
     paths:
       - 'models/transformations/**'
       - 'scripts/lint-model-statements.py'
+      - 'scripts/test-networking-models.py'
+      - 'models/external/canonical_beacon_block*.sql'
+      - 'migrations/225_gloas_networking.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -25,3 +28,16 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Check transformations split into whole statements
         run: python3 scripts/lint-model-statements.py models/transformations
+
+  networking:
+    name: networking model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test outcomes, competing roots and hourly recounts
+        run: |
+          python3 scripts/test-networking-models.py > "$RUNNER_TEMP/networking.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/networking.sql"
