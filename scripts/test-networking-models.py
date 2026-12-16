@@ -111,7 +111,8 @@ INSERT INTO canonical_beacon_block_execution_payload_bid VALUES
     (37,3672,'e',NULL,'ee','unlinked','dd','hoodi'), (41,3720,'f',1,'ff','e','ee','hoodi');
 INSERT INTO int_block_payload_ptc_vote_canonical VALUES
     (30,3552,'z',500,500,500), (35,3648,'c',512,512,512), (36,3660,'d',400,400,400), (37,3672,'e',0,0,0);
-INSERT INTO canonical_beacon_block_payload_attestation VALUES (31,3564,'hoodi'), (36,3660,'hoodi'), (37,3672,'hoodi');
+INSERT INTO canonical_beacon_block_payload_attestation VALUES
+    (20,3420,'sepolia'), (31,3564,'hoodi'), (36,3660,'hoodi'), (37,3672,'hoodi');
 """)
 model("fct_slot_payload_outcome")
 print("""
@@ -156,7 +157,11 @@ print("""
 SELECT throwIf(countIf(slot = 35 AND isNull(ptc_validators)) != 1 OR countIf(slot = 36 AND ptc_validators = 400) != 1,
     'Fork blocks before the first payload attestation should keep null votes without holding back the window')
 FROM fct_slot_payload_outcome FINAL;
+ALTER TABLE canonical_beacon_block_payload_attestation DELETE WHERE meta_network_name = 'hoodi';
+INSERT INTO canonical_beacon_block_payload_attestation VALUES (41,3720,'hoodi');
 """)
+# A window whose Gloas blocks all precede the first attestation runs with null votes.
+model("fct_slot_payload_outcome", task=7600)
 
 target("fct_gossipsub_message_by_topic_hourly")
 for kind in ("deliver", "duplicate", "reject"):
