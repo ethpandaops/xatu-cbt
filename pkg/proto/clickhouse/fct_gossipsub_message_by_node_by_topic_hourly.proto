@@ -10,7 +10,7 @@ import "clickhouse/annotations.proto";
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 // GossipSub remote message observations by UTC hour, sentry, fork digest and topic
 
-message FctGossipsubMessageByTopicHourly {
+message FctGossipsubMessageByNodeByTopicHourly {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
   // Start of the UTC hour
@@ -39,8 +39,8 @@ message FctGossipsubMessageByTopicHourly {
   uint64 unique_peer_count = 23;
 }
 
-// Request for listing fct_gossipsub_message_by_topic_hourly records
-message ListFctGossipsubMessageByTopicHourlyRequest {
+// Request for listing fct_gossipsub_message_by_node_by_topic_hourly records
+message ListFctGossipsubMessageByNodeByTopicHourlyRequest {
   // Filter by hour_start_date_time - Start of the UTC hour (PRIMARY KEY - required)
   UInt32Filter hour_start_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
 
@@ -72,11 +72,11 @@ message ListFctGossipsubMessageByTopicHourlyRequest {
   // Filter by unique_peer_count - Distinct nonzero peer keys across all three event types (optional)
   UInt64Filter unique_peer_count = 13 [(google.api.field_behavior) = OPTIONAL];
 
-  // The maximum number of fct_gossipsub_message_by_topic_hourly to return.
+  // The maximum number of fct_gossipsub_message_by_node_by_topic_hourly to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
   int32 page_size = 14 [(google.api.field_behavior) = OPTIONAL];
-  // A page token, received from a previous `ListFctGossipsubMessageByTopicHourly` call.
+  // A page token, received from a previous `ListFctGossipsubMessageByNodeByTopicHourly` call.
   // Provide this to retrieve the subsequent page.
   string page_token = 15 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
@@ -85,38 +85,38 @@ message ListFctGossipsubMessageByTopicHourlyRequest {
   string order_by = 16 [(google.api.field_behavior) = OPTIONAL];
 }
 
-// Response for listing fct_gossipsub_message_by_topic_hourly records
-message ListFctGossipsubMessageByTopicHourlyResponse {
-  // The list of fct_gossipsub_message_by_topic_hourly.
-  repeated FctGossipsubMessageByTopicHourly fct_gossipsub_message_by_topic_hourly = 1;
+// Response for listing fct_gossipsub_message_by_node_by_topic_hourly records
+message ListFctGossipsubMessageByNodeByTopicHourlyResponse {
+  // The list of fct_gossipsub_message_by_node_by_topic_hourly.
+  repeated FctGossipsubMessageByNodeByTopicHourly fct_gossipsub_message_by_node_by_topic_hourly = 1;
   // A token, which can be sent as `page_token` to retrieve the next page.
   // If this field is omitted, there are no subsequent pages.
   string next_page_token = 2;
 }
 
-// Request for getting a single fct_gossipsub_message_by_topic_hourly record by primary key
-message GetFctGossipsubMessageByTopicHourlyRequest {
+// Request for getting a single fct_gossipsub_message_by_node_by_topic_hourly record by primary key
+message GetFctGossipsubMessageByNodeByTopicHourlyRequest {
   // Start of the UTC hour
   uint32 hour_start_date_time = 1; // Primary key (required)
 }
 
-// Response for getting a single fct_gossipsub_message_by_topic_hourly record
-message GetFctGossipsubMessageByTopicHourlyResponse {
-  FctGossipsubMessageByTopicHourly item = 1;
+// Response for getting a single fct_gossipsub_message_by_node_by_topic_hourly record
+message GetFctGossipsubMessageByNodeByTopicHourlyResponse {
+  FctGossipsubMessageByNodeByTopicHourly item = 1;
 }
 
-// Query fct_gossipsub_message_by_topic_hourly data
-service FctGossipsubMessageByTopicHourlyService {
+// Query fct_gossipsub_message_by_node_by_topic_hourly data
+service FctGossipsubMessageByNodeByTopicHourlyService {
   // List records | Retrieve paginated results with optional filtering
-  rpc List(ListFctGossipsubMessageByTopicHourlyRequest) returns (ListFctGossipsubMessageByTopicHourlyResponse) {
+  rpc List(ListFctGossipsubMessageByNodeByTopicHourlyRequest) returns (ListFctGossipsubMessageByNodeByTopicHourlyResponse) {
     option (google.api.http) = {
-      get: "/api/v1/fct_gossipsub_message_by_topic_hourly"
+      get: "/api/v1/fct_gossipsub_message_by_node_by_topic_hourly"
     };
   }
   // Get record | Retrieve a single record by hour_start_date_time
-  rpc Get(GetFctGossipsubMessageByTopicHourlyRequest) returns (GetFctGossipsubMessageByTopicHourlyResponse) {
+  rpc Get(GetFctGossipsubMessageByNodeByTopicHourlyRequest) returns (GetFctGossipsubMessageByNodeByTopicHourlyResponse) {
     option (google.api.http) = {
-      get: "/api/v1/fct_gossipsub_message_by_topic_hourly/{hour_start_date_time}"
+      get: "/api/v1/fct_gossipsub_message_by_node_by_topic_hourly/{hour_start_date_time}"
     };
   }
 }

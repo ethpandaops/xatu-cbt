@@ -10,7 +10,7 @@ fill:
   buffer: 60
 schedules:
   forwardfill: "@every 30s"
-  backfill: "@every 1m"
+  backfill: "@every 30s"
 tags:
   - slot
   - block

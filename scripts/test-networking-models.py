@@ -48,7 +48,8 @@ def source(name, columns):
 
 def target(name):
     # Exercise the migration's column order, types and replacement key without a cluster.
-    migration = Path("migrations/225_gloas_networking.up.sql").read_text()
+    marker = f"CREATE TABLE {name}_local ON CLUSTER"
+    migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker in text)
     ddl = migration.split(f"CREATE TABLE {name}_local ON CLUSTER '{{cluster}}' (")[1]
     columns = ddl.split(') ENGINE')[0]
     key = ddl.split('ORDER BY ')[1].splitlines()[0]
@@ -77,7 +78,7 @@ expected = {
     # Validating events bound the history, so stray old libp2p rows cannot pull it back.
     "fct_block_arrival_by_node": {"beacon_api_eth_v1_events_block_gossip"},
     # Every trace must reach an hour, so a missing trace never reads as zero events.
-    "fct_gossipsub_message_by_topic_hourly": {
+    "fct_gossipsub_message_by_node_by_topic_hourly": {
         "libp2p_deliver_message", "libp2p_duplicate_message", "libp2p_reject_message"},
     # Every scheduled proposal and every canonical block, before and after Gloas.
     "fct_slot_payload_outcome": {"fct_block_proposer", "int_block_canonical"},
@@ -111,6 +112,9 @@ INSERT INTO canonical_beacon_block_execution_payload_bid VALUES
     (37,3672,'e',NULL,'ee','unlinked','dd','hoodi'), (41,3720,'f',1,'ff','e','ee','hoodi');
 INSERT INTO int_block_payload_ptc_vote_canonical VALUES
     (30,3552,'z',500,500,500), (35,3648,'c',512,512,512), (36,3660,'d',400,400,400), (37,3672,'e',0,0,0);
+-- Another root at the orphan's slot must not lend it a bid or votes.
+INSERT INTO canonical_beacon_block_execution_payload_bid VALUES (34,3636,'x',9,'xx','a','aa','hoodi');
+INSERT INTO int_block_payload_ptc_vote_canonical VALUES (34,3636,'x',300,300,300);
 INSERT INTO canonical_beacon_block_payload_attestation VALUES
     (20,3420,'sepolia'), (31,3564,'hoodi'), (36,3660,'hoodi'), (37,3672,'hoodi');
 """)
@@ -118,7 +122,7 @@ model("fct_slot_payload_outcome")
 print("""
 SELECT throwIf(count() != 6
     OR countIf(slot = 32 AND payload_outcome = 'full' AND isNull(builder_index)) != 1
-    OR countIf(slot IN (33,34) AND payload_outcome = 'missed') != 2
+    OR countIf(slot IN (33,34) AND payload_outcome = 'missed' AND isNull(builder_index) AND isNull(ptc_validators)) != 2
     OR countIf(slot = 35 AND payload_outcome = 'empty' AND builder_index = 42 AND payload_present_votes = 512) != 1
     OR countIf(slot = 36 AND payload_outcome = 'unknown') != 1
     OR countIf(slot = 37 AND payload_outcome = 'full' AND is_self_build AND builder_index = 0
@@ -126,7 +130,8 @@ SELECT throwIf(count() != 6
     'Wrong outcome for a linked or unlinked bid, missed proposal or cross-window child')
 FROM fct_slot_payload_outcome FINAL;
 SET mutations_sync = 2;
-ALTER TABLE canonical_beacon_block_execution_payload_bid DELETE WHERE slot = 41;
+ALTER TABLE canonical_beacon_block_execution_payload_bid DELETE WHERE slot IN (34, 41);
+ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 34;
 """)
 guard_waits("no canonical bid after the last Gloas block")
 print("""
@@ -163,7 +168,7 @@ INSERT INTO canonical_beacon_block_payload_attestation VALUES (41,3720,'hoodi');
 # A window whose Gloas blocks all precede the first attestation runs with null votes.
 model("fct_slot_payload_outcome", task=7600)
 
-target("fct_gossipsub_message_by_topic_hourly")
+target("fct_gossipsub_message_by_node_by_topic_hourly")
 for kind in ("deliver", "duplicate", "reject"):
     source(f"libp2p_{kind}_message", """
         event_date_time DateTime64(3), meta_client_name String, topic_name String, topic_fork_digest_value String,
@@ -173,18 +178,19 @@ INSERT INTO libp2p_deliver_message VALUES
     (toDateTime64(3601,3),'a','bid','f',1,'msg',15,'hoodi',0), (toDateTime64(7200,3),'a','bid','f',1,'next',15,'hoodi',0),
     (toDateTime64(3620,3),'a','bid','f',1,'foreign',65,'sepolia',0), (toDateTime64(3620,3),'a','bid','f',1,'local',65,'hoodi',1),
     (toDateTime64(3620,3),'b','bid','f',1,'msg',15,'hoodi',0), (toDateTime64(3620,3),'a','bid','g',1,'msg',15,'hoodi',0);
-INSERT INTO libp2p_duplicate_message VALUES (toDateTime64(3650,3),'a','bid','f',2,'msg',15,'hoodi',0);
+INSERT INTO libp2p_duplicate_message VALUES
+    (toDateTime64(3650,3),'a','bid','f',2,'msg',15,'hoodi',0), (toDateTime64(3660,3),'a','bid','f',0,'',15,'hoodi',0);
 """)
-model("fct_gossipsub_message_by_topic_hourly")
+model("fct_gossipsub_message_by_node_by_topic_hourly")
 print("INSERT INTO libp2p_reject_message VALUES (toDateTime64(7199,3),'a','bid','f',2,'bad',17,'hoodi',0);")
-model("fct_gossipsub_message_by_topic_hourly", task=7600)
+model("fct_gossipsub_message_by_node_by_topic_hourly", task=7600)
 print("""
-SELECT throwIf(count() != 3 OR sum(delivered_count) != 3 OR sum(duplicate_count) != 1 OR sum(rejected_count) != 1
-    OR sum(delivered_bytes) != 45 OR sum(duplicate_bytes) != 15 OR sum(rejected_bytes) != 17
+SELECT throwIf(count() != 3 OR sum(delivered_count) != 3 OR sum(duplicate_count) != 2 OR sum(rejected_count) != 1
+    OR sum(delivered_bytes) != 45 OR sum(duplicate_bytes) != 30 OR sum(rejected_bytes) != 17
     OR countIf(meta_client_name = 'a' AND topic_fork_digest_value = 'f'
                AND unique_message_count = 2 AND unique_peer_count = 2 AND rejected_count = 1) != 1,
     'Wrong remote totals or duplicate rows after a late event')
-FROM fct_gossipsub_message_by_topic_hourly FINAL;
+FROM fct_gossipsub_message_by_node_by_topic_hourly FINAL;
 """)
 
 target("fct_block_arrival_by_node")
@@ -202,7 +208,8 @@ for name, root in {
            propagation_slot_start_diff UInt32, column_index UInt64""")
 print("""
 INSERT INTO beacon_api_eth_v1_events_block_gossip VALUES
-    (32,3612,1,3612,'a','hoodi','0xabc',300,0), (32,3612,1,3612,'a','hoodi','0xbad',100,0);
+    (32,3612,1,3612,'a','hoodi','0xabc',300,0), (32,3612,1,3612,'a','hoodi','0xbad',100,0),
+    (32,3612,1,3612,'a','hoodi','',90,0), (32,3612,1,3612,'c','hoodi','',95,0);
 INSERT INTO beacon_api_eth_v1_events_block VALUES
     (32,3612,1,3612,'b','hoodi','0xabc',310,0), (32,3612,1,3612,'a','hoodi','0xbad',110,0),
     (32,3612,1,3612,'b','hoodi','0xdef',300,0), (32,3612,1,3612,'c','hoodi','0xdef',320,0);
@@ -214,7 +221,8 @@ INSERT INTO libp2p_gossipsub_execution_payload_envelope VALUES
 INSERT INTO libp2p_gossipsub_data_column_sidecar VALUES
     (32,3612,1,3612,'a','hoodi','abc',110,2), (32,3612,1,3612,'a','hoodi','abc',500,2),
     (32,3612,1,3612,'a','hoodi','abc',270,3);
-INSERT INTO beacon_api_eth_v1_events_execution_payload_available VALUES (32,3612,1,3612,'a','hoodi','0xabc',700,0);
+INSERT INTO beacon_api_eth_v1_events_execution_payload_available VALUES
+    (32,3612,1,3612,'a','hoodi','0xabc',700,0), (32,3612,1,3612,'a','hoodi','0xabc',900,0);
 """)
 model("fct_block_arrival_by_node")
 print("""

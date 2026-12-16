@@ -1,4 +1,4 @@
-CREATE TABLE fct_gossipsub_message_by_topic_hourly_local ON CLUSTER '{cluster}' (
+CREATE TABLE fct_gossipsub_message_by_node_by_topic_hourly_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(ZSTD(1)),
     `hour_start_date_time` DateTime COMMENT 'Start of the UTC hour' CODEC(ZSTD(1)),
     `meta_client_name` LowCardinality(String) COMMENT 'Sentry observing the events' CODEC(ZSTD(1)),
@@ -20,10 +20,10 @@ CREATE TABLE fct_gossipsub_message_by_topic_hourly_local ON CLUSTER '{cluster}' 
 ORDER BY (`hour_start_date_time`, `meta_client_name`, `topic_fork_digest_value`, `topic_name`)
 COMMENT 'GossipSub remote message observations by UTC hour, sentry, fork digest and topic';
 
-CREATE TABLE fct_gossipsub_message_by_topic_hourly ON CLUSTER '{cluster}' AS fct_gossipsub_message_by_topic_hourly_local ENGINE = Distributed(
+CREATE TABLE fct_gossipsub_message_by_node_by_topic_hourly ON CLUSTER '{cluster}' AS fct_gossipsub_message_by_node_by_topic_hourly_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
-    fct_gossipsub_message_by_topic_hourly_local,
+    fct_gossipsub_message_by_node_by_topic_hourly_local,
     cityHash64(`hour_start_date_time`, `meta_client_name`, `topic_fork_digest_value`, `topic_name`)
 );
 

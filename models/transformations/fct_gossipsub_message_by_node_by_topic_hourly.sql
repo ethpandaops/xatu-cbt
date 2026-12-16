@@ -1,12 +1,12 @@
 ---
-table: fct_gossipsub_message_by_topic_hourly
+table: fct_gossipsub_message_by_node_by_topic_hourly
 type: incremental
 interval:
   type: slot
-  max: 3600
+  max: 25200
 schedules:
   forwardfill: "@every 5m"
-  backfill: "@every 1m"
+  backfill: "@every 30s"
 tags:
   - hourly
   - gossipsub
