@@ -8,14 +8,31 @@ import re
 from pathlib import Path
 
 
-def model(name, task=7300):
+def render(name, task=7300):
     """Use a short window inside an hour, with a canonical child beyond the end."""
     sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[2]
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
     sql = sql.replace('{{ .env.NETWORK }}', 'hoodi').replace('{{ .task.start }}', str(task))
     sql = sql.replace('{{ .bounds.start }}', '3612').replace('{{ .bounds.end }}', '3700')
-    print(sql.rstrip() + ';')
+    return sql.rstrip()
+
+
+def model(name, task=7300):
+    print(render(name, task) + ';')
+
+
+def guard_waits(scenario):
+    """Run the outcome guard with its condition inverted, so a guard that lets this window through fails."""
+    guard = render("fct_slot_payload_outcome").split(';')[0]
+    match = re.fullmatch(r"(.*)SELECT throwIf\((.*),\s*('[^']*')\s*\)", guard, re.S)
+    print(f"{match[1]}SELECT throwIf(NOT ({match[2]}), 'The guard let a window through: {scenario}');")
+
+
+def dependencies(name):
+    """Required inputs from a model's header, without a YAML parser. OR group members are indented."""
+    header = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[1]
+    return set(re.findall(r'^  - "\{\{\w+\}\}\.(\w+)"$', header, re.M))
 
 
 def source(name, columns):
@@ -39,10 +56,30 @@ def seconds(path, key):
 
 
 # The integration harness sets external lags to zero. Check the production schedule here.
+# Payload attestations trail canonical blocks by the difference in lag, and the two
+# Cannon iterators drift up to an epoch apart. Leave the child's slot on top.
 blocks = seconds("external/canonical_beacon_block", "lag")
 votes = seconds("external/canonical_beacon_block_payload_attestation", "lag")
-if blocks + seconds("transformations/fct_slot_payload_outcome", "buffer") < votes + 12:
+if seconds("transformations/fct_slot_payload_outcome", "buffer") < votes - blocks + 384 + 12:
     raise ValueError("The outcome window outruns the included votes and successor bid")
+# A root counts once a second beacon node reports it, which takes up to a minute.
+if seconds("transformations/fct_block_arrival_by_node", "buffer") < 60:
+    raise ValueError("The arrival window checks roots before slow beacon nodes report them")
+
+# Required inputs gate the range and set where backfill starts. OR groups only extend it.
+expected = {
+    # Validating events bound the history, so stray old libp2p rows cannot pull it back.
+    "fct_block_arrival_by_node": {"beacon_api_eth_v1_events_block_gossip"},
+    # Every trace must reach an hour, so a missing trace never reads as zero events.
+    "fct_gossipsub_message_by_topic_hourly": {
+        "libp2p_deliver_message", "libp2p_duplicate_message", "libp2p_reject_message"},
+    # Every scheduled proposal and every canonical block, before and after Gloas.
+    "fct_slot_payload_outcome": {"fct_block_proposer", "int_block_canonical"},
+}
+for name, inputs in expected.items():
+    required = dependencies(name)
+    if required != inputs:
+        raise ValueError(f"{name} requires {sorted(required)}, expected {sorted(inputs)}")
 
 slot = "slot UInt32, slot_start_date_time DateTime, epoch UInt32, epoch_start_date_time DateTime"
 target("fct_slot_payload_outcome")
@@ -74,8 +111,29 @@ SELECT throwIf(count() != 6
     OR countIf(slot IN (33,34) AND payload_outcome = 'missed') != 2
     OR countIf(slot = 35 AND payload_outcome = 'empty' AND builder_index = 42 AND payload_present_votes = 512) != 1
     OR countIf(slot = 36 AND payload_outcome = 'unknown') != 1
-    OR countIf(slot = 37 AND payload_outcome = 'full' AND is_self_build AND ptc_validators = 0) != 1,
+    OR countIf(slot = 37 AND payload_outcome = 'full' AND is_self_build AND builder_index = 0
+               AND ptc_validators = 0) != 1,
     'Wrong outcome for a linked or unlinked bid, missed proposal or cross-window child')
+FROM fct_slot_payload_outcome FINAL;
+SET mutations_sync = 2;
+ALTER TABLE canonical_beacon_block_execution_payload_bid DELETE WHERE slot = 41;
+""")
+guard_waits("no canonical bid after the last Gloas block")
+print("""
+INSERT INTO canonical_beacon_block_execution_payload_bid VALUES (41,3720,'f',1,'ff','e','ee','hoodi');
+ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 36;
+""")
+guard_waits("a Gloas block without its PTC row")
+# Before the PTC table's first row, the fork slots whose votes never landed keep null votes.
+print("""
+INSERT INTO int_block_payload_ptc_vote_canonical VALUES (36,3660,'d',400,400,400);
+ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 35;
+""")
+model("fct_slot_payload_outcome", task=7400)
+print("""
+SELECT throwIf(countIf(slot = 35 AND payload_outcome = 'empty' AND isNull(ptc_validators)) != 1
+    OR countIf(slot = 36 AND ptc_validators = 400) != 1,
+    'Fork slots before the first PTC row should keep null votes without holding back the rest')
 FROM fct_slot_payload_outcome FINAL;
 """)
 
