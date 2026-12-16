@@ -12,9 +12,10 @@ tags:
   - gossipsub
   - networking
 dependencies:
-  # An hour counts only once every trace has reached it, so a trace that lags,
-  # stops or starts later never reads as zero events. History therefore starts
-  # with the reject trace, the newest of the three (2025-07-17 in production).
+  # An hour counts only once every trace has reached it, so a trace that lags or
+  # starts later doesn't read as zero events at the head or before its first row.
+  # History starts with the newest of the three, the reject trace. A gap inside a
+  # trace's range still counts as zero, since only its bounds gate the range.
   - "{{external}}.libp2p_deliver_message"
   - "{{external}}.libp2p_duplicate_message"
   - "{{external}}.libp2p_reject_message"

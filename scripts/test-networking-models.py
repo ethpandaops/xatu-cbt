@@ -10,7 +10,12 @@ from pathlib import Path
 
 def render(name, task=7300):
     """Use a short window inside an hour, with a canonical child beyond the end."""
-    sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[2]
+    header, sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[1:]
+    # CBT can only render inputs the header declares.
+    declared = set(re.findall(r'"\{\{\w+\}\}\.(\w+)"', header))
+    missing = set(re.findall(r'{{ index .dep "{{\w+}}" "(\w+)"', sql)) - declared
+    if missing:
+        raise ValueError(f"{name} reads undeclared inputs {sorted(missing)}")
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
     sql = sql.replace('{{ .env.NETWORK }}', 'hoodi').replace('{{ .task.start }}', str(task))
@@ -56,8 +61,9 @@ def seconds(path, key):
 
 
 # The integration harness sets external lags to zero. Check the production schedule here.
-# Payload attestations trail canonical blocks by the difference in lag, and the two
-# Cannon iterators drift up to an epoch apart. Leave the child's slot on top.
+# Payload attestations trail canonical blocks by the difference in lag. With an epoch of
+# drift between the two Cannon iterators and the child's slot on top, the guard rarely
+# has to wait. The guard, not the buffer, keeps an early window from writing null votes.
 blocks = seconds("external/canonical_beacon_block", "lag")
 votes = seconds("external/canonical_beacon_block_payload_attestation", "lag")
 if seconds("transformations/fct_slot_payload_outcome", "buffer") < votes - blocks + 384 + 12:
@@ -91,6 +97,8 @@ source("canonical_beacon_block_execution_payload_bid", """
 source("int_block_payload_ptc_vote_canonical", """
     slot UInt32, slot_start_date_time DateTime, block_root String, ptc_validators UInt32,
     payload_present_votes UInt32, blob_data_available_votes UInt32""")
+source("canonical_beacon_block_payload_attestation", "slot UInt32, slot_start_date_time DateTime, meta_network_name String")
+# The first payload attestation and the first PTC row precede the window.
 print("""
 INSERT INTO fct_block_proposer VALUES
     (32,3612,1,3612,'a','canonical',3), (33,3624,1,3612,NULL,'missed',4),
@@ -102,7 +110,8 @@ INSERT INTO canonical_beacon_block_execution_payload_bid VALUES
     (35,3648,'c',42,'cc','a','aa','hoodi'), (36,3660,'d',NULL,'dd','c','aa','hoodi'),
     (37,3672,'e',NULL,'ee','unlinked','dd','hoodi'), (41,3720,'f',1,'ff','e','ee','hoodi');
 INSERT INTO int_block_payload_ptc_vote_canonical VALUES
-    (35,3648,'c',512,512,512), (36,3660,'d',400,400,400), (37,3672,'e',0,0,0);
+    (30,3552,'z',500,500,500), (35,3648,'c',512,512,512), (36,3660,'d',400,400,400), (37,3672,'e',0,0,0);
+INSERT INTO canonical_beacon_block_payload_attestation VALUES (31,3564,'hoodi'), (36,3660,'hoodi'), (37,3672,'hoodi');
 """)
 model("fct_slot_payload_outcome")
 print("""
@@ -121,19 +130,31 @@ ALTER TABLE canonical_beacon_block_execution_payload_bid DELETE WHERE slot = 41;
 guard_waits("no canonical bid after the last Gloas block")
 print("""
 INSERT INTO canonical_beacon_block_execution_payload_bid VALUES (41,3720,'f',1,'ff','e','ee','hoodi');
-ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 36;
+ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 37;
 """)
-guard_waits("a Gloas block without its PTC row")
-# Before the PTC table's first row, the fork slots whose votes never landed keep null votes.
+guard_waits("the PTC table has not reached the newest Gloas block")
+# A block the PTC table skipped once it was past keeps null votes and holds nothing back.
 print("""
-INSERT INTO int_block_payload_ptc_vote_canonical VALUES (36,3660,'d',400,400,400);
+INSERT INTO int_block_payload_ptc_vote_canonical VALUES (37,3672,'e',0,0,0);
 ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 35;
 """)
 model("fct_slot_payload_outcome", task=7400)
 print("""
 SELECT throwIf(countIf(slot = 35 AND payload_outcome = 'empty' AND isNull(ptc_validators)) != 1
     OR countIf(slot = 36 AND ptc_validators = 400) != 1,
-    'Fork slots before the first PTC row should keep null votes without holding back the rest')
+    'A PTC row skipped below the PTC head should leave null votes without holding back the window')
+FROM fct_slot_payload_outcome FINAL;
+ALTER TABLE int_block_payload_ptc_vote_canonical DELETE WHERE slot = 30;
+""")
+guard_waits("the PTC backfill has not reached the first attested Gloas block in range")
+# Gloas blocks before the first included payload attestation keep null votes.
+print("""
+ALTER TABLE canonical_beacon_block_payload_attestation DELETE WHERE slot = 31;
+""")
+model("fct_slot_payload_outcome", task=7500)
+print("""
+SELECT throwIf(countIf(slot = 35 AND isNull(ptc_validators)) != 1 OR countIf(slot = 36 AND ptc_validators = 400) != 1,
+    'Fork blocks before the first payload attestation should keep null votes without holding back the window')
 FROM fct_slot_payload_outcome FINAL;
 """)
 

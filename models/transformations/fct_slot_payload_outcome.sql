@@ -23,25 +23,34 @@ dependencies:
   - - "{{transformation}}.int_block_canonical"
     - "{{external}}.canonical_beacon_block_execution_payload_bid"
     - "{{transformation}}.int_block_payload_ptc_vote_canonical"
+    - "{{external}}.canonical_beacon_block_payload_attestation"
 ---
 -- The canonical block in the OR group lets pre-Gloas history run without bids or votes,
--- but an OR group never holds the range back for a gap in one member, so this checks.
+-- but an OR group never holds the range back for its other members, so this checks.
 -- Canonical inputs come from Cannon after finalization. The next canonical bid
 -- tells us whether its parent was full, even across missed slots. Waiting for
 -- builder withdrawals would delay this by another 96 slots. Retry until ingestion
--- reaches the child bid and every Gloas block in range has its PTC row. The PTC
--- table starts at the first included payload attestation, so Gloas blocks before
--- it (the fork slots whose votes never landed) keep null votes.
+-- reaches the child bid, and until the PTC table spans the window: it has reached
+-- the newest Gloas block, and its backfill has reached the first Gloas block at or
+-- after the first included payload attestation. Gloas blocks the PTC table holds no
+-- row for keep null votes: those before its first row, including the block the first
+-- attestations voted for, and any it skipped once processed.
 WITH
     gloas AS (
-        SELECT slot, slot_start_date_time, block_root
+        SELECT slot_start_date_time
         FROM {{ index .dep "{{transformation}}" "int_block_canonical" "helpers" "from" }} FINAL
         WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
           AND block_version NOT IN ('phase0', 'altair', 'bellatrix', 'capella', 'deneb', 'electra', 'fulu')
     ),
     (SELECT max(slot_start_date_time) FROM gloas) AS latest_gloas,
     (SELECT min(slot_start_date_time)
-     FROM {{ index .dep "{{transformation}}" "int_block_payload_ptc_vote_canonical" "helpers" "from" }}) AS first_vote
+     FROM {{ index .dep "{{external}}" "canonical_beacon_block_payload_attestation" "helpers" "from" }}
+     WHERE meta_network_name = '{{ .env.NETWORK }}') AS first_attestation,
+    (SELECT minOrNull(slot_start_date_time) FROM gloas WHERE slot_start_date_time >= first_attestation) AS first_attested_gloas,
+    (SELECT min(slot_start_date_time)
+     FROM {{ index .dep "{{transformation}}" "int_block_payload_ptc_vote_canonical" "helpers" "from" }}) AS first_vote,
+    (SELECT max(slot_start_date_time)
+     FROM {{ index .dep "{{transformation}}" "int_block_payload_ptc_vote_canonical" "helpers" "from" }}) AS last_vote
 SELECT throwIf(
     latest_gloas > toDateTime(0) AND (
         NOT EXISTS (
@@ -49,15 +58,8 @@ SELECT throwIf(
             WHERE meta_network_name = '{{ .env.NETWORK }}' AND slot_start_date_time > latest_gloas
             LIMIT 1
         )
-        OR EXISTS (
-            SELECT 1 FROM gloas
-            WHERE slot_start_date_time >= first_vote
-              AND (slot, block_root) GLOBAL NOT IN (
-                  SELECT slot, block_root
-                  FROM {{ index .dep "{{transformation}}" "int_block_payload_ptc_vote_canonical" "helpers" "from" }} FINAL
-                  WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
-              )
-        )
+        OR latest_gloas > last_vote
+        OR ifNull(first_attested_gloas < first_vote, false)
     ),
     'Waiting for the next canonical bid and included PTC votes'
 );
