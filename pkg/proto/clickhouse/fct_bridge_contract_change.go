@@ -362,6 +362,38 @@ func BuildListFctBridgeContractChangeQuery(req *ListFctBridgeContractChangeReque
 		}
 	}
 
+	// Add filter for column: shared_with
+	if req.SharedWith != nil {
+		switch filter := req.SharedWith.Filter.(type) {
+		case *ArrayStringFilter_Has:
+			qb.AddArrayHasCondition("shared_with", filter.Has)
+		case *ArrayStringFilter_HasAll:
+			if len(filter.HasAll.Values) > 0 {
+				qb.AddArrayHasAllCondition("shared_with", StringSliceToInterface(filter.HasAll.Values))
+			}
+		case *ArrayStringFilter_HasAny:
+			if len(filter.HasAny.Values) > 0 {
+				qb.AddArrayHasAnyCondition("shared_with", StringSliceToInterface(filter.HasAny.Values))
+			}
+		case *ArrayStringFilter_LengthEq:
+			qb.AddArrayLengthCondition("shared_with", "=", filter.LengthEq)
+		case *ArrayStringFilter_LengthGt:
+			qb.AddArrayLengthCondition("shared_with", ">", filter.LengthGt)
+		case *ArrayStringFilter_LengthGte:
+			qb.AddArrayLengthCondition("shared_with", ">=", filter.LengthGte)
+		case *ArrayStringFilter_LengthLt:
+			qb.AddArrayLengthCondition("shared_with", "<", filter.LengthLt)
+		case *ArrayStringFilter_LengthLte:
+			qb.AddArrayLengthCondition("shared_with", "<=", filter.LengthLte)
+		case *ArrayStringFilter_IsEmpty:
+			qb.AddArrayIsEmptyCondition("shared_with")
+		case *ArrayStringFilter_IsNotEmpty:
+			qb.AddArrayIsNotEmptyCondition("shared_with")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: role
 	if req.Role != nil {
 		switch filter := req.Role.Filter.(type) {
@@ -597,7 +629,7 @@ func BuildListFctBridgeContractChangeQuery(req *ListFctBridgeContractChangeReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "block_date_time", "block_number", "transaction_index", "transaction_hash", "log_index", "item_index", "chain", "protocol", "address", "label", "role", "change_type", "event_name", "subject", "previous_value", "new_value", "source"}
+		validFields := []string{"updated_date_time", "block_date_time", "block_number", "transaction_index", "transaction_hash", "log_index", "item_index", "chain", "protocol", "address", "label", "shared_with", "role", "change_type", "event_name", "subject", "previous_value", "new_value", "source"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -609,7 +641,7 @@ func BuildListFctBridgeContractChangeQuery(req *ListFctBridgeContractChangeReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "item_index", "chain", "protocol", "address", "label", "role", "change_type", "event_name", "subject", "previous_value", "new_value", "source"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "item_index", "chain", "protocol", "address", "label", "shared_with", "role", "change_type", "event_name", "subject", "previous_value", "new_value", "source"}
 
 	return BuildParameterizedQuery("fct_bridge_contract_change", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -629,7 +661,7 @@ func BuildGetFctBridgeContractChangeQuery(req *GetFctBridgeContractChangeRequest
 	orderByClause := " ORDER BY _t.block_date_time, _t.chain, _t.address, _t.transaction_hash, _t.log_index, _t.item_index, _t.event_name, _t.new_value"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "item_index", "chain", "protocol", "address", "label", "role", "change_type", "event_name", "subject", "previous_value", "new_value", "source"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "block_number", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "item_index", "chain", "protocol", "address", "label", "shared_with", "role", "change_type", "event_name", "subject", "previous_value", "new_value", "source"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_bridge_contract_change", columns, qb, orderByClause, 1, 0, options...)

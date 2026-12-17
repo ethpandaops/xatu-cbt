@@ -21,6 +21,7 @@ type FctBridgeContractChangeRow struct {
 	Protocol string `ch:"protocol" json:"protocol"`
 	Address string `ch:"address" json:"address"`
 	Label string `ch:"label" json:"label"`
+	SharedWith []string `ch:"shared_with" json:"shared_with"`
 	Role string `ch:"role" json:"role"`
 	ChangeType string `ch:"change_type" json:"change_type"`
 	EventName string `ch:"event_name" json:"event_name"`
@@ -52,6 +53,7 @@ func (r *FctBridgeContractChangeRow) ToProto() *FctBridgeContractChange {
 	p.Protocol = r.Protocol
 	p.Address = r.Address
 	p.Label = r.Label
+	p.SharedWith = r.SharedWith
 	p.Role = r.Role
 	p.ChangeType = r.ChangeType
 	p.EventName = r.EventName

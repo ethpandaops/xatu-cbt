@@ -21,6 +21,8 @@ assertions:
           countIf(source = 'int_bridge_contract_implementation' AND change_type = 'upgrade') AS upgrades,
           countIf(source = 'int_bridge_contract_implementation' AND change_type = 'admin') AS admin_changes,
           countIf(change_type = 'owner') AS owner,
+          countIf(change_type = 'custody') AS custody,
+          countIf(change_type = 'initialize') AS initialize,
           countIf(chain = '' OR label = '') AS unlabelled
         FROM fct_bridge_contract_change FINAL
       expected:
@@ -28,6 +30,8 @@ assertions:
         upgrades: 13
         admin_changes: 3
         owner: 14
+        custody: 14
+        initialize: 24
         unlabelled: 0
     - name: The 26,629,073 upgrade keeps one row per proxy
       sql: |
@@ -57,12 +61,14 @@ assertions:
         SELECT
           count() AS transfers,
           any(label) AS label,
+          toString(any(shared_with)) AS shared_with,
           argMax(new_value, log_index) AS last_owner
         FROM fct_bridge_contract_change FINAL
         WHERE address = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND change_type = 'owner'
       expected:
         transfers: 2
         label: DisputeGameFactory (shared)
+        shared_with: "['unichain']"
         last_owner: "0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a"
     - name: The OP portal's proof maturity delay is set to 7 days
       sql: |

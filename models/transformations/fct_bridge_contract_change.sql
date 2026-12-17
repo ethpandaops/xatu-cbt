@@ -24,7 +24,7 @@ SELECT throwIf(
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     registry AS (
-        SELECT address, start_block, chain, protocol, role, label
+        SELECT address, start_block, chain, protocol, role, label, shared_with
         FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     ),
     first_registry AS (
@@ -33,7 +33,8 @@ WITH
             argMin(chain, start_block) AS chain,
             argMin(protocol, start_block) AS protocol,
             argMin(role, start_block) AS role,
-            argMin(label, start_block) AS label
+            argMin(label, start_block) AS label,
+            argMin(shared_with, start_block) AS shared_with
         FROM registry
         GROUP BY address
     ),
@@ -72,8 +73,10 @@ WITH
                 event_name IN ('ownership_transferred', 'ownership_transfer_started'), 'owner',
                 event_name IN ('added_owner', 'removed_owner', 'changed_threshold', 'changed_guard', 'enabled_module',
                     'disabled_module', 'changed_fallback_handler'), 'admin',
-                event_name IN ('role_granted', 'role_revoked', 'role_admin_changed', 'portal_authorized',
-                    'lockbox_authorized'), 'permission',
+                event_name IN ('role_granted', 'role_revoked', 'role_admin_changed'), 'permission',
+                event_name IN ('portal_migrated', 'eth_migrated', 'liquidity_migrated', 'liquidity_received',
+                    'portal_authorized', 'lockbox_authorized'), 'custody',
+                event_name = 'initialized', 'initialize',
                 event_name IN ('paused', 'pause_extended'), 'pause',
                 event_name = 'unpaused', 'unpause',
                 event_name IN ('changed_master_copy', 'address_set', 'implementation_set'), 'upgrade',
@@ -211,6 +214,7 @@ SELECT
     multiIf(r.protocol != '', r.protocol, f.protocol != '', f.protocol, c.source = 'int_layerzero_config_change', 'layerzero_v2', '') AS protocol,
     c.address AS address,
     if(r.label != '', r.label, f.label) AS label,
+    if(r.address != '', r.shared_with, f.shared_with) AS shared_with,
     if(r.role != '', r.role, f.role) AS role,
     c.change_type AS change_type,
     c.event_name AS event_name,

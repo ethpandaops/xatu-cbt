@@ -33,20 +33,22 @@ message FctBridgeContractChange {
   string address = 20;
   // Human-readable contract name from dim_bridge_contract, empty for a LayerZero app outside it
   string label = 21;
+  // Other chains the contract serves, from dim_bridge_contract at the block of the change
+  repeated string shared_with = 22;
   // Role of the contract in dim_bridge_contract at the block of the change
-  string role = 22;
-  // upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, config, verifier, game_type, dvn_config or permission (roles, allowlists, validators, sequencers, delegates)
-  string change_type = 23;
+  string role = 23;
+  // upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving or authorising custody of bridged funds), verifier, game_type, dvn_config or config
+  string change_type = 24;
   // The change as its source model names it, such as implementation_slot_set, ownership_transferred, validators_set or uln_config_set
-  string event_name = 24;
+  string event_name = 25;
   // What the change applies to when it is not the contract itself: the role hash, validator, game type, or LayerZero app and remote endpoint as app@eid. Empty otherwise
-  string subject = 25;
+  string subject = 26;
   // Value before the change when the source records it, such as the previous implementation, owner or guardian, otherwise empty
-  string previous_value = 26;
+  string previous_value = 27;
   // Value after the change: an address, a number or a flag as text, or for LayerZero DVN settings the confirmations, required and optional DVNs and threshold
-  string new_value = 27;
+  string new_value = 28;
   // Model the change comes from
-  string source = 28;
+  string source = 29;
 }
 
 // Request for listing fct_bridge_contract_change records
@@ -85,16 +87,18 @@ message ListFctBridgeContractChangeRequest {
   StringFilter protocol = 12 [(google.api.field_behavior) = OPTIONAL];
   // Filter by label - Human-readable contract name from dim_bridge_contract, empty for a LayerZero app outside it (optional)
   StringFilter label = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by shared_with - Other chains the contract serves, from dim_bridge_contract at the block of the change (optional)
+  ArrayStringFilter shared_with = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by role - Role of the contract in dim_bridge_contract at the block of the change (optional)
-  StringFilter role = 14 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, config, verifier, game_type, dvn_config or permission (roles, allowlists, validators, sequencers, delegates) (optional)
-  StringFilter change_type = 15 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter role = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving or authorising custody of bridged funds), verifier, game_type, dvn_config or config (optional)
+  StringFilter change_type = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by subject - What the change applies to when it is not the contract itself: the role hash, validator, game type, or LayerZero app and remote endpoint as app@eid. Empty otherwise (optional)
-  StringFilter subject = 16 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter subject = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by previous_value - Value before the change when the source records it, such as the previous implementation, owner or guardian, otherwise empty (optional)
-  StringFilter previous_value = 17 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter previous_value = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by source - Model the change comes from (optional)
-  StringFilter source = 18 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter source = 19 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_bridge_contract_change to return.
   // If unspecified, at most 100 items will be returned.
