@@ -22,19 +22,6 @@ dependencies:
 -- Stakalytics starts a validator's history at its first daily frame after activation, so its first interval is
 -- written from epoch 0 to cover the validator while it is pending.
 -- Join with ASOF LEFT JOIN on validator_index and epoch >= from_epoch.
-{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
--- Fail until a Stakalytics load is complete on every shard, so a fresh deployment never publishes attribution from
--- the fallbacks alone or from part of a load.
-SELECT throwIf((
-    SELECT count()
-    FROM (
-        SELECT count() AS rows, any(load_rows) AS expected
-        FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
-        GROUP BY updated_date_time
-    )
-    WHERE rows = expected
-) = 0, 'int_validator_attribution_stakalytics has no complete load');
-{{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     stakalytics AS (
@@ -49,8 +36,8 @@ WITH
                 operator, operator_organisation, operator_basis, principal, custodian
             FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
             -- Only the latest load every shard has fully received counts: a load reaches the shards one at a time, and
-            -- the loader deletes the previous one asynchronously. A load holds each key once, so it is read without
-            -- FINAL, which would pick a newer, incomplete load's rows.
+            -- the loader deletes earlier loads only after it. Each load is its own row set (updated_date_time is part of
+            -- the key), so it is read without FINAL.
             WHERE updated_date_time = (
                 SELECT max(updated_date_time)
                 FROM (
@@ -59,6 +46,11 @@ WITH
                     GROUP BY updated_date_time
                 )
                 WHERE rows = expected
+                {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+                -- On the Stakalytics network, fail without a complete load, so a run never publishes attribution from the
+                -- fallbacks alone or from part of a load.
+                HAVING throwIf(count() = 0, 'int_validator_attribution_stakalytics has no complete load') = 0
+                {{ end }}
             )
         )
     ),

@@ -27,8 +27,8 @@ CREATE TABLE int_validator_attribution_stakalytics_local ON CLUSTER '{cluster}' 
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
     `updated_date_time`
-) ORDER BY (`validator_index`, `from_epoch`)
-COMMENT 'Validator attributions from Stakalytics (pintail.xyz/staking, CC BY 4.0): one row per validator per interval it kept one attribution. Mainnet only';
+) ORDER BY (`validator_index`, `from_epoch`, `updated_date_time`)
+COMMENT 'Validator attributions from Stakalytics (pintail.xyz/staking, CC BY 4.0): one row per validator per interval it kept one attribution, per load. Loads stay separate until the loader removes earlier ones. Mainnet only';
 
 CREATE TABLE int_validator_attribution_stakalytics ON CLUSTER '{cluster}' AS int_validator_attribution_stakalytics_local ENGINE = Distributed(
     '{cluster}',

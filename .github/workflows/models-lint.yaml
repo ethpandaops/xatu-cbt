@@ -19,6 +19,8 @@ on:
       - 'migrations/*_staking_protocol.up.sql'
       - 'models/scripts/**'
       - 'scripts/test-model-cleanups.py'
+      - 'scripts/test-attribution-loads.py'
+      - 'migrations/*_validator_attribution.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -52,6 +54,19 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/networking.sql"
+
+  attribution:
+    name: attribution load fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test that a partial Stakalytics load never replaces a complete one
+        run: |
+          python3 scripts/test-attribution-loads.py > "$RUNNER_TEMP/attribution.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/attribution.sql"
 
   finality:
     name: finality model fixtures

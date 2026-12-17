@@ -15,8 +15,8 @@ dependencies:
 -- One row per label of each attribution role, from the validators' current attribution: its display name and the
 -- evidence behind it. source and basis are the ones most of its validators carry, and method is the Stakalytics
 -- method behind most of them. A label without a Stakalytics entity shows, for an operator organisation, the
--- Stakalytics name of its validators' most common operator, and for an organisation, its retired MigaLabs name where
--- that is more than the label spelt with underscores.
+-- Stakalytics name of its validators' most common operator without a Lido programme suffix such as " - PTO", and for
+-- an organisation, its retired MigaLabs name where that is more than the label in other case or with underscores.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     current AS (
@@ -41,7 +41,8 @@ WITH
             argMax(allocator_method, from_epoch) AS allocator_method,
             argMax(operator_method, from_epoch) AS operator_method
         FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
-        -- The same Stakalytics load dim_validator_attribution reads: the latest every shard has fully received.
+        -- The same Stakalytics load dim_validator_attribution reads: the latest every shard has fully received, read
+        -- without FINAL as each load is its own row set.
         WHERE updated_date_time = (
             SELECT max(updated_date_time)
             FROM (
@@ -83,8 +84,8 @@ SELECT
     l.label AS label,
     multiIf(
         e.name != '', e.name,
-        l.role = 'operator_organisation' AND oe.name != '', oe.name,
-        l.role = 'organisation' AND a.name != '' AND replaceAll(a.name, '_', '-') != l.label, a.name,
+        l.role = 'operator_organisation' AND oe.name != '', replaceRegexpOne(oe.name, ' - [^-]+$', ''),
+        l.role = 'organisation' AND a.name != '' AND lower(replaceAll(a.name, '_', '-')) != l.label, a.name,
         l.label
     ) AS display_name,
     e.kind AS kind,

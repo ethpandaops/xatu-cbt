@@ -14,7 +14,8 @@ SELF_TABLE picks what is loaded:
   operator when the allocator is the same. Exited validators in boxes with several operators have none.
   Operators carried back to earlier intervals are marked inferred. A dataset older than the one loaded is
   skipped, one far smaller than it is refused, and everything is written in one request. Each row carries the
-  number of rows in its load, so readers can tell a load every shard has fully received.
+  number of rows in its load, so readers can tell a load every shard has fully received, and the size check compares
+  with the latest complete load. A file that repeats a validator_index and from_epoch is refused.
 - dim_stakalytics_entity: entities.csv, with the owner of each operator organisation from validators.csv.gz.
 
 Only STAKALYTICS_NETWORK (mainnet) has data; other networks load nothing. STAKALYTICS_URL may be a file:// URL,
@@ -153,7 +154,16 @@ def box_operators(validators):
 
 
 def load_attribution(dataset, table, task_start):
-    loaded, previous = clickhouse(f"SELECT max(snapshot_epoch), count() FROM {target(table)} FINAL FORMAT TSV").split()
+    loaded, previous = clickhouse(
+        f"""SELECT max(snapshot_epoch), toUInt64(ifNull(argMax(rows, updated_date_time), 0))
+        FROM (
+            SELECT updated_date_time, count() AS rows, any(load_rows) AS expected, any(snapshot_epoch) AS snapshot_epoch
+            FROM {target(table)}
+            GROUP BY updated_date_time
+        )
+        WHERE rows = expected
+        FORMAT TSV"""
+    ).split()
     if int(loaded) > dataset.through_epoch:
         print(f"Already loaded data through epoch {loaded}, newer than this dataset's {dataset.through_epoch}; nothing to load")
         return
@@ -194,7 +204,10 @@ def load_attribution(dataset, table, task_start):
             if({current}, v.principal, ''),
             if({current}, v.custodian, ''),
             {dataset.through_epoch},
-            toUInt32(count() OVER ())
+            toUInt32(if(
+                throwIf(uniqExact(a.validator_index, a.from_epoch) OVER () != count() OVER (),
+                    'attributions.parquet repeats a validator_index and from_epoch') = 0,
+                count() OVER (), 0))
         FROM attributions AS a
         LEFT JOIN validators AS v ON v.validator_index = toUInt32(a.validator_index)
         SETTINGS join_use_nulls = 0""",
@@ -226,7 +239,10 @@ def load_attribution(dataset, table, task_start):
         },
     )
     cleanup(table, task_start)
-    rows = clickhouse(f"SELECT count(), countIf(operator_organisation != '') FROM {target(table)} FINAL FORMAT TSV").split()
+    rows = clickhouse(
+        f"SELECT count(), countIf(operator_organisation != '') FROM {target(table)} "
+        f"WHERE updated_date_time = fromUnixTimestamp({task_start}) FORMAT TSV"
+    ).split()
     print(f"Loaded {rows[0]} attribution intervals, {rows[1]} with an operator organisation, through epoch {dataset.through_epoch}")
 
 
