@@ -36,7 +36,7 @@ CREATE TABLE fct_execution_reorg_hourly_local ON CLUSTER '{cluster}' (
     `updated_date_time`
 ) PARTITION BY toStartOfMonth(hour_start_date_time)
 ORDER BY (hour_start_date_time, depth)
-COMMENT 'Hourly execution reorg counts by depth, from the orphaned blocks in fct_execution_block';
+COMMENT 'Hourly execution reorg counts by depth, from the orphaned blocks in fct_execution_block. A reorg is a block seen at head that lost its height, with the blocks built on it. That includes a payload replaced without a beacon reorg, such as a canonical beacon block whose payload the next slot rebuilt at the same height (hoodi block 4,230,583), so it can exceed fct_reorg_hourly for the same period';
 
 CREATE TABLE fct_execution_reorg_hourly ON CLUSTER '{cluster}' AS fct_execution_reorg_hourly_local ENGINE = Distributed(
     '{cluster}',
@@ -56,7 +56,7 @@ CREATE TABLE fct_execution_reorg_daily_local ON CLUSTER '{cluster}' (
     `updated_date_time`
 ) PARTITION BY toStartOfYear(day_start_date)
 ORDER BY (day_start_date, depth)
-COMMENT 'Daily execution reorg counts by depth, from the orphaned blocks in fct_execution_block';
+COMMENT 'Daily execution reorg counts by depth, from the orphaned blocks in fct_execution_block. A reorg is a block seen at head that lost its height, with the blocks built on it. That includes a payload replaced without a beacon reorg, such as a canonical beacon block whose payload the next slot rebuilt at the same height (hoodi block 4,230,583), so it can exceed fct_reorg_daily for the same period';
 
 CREATE TABLE fct_execution_reorg_daily ON CLUSTER '{cluster}' AS fct_execution_reorg_daily_local ENGINE = Distributed(
     '{cluster}',

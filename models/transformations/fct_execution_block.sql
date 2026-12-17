@@ -3,9 +3,9 @@ table: fct_execution_block
 type: incremental
 interval:
   type: block
-  max: 32
+  max: 8
 schedules:
-  forwardfill: "@every 30s"
+  forwardfill: "@every 5s"
   backfill: "@every 1m"
 tags:
   - execution
@@ -14,9 +14,11 @@ tags:
 dependencies:
   - "{{transformation}}.fct_execution_block_head"
   # canonical_execution_block's external lags 64 blocks, which would hold status back about 13 more minutes. In a
-  # group with the head model, the range follows the head, and the first statement below waits for Cannon instead.
+  # group with the raw head table, the range follows the head model, and the first statement below waits for Cannon
+  # instead. Head blocks are read raw so a row that lands after fct_execution_block_head passed its height still gets
+  # its status.
   - - "{{external}}.canonical_execution_block"
-    - "{{transformation}}.fct_execution_block_head"
+    - "{{external}}.head_execution_block"
 ---
 -- A head block is orphaned when the finalized chain has another block at its height, so every height of the range
 -- needs its canonical row first. CBT never goes back to a range it has processed, so this fails the task, and CBT
@@ -54,15 +56,17 @@ head AS (
     SELECT
         block_number,
         block_hash,
-        block_date_time,
-        parent_hash,
-        author,
-        gas_used,
-        gas_limit,
-        base_fee_per_gas,
-        collector_count
-    FROM {{ index .dep "{{transformation}}" "fct_execution_block_head" "helpers" "from" }} FINAL
-    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        toDateTime(any(block_date_time)) AS block_date_time,
+        any(parent_hash) AS parent_hash,
+        any(author) AS author,
+        any(gas_used) AS gas_used,
+        any(gas_limit) AS gas_limit,
+        any(base_fee_per_gas) AS base_fee_per_gas,
+        toUInt8(uniqExact(meta_client_name)) AS collector_count
+    FROM {{ index .dep "{{external}}" "head_execution_block" "helpers" "from" }}
+    WHERE meta_network_name = '{{ .env.NETWORK }}'
+        AND block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+    GROUP BY block_number, block_hash
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,

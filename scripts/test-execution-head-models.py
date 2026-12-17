@@ -6,9 +6,10 @@ collector whose node served no receipts leaves neither the block's log count nor
 while the other collector has them, and that a transaction in two competing blocks keeps each block's outcome.
 
 Then it loads blocks 200 to 206, with one-block reorgs at the neighbouring heights 202 and 203 and a two-block reorg
-at 205, and checks that fct_execution_block waits while Cannon lacks a height of its range, marks each block
-canonical or orphaned, and that the rollups count the neighbouring reorgs as two of depth 1 and the other as one of
-depth 2.
+at 205, runs the head model over them, and adds an orphan at 204 that lands after it. It checks that
+fct_execution_block waits while Cannon lacks a height of its range, marks each block canonical or orphaned,
+including the late orphan, and that the rollups count three reorgs of depth 1 and one of depth 2, keeping the
+neighbouring ones apart.
 
 Run from the repository root with
 python3 scripts/test-execution-head-models.py | clickhouse local --multiquery
@@ -178,6 +179,9 @@ print("INSERT INTO canonical_execution_block VALUES " + ", ".join(
     for n in range(200, 207)) + ";")
 
 print(";\n".join(render("fct_execution_block_head", 1800000100, 200, 207)) + ";")
+LATE = "0x" + "04" * 32
+print(f"INSERT INTO head_execution_block VALUES (2001, {1700000000 + 12 * 104}, 204, '{LATE}', NULL, 1, 36000000, 7, "
+      f"'{C[203]}', NULL, NULL, 0, 0, '{RETH}', 'mainnet');")
 guard, insert = render("fct_execution_block", 1800000200, 200, 207)
 print(guard + "; -- { serverError FUNCTION_THROW_IF_VALUE_IS_NON_ZERO }")
 print("SELECT throwIf(count() != 0, 'fct_execution_block: wrote rows before Cannon had the range') FROM fct_execution_block;")
@@ -190,8 +194,11 @@ for name in ["fct_execution_reorg_hourly", "fct_execution_reorg_daily"]:
 status_checks = {
     "every height has its canonical block": "countIf(status = 'canonical') = 7",
     "each head block that lost its height is orphaned": (
-        "countIf(status = 'orphaned') = 4 AND "
+        "countIf(status = 'orphaned') = 5 AND "
         + " AND ".join(f"countIf(block_hash = '{o}' AND status = 'orphaned') = 1" for o in O.values())
+    ),
+    "an orphan that lands after the head model passed its height still gets its status": (
+        f"countIf(block_hash = '{LATE}' AND status = 'orphaned' AND collector_count = 1) = 1"
     ),
     "a canonical block no collector saw has no collectors": f"countIf(block_hash = '{C[206]}' AND collector_count = 0) = 1",
     "an orphaned block keeps its parent": f"countIf(block_hash = '{O[206]}' AND parent_hash = '{O[205]}') = 1",
@@ -202,6 +209,6 @@ for name, condition in status_checks.items():
 
 for name in ["fct_execution_reorg_hourly", "fct_execution_reorg_daily"]:
     print(
-        f"SELECT throwIf(NOT (sum(reorg_count) = 3 AND sumIf(reorg_count, depth = 1) = 2 "
+        f"SELECT throwIf(NOT (sum(reorg_count) = 4 AND sumIf(reorg_count, depth = 1) = 3 "
         f"AND sumIf(reorg_count, depth = 2) = 1), '{name}: neighbouring reorgs count apart, by depth') FROM {name} FINAL;"
     )
