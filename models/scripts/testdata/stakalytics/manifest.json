@@ -15,30 +15,30 @@
  "files": [
   {
    "name": "validators.csv.gz",
-   "bytes": 102825,
-   "sha256": "5160afc988223aaeb64d5bef1732b95f9674040396b1ebdf61f032ea77d9a19e",
-   "rows": 7208,
+   "bytes": 112890,
+   "sha256": "bf237a7e1b7ff21e3a2fb5c4964bac076f2664001ce42a94e5f3593db8165f04",
+   "rows": 7783,
    "description": "Active validators with their organisation, allocator, operator, principal and custodian"
   },
   {
    "name": "entities.csv",
-   "bytes": 50806,
-   "sha256": "0a1459a8717a2ff2a444ecd5c9936a9a2fcb3cff810a66e1ab512aa45b624bdc",
-   "rows": 530,
+   "bytes": 52554,
+   "sha256": "f0aeaede7608a329135d55e8b0a18ea7d88358543cd9e08057dad164e3a71706",
+   "rows": 546,
    "description": "The entities named in the files: name, kind, parent and organisation"
   },
   {
    "name": "boxes.csv",
-   "bytes": 79022,
-   "sha256": "3c0cc399e1130627c8a151a22b29ae33217a353951530a4bf92f4ecc15e3e78e",
-   "rows": 659,
+   "bytes": 81065,
+   "sha256": "82a65843eb71fe5cf8e92f3234c7eb65a6a45f338c0fa323134bc8da26ae7bea",
+   "rows": 676,
    "description": "The treemap's boxes: what each rests on, and its stake now and at its peak"
   },
   {
    "name": "attributions.parquet",
-   "bytes": 599121,
-   "sha256": "ec5050bf686c4fd40ecaa296528a36a53fd8ca960eb457886d5885285affbac7",
-   "rows": 30335,
+   "bytes": 613272,
+   "sha256": "5bf4b3989e304ee922db0da2dbc7f2d5d88793706253b733765b761b2aeabc3a",
+   "rows": 31190,
    "description": "Each validator's treemap box over time, with its withdrawal credentials and clusters"
   }
  ]

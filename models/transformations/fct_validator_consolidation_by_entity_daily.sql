@@ -41,6 +41,10 @@ dependencies:
 -- The model stays an hour behind fct_validator_event (fill.buffer) for switches,
 -- and ignores the newest snapshot read, as Cannon writes the queue and validator
 -- tables separately.
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     days AS (
@@ -147,9 +151,7 @@ FROM (
     GLOBAL ASOF LEFT JOIN (
         SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
         FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
-        -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
-        {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0
-            AND {{ else }}WHERE {{ end }}validator_index GLOBAL IN (SELECT validator_index FROM moves)
+        WHERE validator_index GLOBAL IN (SELECT validator_index FROM moves)
     ) AS va
         ON m.validator_index = va.validator_index
         AND m.epoch >= va.from_epoch

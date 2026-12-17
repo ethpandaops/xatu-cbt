@@ -22,6 +22,10 @@ dependencies:
 -- validators. Each run rewrites every day it touches, and keys
 -- stored for those days that the rewrite no longer produces are written as zero. Days the entity table wrote after
 -- this table's interval passed them are picked up later, up to 7 per run.
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     snapshots AS (
@@ -71,8 +75,6 @@ WITH
                 nullIf(operator_organisation, '') AS operator_organisation, nullIf(operator, '') AS operator,
                 nullIf(principal, '') AS principal, nullIf(custodian, '') AS custodian
             FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
-            -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
-            {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0{{ end }}
         ) AS va
             ON v.validator_index = va.validator_index
             AND v.epoch >= va.from_epoch
