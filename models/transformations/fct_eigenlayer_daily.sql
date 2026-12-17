@@ -117,10 +117,20 @@ daily AS (
     WHERE event_name = 'operator_slashed'
     GROUP BY toDate(event_date_time)
 ),
+-- Days end at the last day both the pod event and the staker event sources have reached, as both have events
+-- every day, so totals stop where the data does. Pod events depend on int_eigenlayer_pod, so pods are covered
+-- at least that far.
 days AS (
     SELECT addDays(first_day, number) AS day
-    FROM (SELECT min(day) AS first_day FROM daily)
-    ARRAY JOIN range(toUInt64(dateDiff('day', first_day, today()) + 1)) AS number
+    FROM (
+        SELECT
+            (SELECT min(day) FROM daily) AS first_day,
+            least(
+                (SELECT toDate(max(event_date_time)) FROM {{ index .dep "{{transformation}}" "int_eigenlayer_pod_event" "helpers" "from" }}),
+                (SELECT toDate(max(event_date_time)) FROM {{ index .dep "{{transformation}}" "int_eigenlayer_staker_event" "helpers" "from" }})
+            ) AS last_day
+    )
+    ARRAY JOIN range(toUInt64(greatest(0, dateDiff('day', first_day, last_day) + 1))) AS number
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,

@@ -8,7 +8,7 @@ import "google/api/field_behavior.proto";
 import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// Staking protocol flows per day, from each protocol's first flow to today: ETH deposited, withdrawal requests, finalizations and ETH paid out
+// Staking protocol flows per day, from each protocol's first flow to its latest: ETH deposited, withdrawal requests, finalizations and ETH paid out
 
 message FctStakingProtocolFlowDaily {
   // Timestamp when the record was last updated

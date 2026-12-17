@@ -34,8 +34,10 @@ dependencies:
 -- the finalizer's latest proof before it, or the latest proof of any submitter
 -- on portals that kept one. An event belongs to the UTC day it happened on, so
 -- the end of a day counts the events before the next midnight, and today ends
--- at the time of the run. finalized_value counts withdrawals whose call
--- succeeded: a failed call leaves the ETH in the portal.
+-- at the time of the run. OP Stack days end at the last day both proofs and
+-- finalizations have reached, so open withdrawals never carry past the data.
+-- finalized_value counts withdrawals whose call succeeded: a failed call
+-- leaves the ETH in the portal.
 SELECT throwIf(
     (
         SELECT count()
@@ -47,7 +49,10 @@ SELECT throwIf(
 
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
-toDate(fromUnixTimestamp({{ .task.start }})) AS today,
+least(
+    (SELECT toDate(max(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }}),
+    (SELECT toDate(max(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_finalization" "helpers" "from" }})
+) AS last_day,
 portals AS (
     SELECT DISTINCT address, chain
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
@@ -164,7 +169,7 @@ proof_spans AS (
         least(
             ifNull(p.next_proven_date_time, toDateTime('2106-01-01 00:00:00')),
             ifNull(f.finalized_date_time, toDateTime('2106-01-01 00:00:00')),
-            toDateTime(today + 2)
+            toDateTime(last_day + 2)
         ) AS span_end
     FROM (
         SELECT *,
@@ -208,7 +213,7 @@ open_days AS (
     GLOBAL LEFT JOIN games AS g ON g.game_address = s.game_address
     GLOBAL LEFT JOIN game_validity AS gv ON gv.served_chain = s.chain AND gv.game_address = s.game_address
     GLOBAL LEFT JOIN chain_retirements AS cr ON cr.served_chain = s.chain
-    WHERE day <= today
+    WHERE day <= last_day
 ),
 finalizing_proofs AS (
     -- The proof each finalization used.
@@ -239,7 +244,7 @@ rolling_quantiles AS (
         toUInt32(quantileExact(0.9)(seconds)) AS p90
     FROM finalizing_proofs
     ARRAY JOIN range(30) AS offset
-    WHERE finalized_day + offset <= today
+    WHERE finalized_day + offset <= last_day
     GROUP BY chain, day
 ),
 op_rows AS (
@@ -277,6 +282,7 @@ op_daily AS (
         sum(not_sent) AS not_sent_count,
         sum(hash_mismatch) AS hash_mismatch_count
     FROM op_rows
+    WHERE day <= last_day
     GROUP BY chain, day
 ),
 payout_daily AS (

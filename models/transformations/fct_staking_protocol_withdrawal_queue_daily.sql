@@ -8,8 +8,9 @@ tags:
 dependencies:
   - "{{transformation}}.fct_staking_protocol_withdrawal_request"
 ---
--- Each queue has a row for every day from its first request to today. A request is open from the moment it
--- is made until it is finalized, or until it is cancelled, invalidated or seized first.
+-- Each queue has a row for every day from its first request to the day of its protocol's latest event, so its
+-- rows stop where the protocol's source does even when the queue itself is quiet. A request is open from the
+-- moment it is made until it is finalized, or until it is cancelled, invalidated or seized first.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 requests AS (
@@ -18,8 +19,22 @@ requests AS (
     FROM {{ index .dep "{{transformation}}" "fct_staking_protocol_withdrawal_request" "helpers" "from" }} FINAL
 ),
 days AS (
-    SELECT protocol, queue, token, toDate(arrayJoin(range(toUInt32(toDate(first_request)), toUInt32(today()) + 1))) AS day
-    FROM (SELECT protocol, queue, token, min(requested_date_time) AS first_request FROM requests GROUP BY protocol, queue, token)
+    SELECT q.protocol AS protocol, q.queue AS queue, q.token AS token,
+           toDate(arrayJoin(range(toUInt32(toDate(q.first_request)), toUInt32(toDate(p.last_event)) + 1))) AS day
+    FROM (SELECT protocol, queue, token, min(requested_date_time) AS first_request FROM requests GROUP BY protocol, queue, token) AS q
+    GLOBAL INNER JOIN (
+        SELECT
+            protocol,
+            max(greatest(
+                requested_date_time,
+                ifNull(finalized_date_time, requested_date_time),
+                ifNull(claimed_date_time, requested_date_time),
+                ifNull(closed_date_time, requested_date_time)
+            )) AS last_event
+        FROM requests
+        GROUP BY protocol
+    ) AS p
+        ON p.protocol = q.protocol
 ),
 made AS (
     SELECT protocol, queue, token, toDate(requested_date_time) AS day,
