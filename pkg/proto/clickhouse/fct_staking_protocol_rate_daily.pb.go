@@ -32,21 +32,21 @@ type FctStakingProtocolRateDaily struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Start of the day (UTC)
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+	// Staking protocol: lido, etherfi, cbeth or rocketpool
 	Protocol string `protobuf:"bytes,13,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// The protocol token: steth, eeth, cbeth or reth
 	Token string `protobuf:"bytes,14,opt,name=token,proto3" json:"token,omitempty"`
-	// Latest rate at the end of the day, ETH per token or per share
+	// Latest rate at the end of the day, or now for today: ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth
 	ShareRate float64 `protobuf:"fixed64,15,opt,name=share_rate,json=shareRate,proto3" json:"share_rate,omitempty"`
 	// Time of the latest rate update at the end of the day
 	LastUpdateDateTime uint32 `protobuf:"varint,16,opt,name=last_update_date_time,json=lastUpdateDateTime,proto3" json:"last_update_date_time,omitempty"`
 	// ETH backing the token at the end of the day, in wei. NULL when the protocol publishes only the rate
 	TotalPooledEtherWei *wrapperspb.StringValue `protobuf:"bytes,17,opt,name=total_pooled_ether_wei,json=totalPooledEtherWei,proto3" json:"total_pooled_ether_wei,omitempty"`
-	// Shares or tokens outstanding at the end of the day. NULL when the protocol publishes only the rate
+	// Shares (steth, eeth) or tokens (reth) outstanding at the end of the day, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth)
 	TotalShares *wrapperspb.StringValue `protobuf:"bytes,18,opt,name=total_shares,json=totalShares,proto3" json:"total_shares,omitempty"`
-	// Annualised change of the rate over the 7 days to the end of the day. 0.03 is 3%. NULL without a rate 7 days earlier
+	// Annualised change between the rate update in effect at the end of the day and the one in effect 7 days earlier, over the time between those updates. 0.03 is 3%. NULL without a rate 7 days earlier or without a newer update since
 	Apr_7D *wrapperspb.DoubleValue `protobuf:"bytes,19,opt,name=apr_7d,json=apr7d,proto3" json:"apr_7d,omitempty"`
-	// Annualised change of the rate over the 30 days to the end of the day. NULL without a rate 30 days earlier
+	// Annualised change between the rate update in effect at the end of the day and the one in effect 30 days earlier, over the time between those updates. NULL without a rate 30 days earlier or without a newer update since
 	Apr_30D *wrapperspb.DoubleValue `protobuf:"bytes,20,opt,name=apr_30d,json=apr30d,proto3" json:"apr_30d,omitempty"`
 }
 
@@ -160,23 +160,23 @@ type ListFctStakingProtocolRateDailyRequest struct {
 
 	// Filter by day_start_date - Start of the day (UTC) (PRIMARY KEY - required)
 	DayStartDate *StringFilter `protobuf:"bytes,1,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (ORDER BY column 2 - optional)
+	// Filter by protocol - Staking protocol: lido, etherfi, cbeth or rocketpool (ORDER BY column 2 - optional)
 	Protocol *StringFilter `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Filter by token - The protocol token: steth, eeth, cbeth or reth (ORDER BY column 3 - optional)
 	Token *StringFilter `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by share_rate - Latest rate at the end of the day, ETH per token or per share (optional)
+	// Filter by share_rate - Latest rate at the end of the day, or now for today: ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth (optional)
 	ShareRate *wrapperspb.DoubleValue `protobuf:"bytes,5,opt,name=share_rate,json=shareRate,proto3" json:"share_rate,omitempty"`
 	// Filter by last_update_date_time - Time of the latest rate update at the end of the day (optional)
 	LastUpdateDateTime *UInt32Filter `protobuf:"bytes,6,opt,name=last_update_date_time,json=lastUpdateDateTime,proto3" json:"last_update_date_time,omitempty"`
 	// Filter by total_pooled_ether_wei - ETH backing the token at the end of the day, in wei. NULL when the protocol publishes only the rate (optional)
 	TotalPooledEtherWei *NullableStringFilter `protobuf:"bytes,7,opt,name=total_pooled_ether_wei,json=totalPooledEtherWei,proto3" json:"total_pooled_ether_wei,omitempty"`
-	// Filter by total_shares - Shares or tokens outstanding at the end of the day. NULL when the protocol publishes only the rate (optional)
+	// Filter by total_shares - Shares (steth, eeth) or tokens (reth) outstanding at the end of the day, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth) (optional)
 	TotalShares *NullableStringFilter `protobuf:"bytes,8,opt,name=total_shares,json=totalShares,proto3" json:"total_shares,omitempty"`
-	// Filter by apr_7d - Annualised change of the rate over the 7 days to the end of the day. 0.03 is 3%. NULL without a rate 7 days earlier (optional)
+	// Filter by apr_7d - Annualised change between the rate update in effect at the end of the day and the one in effect 7 days earlier, over the time between those updates. 0.03 is 3%. NULL without a rate 7 days earlier or without a newer update since (optional)
 	Apr_7D *wrapperspb.DoubleValue `protobuf:"bytes,9,opt,name=apr_7d,json=apr7d,proto3" json:"apr_7d,omitempty"`
-	// Filter by apr_30d - Annualised change of the rate over the 30 days to the end of the day. NULL without a rate 30 days earlier (optional)
+	// Filter by apr_30d - Annualised change between the rate update in effect at the end of the day and the one in effect 30 days earlier, over the time between those updates. NULL without a rate 30 days earlier or without a newer update since (optional)
 	Apr_30D *wrapperspb.DoubleValue `protobuf:"bytes,10,opt,name=apr_30d,json=apr30d,proto3" json:"apr_30d,omitempty"`
 	// The maximum number of fct_staking_protocol_rate_daily to return.
 	// If unspecified, at most 100 items will be returned.

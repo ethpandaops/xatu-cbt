@@ -16,15 +16,15 @@ message FctStakingProtocolRateUpdate {
   uint32 updated_date_time = 11;
   // Wall clock time of the block the rate was updated in
   uint32 event_date_time = 12;
-  // Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+  // Staking protocol: lido, etherfi, cbeth or rocketpool
   string protocol = 13;
   // The protocol token: steth, eeth, cbeth or reth
   string token = 14;
-  // ETH per token, or for rebasing stETH and eETH ETH per share
+  // ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth
   double share_rate = 15;
   // ETH backing the token after the update, in wei. NULL when the protocol publishes only the rate (cbeth)
   google.protobuf.StringValue total_pooled_ether_wei = 16;
-  // Shares or tokens outstanding after the update. NULL when the protocol publishes only the rate (cbeth)
+  // Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth)
   google.protobuf.StringValue total_shares = 17;
   // Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update
   google.protobuf.DoubleValue apr = 18;
@@ -41,7 +41,7 @@ message ListFctStakingProtocolRateUpdateRequest {
   // Filter by event_date_time - Wall clock time of the block the rate was updated in (PRIMARY KEY - required)
   UInt32Filter event_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
 
-  // Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (ORDER BY column 2 - optional)
+  // Filter by protocol - Staking protocol: lido, etherfi, cbeth or rocketpool (ORDER BY column 2 - optional)
   StringFilter protocol = 2 [(google.api.field_behavior) = OPTIONAL];
 
   // Filter by event_block_number - Execution block number the event was emitted in (ORDER BY column 3 - optional)
@@ -54,11 +54,11 @@ message ListFctStakingProtocolRateUpdateRequest {
   UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by token - The protocol token: steth, eeth, cbeth or reth (optional)
   StringFilter token = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by share_rate - ETH per token, or for rebasing stETH and eETH ETH per share (optional)
+  // Filter by share_rate - ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth (optional)
   google.protobuf.DoubleValue share_rate = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by total_pooled_ether_wei - ETH backing the token after the update, in wei. NULL when the protocol publishes only the rate (cbeth) (optional)
   NullableStringFilter total_pooled_ether_wei = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by total_shares - Shares or tokens outstanding after the update. NULL when the protocol publishes only the rate (cbeth) (optional)
+  // Filter by total_shares - Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth) (optional)
   NullableStringFilter total_shares = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by apr - Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update (optional)
   google.protobuf.DoubleValue apr = 10 [(google.api.field_behavior) = OPTIONAL];

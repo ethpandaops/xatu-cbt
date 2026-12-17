@@ -28,7 +28,7 @@ type DimStakingProtocolAddress struct {
 
 	// Timestamp when the record was last updated
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+	// Staking protocol: lido, rocketpool, etherfi or eigenlayer
 	Protocol string `protobuf:"bytes,12,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Withdrawal credential address the protocol controls, lowercase 0x-prefixed
 	Address string `protobuf:"bytes,13,opt,name=address,proto3" json:"address,omitempty"`
@@ -138,7 +138,7 @@ type ListDimStakingProtocolAddressRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (PRIMARY KEY - required)
+	// Filter by protocol - Staking protocol: lido, rocketpool, etherfi or eigenlayer (PRIMARY KEY - required)
 	Protocol *StringFilter `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Filter by address - Withdrawal credential address the protocol controls, lowercase 0x-prefixed (ORDER BY column 2 - optional)
 	Address *StringFilter `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
@@ -341,7 +341,7 @@ type GetDimStakingProtocolAddressRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+	// Staking protocol: lido, rocketpool, etherfi or eigenlayer
 	Protocol string `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"` // Primary key (required)
 }
 

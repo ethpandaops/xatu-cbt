@@ -11,7 +11,7 @@ option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 message DimStakingProtocolAddress {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
-  // Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+  // Staking protocol: lido, rocketpool, etherfi or eigenlayer
   string protocol = 12;
   // Withdrawal credential address the protocol controls, lowercase 0x-prefixed
   string address = 13;
@@ -29,7 +29,7 @@ message DimStakingProtocolAddress {
 
 // Request for listing dim_staking_protocol_address records
 message ListDimStakingProtocolAddressRequest {
-  // Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (PRIMARY KEY - required)
+  // Filter by protocol - Staking protocol: lido, rocketpool, etherfi or eigenlayer (PRIMARY KEY - required)
   StringFilter protocol = 1;
 
   // Filter by address - Withdrawal credential address the protocol controls, lowercase 0x-prefixed (ORDER BY column 2 - optional)
@@ -72,7 +72,7 @@ message ListDimStakingProtocolAddressResponse {
 
 // Request for getting a single dim_staking_protocol_address record by primary key
 message GetDimStakingProtocolAddressRequest {
-  // Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+  // Staking protocol: lido, rocketpool, etherfi or eigenlayer
   string protocol = 1; // Primary key (required)
 }
 

@@ -589,7 +589,7 @@ func BuildListFctStakingProtocolWithdrawalRequestQuery(req *ListFctStakingProtoc
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY protocol" + ", queue" + ", request_id"
+		orderByClause = " ORDER BY protocol" + ", queue" + ", requested_block_number" + ", request_id"
 	}
 
 	// Build column list
@@ -610,7 +610,7 @@ func BuildGetFctStakingProtocolWithdrawalRequestQuery(req *GetFctStakingProtocol
 	qb.AddCondition("protocol", "=", req.Protocol)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY protocol, queue, request_id"
+	orderByClause := " ORDER BY protocol, queue, requested_block_number, request_id"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "protocol", "queue", "request_id", "token", "account", "toString(`requested_amount_wei`) AS `requested_amount_wei`", "toString(`requested_shares`) AS `requested_shares`", "requested_block_number", "toUnixTimestamp(`requested_date_time`) AS `requested_date_time`", "toUnixTimestamp(`finalized_date_time`) AS `finalized_date_time`", "toUnixTimestamp(`claimed_date_time`) AS `claimed_date_time`", "toString(`claimed_eth_wei`) AS `claimed_eth_wei`", "status", "toUnixTimestamp(`closed_date_time`) AS `closed_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`"}

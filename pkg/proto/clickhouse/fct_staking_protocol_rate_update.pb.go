@@ -32,15 +32,15 @@ type FctStakingProtocolRateUpdate struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Wall clock time of the block the rate was updated in
 	EventDateTime uint32 `protobuf:"varint,12,opt,name=event_date_time,json=eventDateTime,proto3" json:"event_date_time,omitempty"`
-	// Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+	// Staking protocol: lido, etherfi, cbeth or rocketpool
 	Protocol string `protobuf:"bytes,13,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// The protocol token: steth, eeth, cbeth or reth
 	Token string `protobuf:"bytes,14,opt,name=token,proto3" json:"token,omitempty"`
-	// ETH per token, or for rebasing stETH and eETH ETH per share
+	// ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth
 	ShareRate float64 `protobuf:"fixed64,15,opt,name=share_rate,json=shareRate,proto3" json:"share_rate,omitempty"`
 	// ETH backing the token after the update, in wei. NULL when the protocol publishes only the rate (cbeth)
 	TotalPooledEtherWei *wrapperspb.StringValue `protobuf:"bytes,16,opt,name=total_pooled_ether_wei,json=totalPooledEtherWei,proto3" json:"total_pooled_ether_wei,omitempty"`
-	// Shares or tokens outstanding after the update. NULL when the protocol publishes only the rate (cbeth)
+	// Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth)
 	TotalShares *wrapperspb.StringValue `protobuf:"bytes,17,opt,name=total_shares,json=totalShares,proto3" json:"total_shares,omitempty"`
 	// Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update
 	Apr *wrapperspb.DoubleValue `protobuf:"bytes,18,opt,name=apr,proto3" json:"apr,omitempty"`
@@ -169,7 +169,7 @@ type ListFctStakingProtocolRateUpdateRequest struct {
 
 	// Filter by event_date_time - Wall clock time of the block the rate was updated in (PRIMARY KEY - required)
 	EventDateTime *UInt32Filter `protobuf:"bytes,1,opt,name=event_date_time,json=eventDateTime,proto3" json:"event_date_time,omitempty"`
-	// Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (ORDER BY column 2 - optional)
+	// Filter by protocol - Staking protocol: lido, etherfi, cbeth or rocketpool (ORDER BY column 2 - optional)
 	Protocol *StringFilter `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Filter by event_block_number - Execution block number the event was emitted in (ORDER BY column 3 - optional)
 	EventBlockNumber *UInt64Filter `protobuf:"bytes,3,opt,name=event_block_number,json=eventBlockNumber,proto3" json:"event_block_number,omitempty"`
@@ -179,11 +179,11 @@ type ListFctStakingProtocolRateUpdateRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,5,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by token - The protocol token: steth, eeth, cbeth or reth (optional)
 	Token *StringFilter `protobuf:"bytes,6,opt,name=token,proto3" json:"token,omitempty"`
-	// Filter by share_rate - ETH per token, or for rebasing stETH and eETH ETH per share (optional)
+	// Filter by share_rate - ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth (optional)
 	ShareRate *wrapperspb.DoubleValue `protobuf:"bytes,7,opt,name=share_rate,json=shareRate,proto3" json:"share_rate,omitempty"`
 	// Filter by total_pooled_ether_wei - ETH backing the token after the update, in wei. NULL when the protocol publishes only the rate (cbeth) (optional)
 	TotalPooledEtherWei *NullableStringFilter `protobuf:"bytes,8,opt,name=total_pooled_ether_wei,json=totalPooledEtherWei,proto3" json:"total_pooled_ether_wei,omitempty"`
-	// Filter by total_shares - Shares or tokens outstanding after the update. NULL when the protocol publishes only the rate (cbeth) (optional)
+	// Filter by total_shares - Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth) (optional)
 	TotalShares *NullableStringFilter `protobuf:"bytes,9,opt,name=total_shares,json=totalShares,proto3" json:"total_shares,omitempty"`
 	// Filter by apr - Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update (optional)
 	Apr *wrapperspb.DoubleValue `protobuf:"bytes,10,opt,name=apr,proto3" json:"apr,omitempty"`

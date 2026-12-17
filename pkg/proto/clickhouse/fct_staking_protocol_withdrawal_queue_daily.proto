@@ -16,7 +16,7 @@ message FctStakingProtocolWithdrawalQueueDaily {
   uint32 updated_date_time = 11;
   // Start of the day (UTC)
   string day_start_date = 12;
-  // Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+  // Staking protocol: lido or etherfi, the protocols with a withdrawal queue
   string protocol = 13;
   // Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi)
   string queue = 14;
@@ -49,7 +49,7 @@ message ListFctStakingProtocolWithdrawalQueueDailyRequest {
   // Filter by day_start_date - Start of the day (UTC) (PRIMARY KEY - required)
   StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
 
-  // Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (ORDER BY column 2 - optional)
+  // Filter by protocol - Staking protocol: lido or etherfi, the protocols with a withdrawal queue (ORDER BY column 2 - optional)
   StringFilter protocol = 2 [(google.api.field_behavior) = OPTIONAL];
 
   // Filter by queue - Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi) (ORDER BY column 3 - optional)

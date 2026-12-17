@@ -31,17 +31,17 @@ type FctStakingProtocolFlowDaily struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Start of the day (UTC)
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+	// Staking protocol: lido, etherfi or rocketpool. cbETH has no on-chain deposits or withdrawals
 	Protocol string `protobuf:"bytes,13,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Deposits on the day
 	DepositCount uint32 `protobuf:"varint,14,opt,name=deposit_count,json=depositCount,proto3" json:"deposit_count,omitempty"`
-	// ETH deposited on the day, in wei
+	// ETH deposited on the day, in wei. ether.fi counts stETH deposited through its Liquifier at its ETH value, which Lido already counted when the stETH was minted, so a sum across protocols counts that ETH twice
 	DepositedWei string `protobuf:"bytes,15,opt,name=deposited_wei,json=depositedWei,proto3" json:"deposited_wei,omitempty"`
-	// Withdrawal requests made on the day
+	// Queued withdrawal requests made on the day. Always 0 for rocketpool, which has no queue
 	WithdrawalRequestedCount uint32 `protobuf:"varint,16,opt,name=withdrawal_requested_count,json=withdrawalRequestedCount,proto3" json:"withdrawal_requested_count,omitempty"`
 	// Token amount requested for withdrawal on the day, in wei
 	WithdrawalRequestedWei string `protobuf:"bytes,17,opt,name=withdrawal_requested_wei,json=withdrawalRequestedWei,proto3" json:"withdrawal_requested_wei,omitempty"`
-	// Withdrawal requests finalized on the day
+	// Queued withdrawal requests finalized on the day. Always 0 for rocketpool, which has no queue
 	WithdrawalFinalizedCount uint32 `protobuf:"varint,18,opt,name=withdrawal_finalized_count,json=withdrawalFinalizedCount,proto3" json:"withdrawal_finalized_count,omitempty"`
 	// Token amount of the requests finalized on the day, in wei
 	WithdrawalFinalizedWei string `protobuf:"bytes,19,opt,name=withdrawal_finalized_wei,json=withdrawalFinalizedWei,proto3" json:"withdrawal_finalized_wei,omitempty"`
@@ -49,7 +49,7 @@ type FctStakingProtocolFlowDaily struct {
 	WithdrawalClaimedCount uint32 `protobuf:"varint,20,opt,name=withdrawal_claimed_count,json=withdrawalClaimedCount,proto3" json:"withdrawal_claimed_count,omitempty"`
 	// ETH paid out on the day by claims and instant payouts (rETH burns, ether.fi redemptions in ETH), in wei
 	WithdrawalClaimedWei string `protobuf:"bytes,21,opt,name=withdrawal_claimed_wei,json=withdrawalClaimedWei,proto3" json:"withdrawal_claimed_wei,omitempty"`
-	// ETH deposited minus ETH paid out on the day, in wei
+	// ETH deposited minus ETH paid out on the day, in wei. Carries the deposited_wei caveat for ether.fi Liquifier deposits
 	NetFlowWei string `protobuf:"bytes,22,opt,name=net_flow_wei,json=netFlowWei,proto3" json:"net_flow_wei,omitempty"`
 }
 
@@ -177,19 +177,19 @@ type ListFctStakingProtocolFlowDailyRequest struct {
 
 	// Filter by day_start_date - Start of the day (UTC) (PRIMARY KEY - required)
 	DayStartDate *StringFilter `protobuf:"bytes,1,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (ORDER BY column 2 - optional)
+	// Filter by protocol - Staking protocol: lido, etherfi or rocketpool. cbETH has no on-chain deposits or withdrawals (ORDER BY column 2 - optional)
 	Protocol *StringFilter `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,3,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by deposit_count - Deposits on the day (optional)
 	DepositCount *UInt32Filter `protobuf:"bytes,4,opt,name=deposit_count,json=depositCount,proto3" json:"deposit_count,omitempty"`
-	// Filter by deposited_wei - ETH deposited on the day, in wei (optional)
+	// Filter by deposited_wei - ETH deposited on the day, in wei. ether.fi counts stETH deposited through its Liquifier at its ETH value, which Lido already counted when the stETH was minted, so a sum across protocols counts that ETH twice (optional)
 	DepositedWei *StringFilter `protobuf:"bytes,5,opt,name=deposited_wei,json=depositedWei,proto3" json:"deposited_wei,omitempty"`
-	// Filter by withdrawal_requested_count - Withdrawal requests made on the day (optional)
+	// Filter by withdrawal_requested_count - Queued withdrawal requests made on the day. Always 0 for rocketpool, which has no queue (optional)
 	WithdrawalRequestedCount *UInt32Filter `protobuf:"bytes,6,opt,name=withdrawal_requested_count,json=withdrawalRequestedCount,proto3" json:"withdrawal_requested_count,omitempty"`
 	// Filter by withdrawal_requested_wei - Token amount requested for withdrawal on the day, in wei (optional)
 	WithdrawalRequestedWei *StringFilter `protobuf:"bytes,7,opt,name=withdrawal_requested_wei,json=withdrawalRequestedWei,proto3" json:"withdrawal_requested_wei,omitempty"`
-	// Filter by withdrawal_finalized_count - Withdrawal requests finalized on the day (optional)
+	// Filter by withdrawal_finalized_count - Queued withdrawal requests finalized on the day. Always 0 for rocketpool, which has no queue (optional)
 	WithdrawalFinalizedCount *UInt32Filter `protobuf:"bytes,8,opt,name=withdrawal_finalized_count,json=withdrawalFinalizedCount,proto3" json:"withdrawal_finalized_count,omitempty"`
 	// Filter by withdrawal_finalized_wei - Token amount of the requests finalized on the day, in wei (optional)
 	WithdrawalFinalizedWei *StringFilter `protobuf:"bytes,9,opt,name=withdrawal_finalized_wei,json=withdrawalFinalizedWei,proto3" json:"withdrawal_finalized_wei,omitempty"`
@@ -197,7 +197,7 @@ type ListFctStakingProtocolFlowDailyRequest struct {
 	WithdrawalClaimedCount *UInt32Filter `protobuf:"bytes,10,opt,name=withdrawal_claimed_count,json=withdrawalClaimedCount,proto3" json:"withdrawal_claimed_count,omitempty"`
 	// Filter by withdrawal_claimed_wei - ETH paid out on the day by claims and instant payouts (rETH burns, ether.fi redemptions in ETH), in wei (optional)
 	WithdrawalClaimedWei *StringFilter `protobuf:"bytes,11,opt,name=withdrawal_claimed_wei,json=withdrawalClaimedWei,proto3" json:"withdrawal_claimed_wei,omitempty"`
-	// Filter by net_flow_wei - ETH deposited minus ETH paid out on the day, in wei (optional)
+	// Filter by net_flow_wei - ETH deposited minus ETH paid out on the day, in wei. Carries the deposited_wei caveat for ether.fi Liquifier deposits (optional)
 	NetFlowWei *StringFilter `protobuf:"bytes,12,opt,name=net_flow_wei,json=netFlowWei,proto3" json:"net_flow_wei,omitempty"`
 	// The maximum number of fct_staking_protocol_flow_daily to return.
 	// If unspecified, at most 100 items will be returned.

@@ -32,7 +32,7 @@ type FctStakingProtocolWithdrawalQueueDaily struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Start of the day (UTC)
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+	// Staking protocol: lido or etherfi, the protocols with a withdrawal queue
 	Protocol string `protobuf:"bytes,13,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi)
 	Queue string `protobuf:"bytes,14,opt,name=queue,proto3" json:"queue,omitempty"`
@@ -205,7 +205,7 @@ type ListFctStakingProtocolWithdrawalQueueDailyRequest struct {
 
 	// Filter by day_start_date - Start of the day (UTC) (PRIMARY KEY - required)
 	DayStartDate *StringFilter `protobuf:"bytes,1,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (ORDER BY column 2 - optional)
+	// Filter by protocol - Staking protocol: lido or etherfi, the protocols with a withdrawal queue (ORDER BY column 2 - optional)
 	Protocol *StringFilter `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Filter by queue - Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi) (ORDER BY column 3 - optional)
 	Queue *StringFilter `protobuf:"bytes,3,opt,name=queue,proto3" json:"queue,omitempty"`
