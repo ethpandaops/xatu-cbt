@@ -5,7 +5,7 @@ cache:
   full_scan_interval: 24h
 interval:
   type: block
-lag: 384
+lag: 64
 ---
 -- Contracts are sparse, so the first row is the first contract creation, not where the table starts covering blocks.
 -- CBT starts a new transformation at the latest start among its dependencies, so a first-row start would make every

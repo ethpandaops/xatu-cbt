@@ -10,6 +10,7 @@ dependencies:
   - "{{transformation}}.int_op_withdrawal_finalization"
   - "{{transformation}}.fct_op_dispute_game"
   - "{{transformation}}.dim_bridge_contract"
+  - "{{transformation}}.int_op_withdrawal_check"
 ---
 -- The current state of every withdrawal of the OP Stack chains in
 -- dim_bridge_contract seen on L1: one row per chain and withdrawal hash, from
@@ -93,6 +94,15 @@ withdrawals AS (
     UNION DISTINCT
     SELECT chain, withdrawal_hash FROM finalizations
 ),
+checks AS (
+    SELECT
+        chain,
+        withdrawal_hash,
+        argMax(sent, checked_date_time) AS l2_sent,
+        countIf(sent = false) > 0 AND countIf(sent = true) = 0 AS l2_sent_confirmed_false
+    FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_check" "helpers" "from" }}
+    GROUP BY chain, withdrawal_hash
+),
 games AS (
     SELECT game_address, status, move_count
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
@@ -125,10 +135,13 @@ SELECT
     f.finalized_block_number AS finalized_block_number,
     f.finalized_date_time AS finalized_date_time,
     f.finalized_transaction_hash AS finalized_transaction_hash,
-    f.finalized_proof_submitter AS finalized_proof_submitter
+    f.finalized_proof_submitter AS finalized_proof_submitter,
+    c.l2_sent AS l2_sent,
+    ifNull(c.l2_sent_confirmed_false, false) AS l2_sent_confirmed_false
 FROM withdrawals AS w
 GLOBAL LEFT JOIN proofs AS p ON p.chain = w.chain AND p.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN finalizations AS f ON f.chain = w.chain AND f.withdrawal_hash = w.withdrawal_hash
+GLOBAL LEFT JOIN checks AS c ON c.chain = w.chain AND c.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN submitter_games AS sg
     ON sg.chain = w.chain
     AND sg.withdrawal_hash = w.withdrawal_hash

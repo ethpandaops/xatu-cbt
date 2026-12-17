@@ -5,10 +5,10 @@ external_data:
     # PeerSet in blocks 26,593,860 to 26,595,700, when LayerZero added endpoint
     # IDs 30469 and 30274, and their blocks.
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_config_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_config_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_config_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_config_canonical_execution_block.parquet
         network_column: meta_network_name
 assertions:
     - name: Every configuration change, by kind

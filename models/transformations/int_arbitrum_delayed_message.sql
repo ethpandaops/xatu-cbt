@@ -31,13 +31,20 @@ dependencies:
 -- sender, so another chain's gateway never matches. Any contract can send a
 -- message and emit that event, so gateway_registered says whether
 -- dim_bridge_contract lists the emitter as a token gateway of the chain.
+-- deposit_type names the value a message moves into the chain: a token deposit
+-- only through a registered gateway, otherwise the ETH it carries. A
+-- DepositInitiated from an unregistered contract proves nothing about custody,
+-- so its message is typed by its ETH and keeps the claim in the gateway columns.
+-- WETH gateway deposits name WETH while the bridge receives ETH, in eth_value.
 -- Message data layouts by kind, after the ABI offset and length words:
 --   9 submit_retryable: to, l2CallValue, deposit, maxSubmissionCost, excessFeeRefundAddress, callValueRefundAddress, gasLimit, maxFeePerGas, dataLength, data
 --   12 eth_deposit: abi.encodePacked(address to, uint256 value)
 --   7 l2_funded_by_l1: a type byte, then for type 0 gasLimit, maxFeePerGas, nonce, to, value, and for type 1 gasLimit, maxFeePerGas, to, value
 -- dim_bridge_contract is scheduled, so CBT does not wait for it before running
--- this model. Until its first run has written the Arbitrum rows, the query fails
--- and CBT retries the interval, instead of recording it done with nothing in it.
+-- this model. On mainnet, until its first run has written the Arbitrum rows, the
+-- query fails and CBT retries the interval, instead of recording it done with
+-- nothing in it. The registry lists mainnet contracts only, so other networks
+-- run and write nothing.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 contracts AS (
@@ -46,7 +53,7 @@ contracts AS (
     WHERE protocol = 'arbitrum'
         AND role IN ('bridge', 'inbox', 'sequencer_inbox', 'rollup_event_inbox', 'erc20_gateway', 'custom_gateway', 'weth_gateway', 'token_gateway')
         AND (
-            SELECT throwIf(count() = 0, 'dim_bridge_contract has no Arbitrum rows yet')
+            SELECT throwIf(count() = 0 AND '{{ .env.NETWORK }}' = 'mainnet', 'dim_bridge_contract has no Arbitrum rows yet')
             FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
             WHERE protocol = 'arbitrum'
         ) = 0
@@ -172,6 +179,14 @@ SELECT
     d.base_fee_l1 AS base_fee_l1,
     d.data_length AS data_length,
     d.data_hash_matches AS data_hash_matches,
+    multiIf(
+        ifNull(gateway_registered, false), 'token',
+        l2_to IS NULL OR eth_value = 0, 'none',
+        d.kind_name = 'eth_deposit', 'eth',
+        d.kind_name = 'submit_retryable', 'retryable',
+        d.kind_name = 'l2_funded_by_l1', 'l2_transaction',
+        'none'
+    ) AS deposit_type,
     multiIf(
         d.is_eth_deposit, reinterpretAsUInt256(reverse(unhex(substring(d.payload, 41, 64)))),
         d.is_retryable, reinterpretAsUInt256(reverse(unhex(substring(d.payload, 1 + 64 * 2, 64)))),

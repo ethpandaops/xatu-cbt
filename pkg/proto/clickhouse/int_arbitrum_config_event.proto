@@ -27,7 +27,7 @@ message IntArbitrumConfigEvent {
   uint32 item_index = 18;
   // Contract that emitted the event, lowercase 0x-prefixed
   string contract = 19;
-  // Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set, upgraded or target_call_executed
+  // Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set or target_call_executed
   string event_name = 20;
   // Address the event is about: the validator, staker, batch poster, allowlisted user, inbox, outbox, challenge manager, L1 token, new secondary implementation or call target
   google.protobuf.StringValue subject_address = 21;
@@ -70,7 +70,7 @@ message ListIntArbitrumConfigEventRequest {
   UInt32Filter transaction_index = 8;
   // Filter by contract - Contract that emitted the event, lowercase 0x-prefixed (optional)
   StringFilter contract = 9;
-  // Filter by event_name - Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set, upgraded or target_call_executed (optional)
+  // Filter by event_name - Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set or target_call_executed (optional)
   StringFilter event_name = 10;
   // Filter by subject_address - Address the event is about: the validator, staker, batch poster, allowlisted user, inbox, outbox, challenge manager, L1 token, new secondary implementation or call target (optional)
   NullableStringFilter subject_address = 11;

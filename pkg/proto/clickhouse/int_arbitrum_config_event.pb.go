@@ -45,7 +45,7 @@ type IntArbitrumConfigEvent struct {
 	ItemIndex uint32 `protobuf:"varint,18,opt,name=item_index,json=itemIndex,proto3" json:"item_index,omitempty"`
 	// Contract that emitted the event, lowercase 0x-prefixed
 	Contract string `protobuf:"bytes,19,opt,name=contract,proto3" json:"contract,omitempty"`
-	// Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set, upgraded or target_call_executed
+	// Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set or target_call_executed
 	EventName string `protobuf:"bytes,20,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
 	// Address the event is about: the validator, staker, batch poster, allowlisted user, inbox, outbox, challenge manager, L1 token, new secondary implementation or call target
 	SubjectAddress *wrapperspb.StringValue `protobuf:"bytes,21,opt,name=subject_address,json=subjectAddress,proto3" json:"subject_address,omitempty"`
@@ -238,7 +238,7 @@ type ListIntArbitrumConfigEventRequest struct {
 	TransactionIndex *UInt32Filter `protobuf:"bytes,8,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
 	// Filter by contract - Contract that emitted the event, lowercase 0x-prefixed (optional)
 	Contract *StringFilter `protobuf:"bytes,9,opt,name=contract,proto3" json:"contract,omitempty"`
-	// Filter by event_name - Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set, upgraded or target_call_executed (optional)
+	// Filter by event_name - Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set or target_call_executed (optional)
 	EventName *StringFilter `protobuf:"bytes,10,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
 	// Filter by subject_address - Address the event is about: the validator, staker, batch poster, allowlisted user, inbox, outbox, challenge manager, L1 token, new secondary implementation or call target (optional)
 	SubjectAddress *NullableStringFilter `protobuf:"bytes,11,opt,name=subject_address,json=subjectAddress,proto3" json:"subject_address,omitempty"`

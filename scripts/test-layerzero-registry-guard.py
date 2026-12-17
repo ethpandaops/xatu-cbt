@@ -1,8 +1,9 @@
 """Check that the LayerZero models refuse to run until dim_bridge_contract lists LayerZero.
 
-Each model reading the registry runs once against an empty registry, where it must
-fail with the guard's error, and once after the registry's insert, where it must
-succeed. Run from the repository root with a clickhouse local command, such as
+On mainnet each model reading the registry runs once against an empty registry,
+where it must fail with the guard's error, and once after the registry's insert,
+where it must succeed. On another network the registry stays empty, since it only
+lists mainnet contracts, so each model must run without the guard stopping it. Run from the repository root with a clickhouse local command, such as
 CLICKHOUSE_LOCAL="clickhouse local" python3 scripts/test-layerzero-registry-guard.py
 """
 
@@ -45,11 +46,11 @@ CREATE TABLE canonical_execution_block (
 """
 
 
-def statements(name):
+def statements(name, network="mainnet"):
     sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[2]
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r"\1", sql)
     sql = sql.replace("`{{ .self.database }}`.`{{ .self.table }}`", name)
-    sql = sql.replace("{{ .env.NETWORK }}", "mainnet").replace("{{ .task.start }}", "1800000000")
+    sql = sql.replace("{{ .env.NETWORK }}", network).replace("{{ .task.start }}", "1800000000")
     sql = sql.replace("{{ .bounds.start }}", "26642000").replace("{{ .bounds.end }}", "26645999")
     return [s.strip() for s in sql.split(";") if s.strip()]
 
@@ -84,11 +85,19 @@ def main():
         if loaded.returncode != 0:
             failures.append(f"{name} failed with the registry loaded: {loaded.stderr.strip()[:300]}")
 
+        sepolia = run(
+            setup_model
+            + statements("dim_bridge_contract", "sepolia")[0] + ";\n"
+            + ";\n".join(statements(name, "sepolia")) + ";\n"
+        )
+        if sepolia.returncode != 0:
+            failures.append(f"{name} failed on sepolia, where the registry is empty: {sepolia.stderr.strip()[:300]}")
+
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:
         sys.exit(1)
-    print(f"{len(GUARDED)} models wait for the registry and run once it is loaded")
+    print(f"{len(GUARDED)} models wait for the registry on mainnet, run once it is loaded, and run on sepolia")
 
 
 main()

@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// ether.fi withdrawal lifecycle on Ethereum mainnet: WithdrawRequestNFT and PriorityWithdrawalQueue requests, finalizations and claims, EtherFiRedemptionManager instant redemptions, and LiquidityPool direct withdrawals before November 2023
+
+message IntEtherfiWithdrawalEvent {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // requested, finalized, claimed, cancelled, invalidated, validated, seized, redeemed or withdrawn
+  string event_name = 12;
+  // withdraw_request_nft (the standard queue), priority_queue, instant_redemption, or liquidity_pool for direct withdrawals before November 2023
+  string withdrawal_path = 13;
+  // withdraw_request_nft: the NFT token ID, and for finalized the highest finalized ID, which repeats when a report finalizes nothing new. priority_queue: the 0x-prefixed request hash. Empty otherwise
+  string request_id = 14;
+  // Request owner, the receiver of an instant redemption, or the recipient of a direct withdrawal, lowercase 0x-prefixed. Empty when the event names none
+  string account = 15;
+  // eETH requested, finalized, cancelled, invalidated or redeemed (before fees), in wei. 0 for claims, direct withdrawals and NFT finalizations
+  string eeth_amount_wei = 16;
+  // eETH shares locked by the request, or burned at the claim
+  string eeth_shares = 17;
+  // Claimed or withdrawn: ETH paid out. Redeemed: output token paid out after fees. 0 otherwise
+  string eth_amount_wei = 18;
+  // Fee taken, in eETH wei: a request fee recorded at creation or charged at the claim, or the exit fee of an instant redemption
+  string fee_wei = 19;
+  // Redeemed: the token paid out, 0xeeee...eeee for ETH. Empty otherwise
+  string output_token = 20;
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 21;
+  // Timestamp of the execution block the event was emitted in
+  uint32 event_date_time = 22;
+  // Execution transaction hash that emitted the event
+  string transaction_hash = 23;
+  // Log index of the event within the block. NFT finalizations emit no event and use the EtherFiAdmin AdminOperationsExecuted log of the same transaction
+  uint32 log_index = 24;
+}
+
+// Request for listing int_etherfi_withdrawal_event records
+message ListIntEtherfiWithdrawalEventRequest {
+  // Filter by event_block_number - Execution block number the event was emitted in (PRIMARY KEY - required)
+  UInt64Filter event_block_number = 1;
+
+  // Filter by log_index - Log index of the event within the block. NFT finalizations emit no event and use the EtherFiAdmin AdminOperationsExecuted log of the same transaction (ORDER BY column 2 - optional)
+  UInt32Filter log_index = 2;
+
+  // Filter by event_name - requested, finalized, claimed, cancelled, invalidated, validated, seized, redeemed or withdrawn (ORDER BY column 3 - optional)
+  StringFilter event_name = 3;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4;
+  // Filter by withdrawal_path - withdraw_request_nft (the standard queue), priority_queue, instant_redemption, or liquidity_pool for direct withdrawals before November 2023 (optional)
+  StringFilter withdrawal_path = 5;
+  // Filter by request_id - withdraw_request_nft: the NFT token ID, and for finalized the highest finalized ID, which repeats when a report finalizes nothing new. priority_queue: the 0x-prefixed request hash. Empty otherwise (optional)
+  StringFilter request_id = 6;
+  // Filter by account - Request owner, the receiver of an instant redemption, or the recipient of a direct withdrawal, lowercase 0x-prefixed. Empty when the event names none (optional)
+  StringFilter account = 7;
+  // Filter by eeth_amount_wei - eETH requested, finalized, cancelled, invalidated or redeemed (before fees), in wei. 0 for claims, direct withdrawals and NFT finalizations (optional)
+  StringFilter eeth_amount_wei = 8;
+  // Filter by eeth_shares - eETH shares locked by the request, or burned at the claim (optional)
+  StringFilter eeth_shares = 9;
+  // Filter by eth_amount_wei - Claimed or withdrawn: ETH paid out. Redeemed: output token paid out after fees. 0 otherwise (optional)
+  StringFilter eth_amount_wei = 10;
+  // Filter by fee_wei - Fee taken, in eETH wei: a request fee recorded at creation or charged at the claim, or the exit fee of an instant redemption (optional)
+  StringFilter fee_wei = 11;
+  // Filter by output_token - Redeemed: the token paid out, 0xeeee...eeee for ETH. Empty otherwise (optional)
+  StringFilter output_token = 12;
+  // Filter by event_date_time - Timestamp of the execution block the event was emitted in (optional)
+  UInt32Filter event_date_time = 13;
+  // Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
+  StringFilter transaction_hash = 14;
+
+  // The maximum number of int_etherfi_withdrawal_event to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 15;
+  // A page token, received from a previous `ListIntEtherfiWithdrawalEvent` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 16;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 17;
+}
+
+// Response for listing int_etherfi_withdrawal_event records
+message ListIntEtherfiWithdrawalEventResponse {
+  // The list of int_etherfi_withdrawal_event.
+  repeated IntEtherfiWithdrawalEvent int_etherfi_withdrawal_event = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_etherfi_withdrawal_event record by primary key
+message GetIntEtherfiWithdrawalEventRequest {
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_etherfi_withdrawal_event record
+message GetIntEtherfiWithdrawalEventResponse {
+  IntEtherfiWithdrawalEvent item = 1;
+}
+
+// Query int_etherfi_withdrawal_event data
+service IntEtherfiWithdrawalEventService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListIntEtherfiWithdrawalEventRequest) returns (ListIntEtherfiWithdrawalEventResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntEtherfiWithdrawalEventRequest) returns (GetIntEtherfiWithdrawalEventResponse);
+}

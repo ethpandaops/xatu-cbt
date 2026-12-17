@@ -49,34 +49,36 @@ message IntArbitrumDelayedMessage {
   google.protobuf.UInt32Value data_length = 29;
   // Whether the keccak256 of the logged message data equals message_data_hash, or null without logged data
   google.protobuf.BoolValue data_hash_matches = 30;
+  // token (deposit through a registered gateway), eth (eth_deposit message), retryable (ETH sent with a retryable), l2_transaction (ETH sent with an L1-funded L2 transaction) or none. Token deposits move token_amount of token_address, the others eth_value
+  string deposit_type = 31;
   // ETH in wei the message brought into the bridge: the eth_deposit amount, the whole retryable deposit including its L2 fees and any ETH a WETH gateway unwrapped, or the funded L2 transaction value
-  string eth_value = 31;
+  string eth_value = 32;
   // L2 recipient of an eth_deposit, retryable or funded L2 transaction, or null for other kinds
-  google.protobuf.StringValue l2_to = 32;
+  google.protobuf.StringValue l2_to = 33;
   // ETH in wei a retryable passes to its L2 call
-  google.protobuf.StringValue l2_call_value = 33;
+  google.protobuf.StringValue l2_call_value = 34;
   // Most a retryable pays in wei to be submitted
-  google.protobuf.StringValue max_submission_cost = 34;
+  google.protobuf.StringValue max_submission_cost = 35;
   // L2 account a retryable refunds unused fees to
-  google.protobuf.StringValue excess_fee_refund_address = 35;
+  google.protobuf.StringValue excess_fee_refund_address = 36;
   // L2 account a retryable refunds its call value to if it is cancelled
-  google.protobuf.StringValue call_value_refund_address = 36;
+  google.protobuf.StringValue call_value_refund_address = 37;
   // L2 gas limit of a retryable
-  google.protobuf.StringValue gas_limit = 37;
+  google.protobuf.StringValue gas_limit = 38;
   // L2 max fee per gas in wei of a retryable
-  google.protobuf.StringValue max_fee_per_gas = 38;
+  google.protobuf.StringValue max_fee_per_gas = 39;
   // Contract that sent the message and emitted a DepositInitiated event for it, or null. Any contract can, so check gateway_registered
-  google.protobuf.StringValue gateway = 39;
+  google.protobuf.StringValue gateway = 40;
   // Whether dim_bridge_contract lists the gateway as a token gateway for this chain, or null without a gateway
-  google.protobuf.BoolValue gateway_registered = 40;
+  google.protobuf.BoolValue gateway_registered = 41;
   // L1 token the gateway reports depositing, or null without a gateway
-  google.protobuf.StringValue token_address = 41;
+  google.protobuf.StringValue token_address = 42;
   // Amount the gateway reports depositing, in the token base unit, or null without a gateway
-  google.protobuf.StringValue token_amount = 42;
+  google.protobuf.StringValue token_amount = 43;
   // L1 account the gateway reports taking the tokens from, or null without a gateway
-  google.protobuf.StringValue token_from = 43;
+  google.protobuf.StringValue token_from = 44;
   // L2 account the gateway deposit credits, or null without a gateway
-  google.protobuf.StringValue token_to = 44;
+  google.protobuf.StringValue token_to = 45;
 }
 
 // Request for listing int_arbitrum_delayed_message records
@@ -123,46 +125,48 @@ message ListIntArbitrumDelayedMessageRequest {
   NullableUInt32Filter data_length = 19;
   // Filter by data_hash_matches - Whether the keccak256 of the logged message data equals message_data_hash, or null without logged data (optional)
   NullableBoolFilter data_hash_matches = 20;
+  // Filter by deposit_type - token (deposit through a registered gateway), eth (eth_deposit message), retryable (ETH sent with a retryable), l2_transaction (ETH sent with an L1-funded L2 transaction) or none. Token deposits move token_amount of token_address, the others eth_value (optional)
+  StringFilter deposit_type = 21;
   // Filter by eth_value - ETH in wei the message brought into the bridge: the eth_deposit amount, the whole retryable deposit including its L2 fees and any ETH a WETH gateway unwrapped, or the funded L2 transaction value (optional)
-  StringFilter eth_value = 21;
+  StringFilter eth_value = 22;
   // Filter by l2_to - L2 recipient of an eth_deposit, retryable or funded L2 transaction, or null for other kinds (optional)
-  NullableStringFilter l2_to = 22;
+  NullableStringFilter l2_to = 23;
   // Filter by l2_call_value - ETH in wei a retryable passes to its L2 call (optional)
-  NullableStringFilter l2_call_value = 23;
+  NullableStringFilter l2_call_value = 24;
   // Filter by max_submission_cost - Most a retryable pays in wei to be submitted (optional)
-  NullableStringFilter max_submission_cost = 24;
+  NullableStringFilter max_submission_cost = 25;
   // Filter by excess_fee_refund_address - L2 account a retryable refunds unused fees to (optional)
-  NullableStringFilter excess_fee_refund_address = 25;
+  NullableStringFilter excess_fee_refund_address = 26;
   // Filter by call_value_refund_address - L2 account a retryable refunds its call value to if it is cancelled (optional)
-  NullableStringFilter call_value_refund_address = 26;
+  NullableStringFilter call_value_refund_address = 27;
   // Filter by gas_limit - L2 gas limit of a retryable (optional)
-  NullableStringFilter gas_limit = 27;
+  NullableStringFilter gas_limit = 28;
   // Filter by max_fee_per_gas - L2 max fee per gas in wei of a retryable (optional)
-  NullableStringFilter max_fee_per_gas = 28;
+  NullableStringFilter max_fee_per_gas = 29;
   // Filter by gateway - Contract that sent the message and emitted a DepositInitiated event for it, or null. Any contract can, so check gateway_registered (optional)
-  NullableStringFilter gateway = 29;
+  NullableStringFilter gateway = 30;
   // Filter by gateway_registered - Whether dim_bridge_contract lists the gateway as a token gateway for this chain, or null without a gateway (optional)
-  NullableBoolFilter gateway_registered = 30;
+  NullableBoolFilter gateway_registered = 31;
   // Filter by token_address - L1 token the gateway reports depositing, or null without a gateway (optional)
-  NullableStringFilter token_address = 31;
+  NullableStringFilter token_address = 32;
   // Filter by token_amount - Amount the gateway reports depositing, in the token base unit, or null without a gateway (optional)
-  NullableStringFilter token_amount = 32;
+  NullableStringFilter token_amount = 33;
   // Filter by token_from - L1 account the gateway reports taking the tokens from, or null without a gateway (optional)
-  NullableStringFilter token_from = 33;
+  NullableStringFilter token_from = 34;
   // Filter by token_to - L2 account the gateway deposit credits, or null without a gateway (optional)
-  NullableStringFilter token_to = 34;
+  NullableStringFilter token_to = 35;
 
   // The maximum number of int_arbitrum_delayed_message to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 35;
+  int32 page_size = 36;
   // A page token, received from a previous `ListIntArbitrumDelayedMessage` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 36;
+  string page_token = 37;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 37;
+  string order_by = 38;
 }
 
 // Response for listing int_arbitrum_delayed_message records

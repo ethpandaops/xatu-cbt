@@ -13,7 +13,7 @@ from pathlib import Path
 FIXTURES = Path("tests/mainnet/fixtures/arbitrum")
 
 
-def render(name, start=0, end=0, task=1):
+def render(name, start=0, end=0, task=1, network="mainnet"):
     header, sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[1:]
     declared = set(re.findall(r'"\{\{\w+\}\}\.(\w+)"', header))
     missing = set(re.findall(r'{{ index .dep "{{\w+}}" "(\w+)"', sql)) - declared
@@ -22,7 +22,7 @@ def render(name, start=0, end=0, task=1):
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
     sql = re.sub(r"\{\{ if \.clickhouse\.cluster \}\}.*?\{\{ end \}\}", "", sql, flags=re.S)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
-    sql = sql.replace('{{ .env.NETWORK }}', 'mainnet').replace('{{ .task.start }}', str(task))
+    sql = sql.replace('{{ .env.NETWORK }}', network).replace('{{ .task.start }}', str(task))
     sql = sql.replace('{{ .bounds.start }}', str(start)).replace('{{ .bounds.end }}', str(end))
     if "{{" in sql:
         raise ValueError(f"{name} has unrendered template: {sql[sql.index('{{'):][:80]}")
@@ -79,10 +79,14 @@ source("canonical_execution_traces", """block_number UInt64, transaction_hash Fi
 
 for name in ("dim_bridge_contract", "int_arbitrum_delayed_message", "int_arbitrum_sequencer_batch",
              "int_arbitrum_rollup_event", "fct_arbitrum_assertion", "fct_arbitrum_message",
-             "fct_arbitrum_deposit", "fct_arbitrum_withdrawal"):
+             "fct_arbitrum_withdrawal"):
     target(name)
 
-# Before the registry's first run, the models that read it must fail the interval, not record it empty.
+# The registry lists mainnet contracts only, so on other networks the models run and write nothing.
+for name in ("int_arbitrum_delayed_message", "int_arbitrum_sequencer_batch", "int_arbitrum_rollup_event", "fct_arbitrum_withdrawal"):
+    print(render(name, 21000000, 26646000, network="hoodi") + ";")
+    print(f"SELECT throwIf(count() != 0, '{name} wrote rows on another network') FROM {name};")
+# Before the registry's first run on mainnet, the models that read it must fail the interval, not record it empty.
 print("SELECT throwIf(count() != 0, 'expected an empty registry') FROM dim_bridge_contract;")
 for name in ("int_arbitrum_delayed_message", "int_arbitrum_sequencer_batch", "int_arbitrum_rollup_event", "fct_arbitrum_withdrawal"):
     # clickhouse-local reports a missing expected error without failing, so the script's caller checks its output.
@@ -133,17 +137,11 @@ check("Only registered bridges produce rows", """(SELECT countIf(bridge NOT IN (
 check("Registered inboxes and gateways are marked", f"""(SELECT countIf(inbox_registered) = 7
     AND countIf(gateway_registered) = 1 AND countIf(gateway_registered IS NULL) = 6 FROM {messages})""")
 
-model("fct_arbitrum_deposit", 26643700, 26643799, task=10)
-deposits = "(SELECT * FROM fct_arbitrum_deposit FINAL WHERE chain = 'arbitrum_one')"
-check("Expected one token and three ETH deposits, and no batch reports", f"""(SELECT count() = 4
-    AND countIf(deposit_type = 'token' AND message_index = 2652237 AND token_address = '0x2260fac5e5542a773aa44fbcfedf7c193bc2c599'
-                AND amount = {0x986c64} AND from_address = '0x6479bd9e5b4bce3fd2537de1f4434829ac4aae52'
-                AND to_address = '0x6479bd9e5b4bce3fd2537de1f4434829ac4aae52'
-                AND gateway = '0xa3a7b6f88361f48403514059f1f16c8e78d60eec') = 1
-    AND countIf(deposit_type = 'token' AND gateway_registered AND eth_value = {0xb7a3a8388c0 + 0x1eada * 0x736fc20}) = 1
-    AND countIf(deposit_type = 'eth' AND token_address IS NULL AND eth_value = amount) = 3
-    AND sumIf(amount, deposit_type = 'eth') = {u256(0x3569ae796d1d9b590 * 2 + 0x126e0182252a94d29)}
-    FROM {deposits})""")
+check("Expected one token and three ETH deposits, and no deposit from a batch report", f"""(SELECT
+    countIf(deposit_type = 'token') = 1 AND countIf(deposit_type = 'token' AND message_index = 2652237) = 1
+    AND countIf(deposit_type = 'eth') = 3 AND sumIf(eth_value, deposit_type = 'eth') = {u256(0x3569ae796d1d9b590 * 2 + 0x126e0182252a94d29)}
+    AND countIf(deposit_type = 'none') = 3 AND countIf(deposit_type = 'none' AND kind_name != 'batch_posting_report') = 0
+    FROM {messages})""")
 
 # Batches up to block 26643799 first, as forward fill sees them, then the rest.
 model("int_arbitrum_sequencer_batch", 26643600, 26643799, task=10)
@@ -318,15 +316,17 @@ print("INSERT INTO canonical_execution_logs (block_number, transaction_index, tr
       + ", ".join(rows) + ");")
 print(f"INSERT INTO canonical_execution_block (block_number, block_date_time, meta_network_name)"
       f" SELECT number, toDateTime(1700000000 + number - {B}), 'mainnet' FROM numbers({B}, 10);")
-for name in ("int_arbitrum_delayed_message", "fct_arbitrum_deposit", "fct_arbitrum_withdrawal", "int_arbitrum_rollup_event"):
+for name in ("int_arbitrum_delayed_message", "fct_arbitrum_withdrawal", "int_arbitrum_rollup_event"):
     model(name, B, B + 9, task=50)
 model("fct_arbitrum_assertion", task=60)
-constructed = f"(SELECT * FROM fct_arbitrum_deposit FINAL WHERE block_number BETWEEN {B} AND {B + 9})"
+constructed = f"(SELECT * FROM int_arbitrum_delayed_message FINAL WHERE block_number BETWEEN {B} AND {B + 9})"
 check("A DepositInitiated from an unregistered contract must not hide the ETH its message carried", f"""(SELECT count() = 1
-    FROM {constructed} WHERE message_index = 5000000 AND deposit_type = 'retryable' AND token_address IS NULL
-      AND amount = {u256(100 * ETH + 10 ** 15)} AND gateway = '{X}' AND NOT gateway_registered)""")
+    FROM {constructed} WHERE message_index = 5000000 AND deposit_type = 'retryable'
+      AND eth_value = {u256(100 * ETH + 10 ** 15)} AND gateway = '{X}' AND NOT gateway_registered
+      AND token_address = '{WBTC}' AND token_amount = {u256(10 ** 30)})""")
 check("A retryable deposit counts the ETH sent, not the call value it names", f"""(SELECT countIf(message_index = 5000001
-    AND amount = {u256(1000 * ETH)}) = 1 AND countIf(message_index = 5000002 AND amount = {10 ** 15}) = 1 FROM {constructed})""")
+    AND deposit_type = 'retryable' AND eth_value = {u256(1000 * ETH)}) = 1
+    AND countIf(message_index = 5000002 AND deposit_type = 'retryable' AND eth_value = {10 ** 15}) = 1 FROM {constructed})""")
 withdrawn = f"(SELECT * FROM fct_arbitrum_withdrawal FINAL WHERE block_number BETWEEN {B} AND {B + 9})"
 check("A WithdrawalFinalized from an unregistered call target must not turn ETH into a token withdrawal", f"""(SELECT count() = 1
     FROM {withdrawn} WHERE transaction_hash = '{tx(4)}' AND withdrawal_type = 'eth' AND amount = {u256(100 * ETH)}

@@ -72,8 +72,8 @@ message FctLayerzeroPacketInbound {
 
 // Request for listing fct_layerzero_packet_inbound records
 message ListFctLayerzeroPacketInboundRequest {
-  // Filter by receiver - App on Ethereum the packet is for, lowercase 0x-prefixed (PRIMARY KEY - required)
-  StringFilter receiver = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by receiver - App on Ethereum the packet is for, lowercase 0x-prefixed (PRIMARY KEY - required unless using alternatives: first_verified_date_time)
+  StringFilter receiver = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
 
   // Filter by src_eid - LayerZero endpoint ID of the source chain (ORDER BY column 2 - optional)
   UInt32Filter src_eid = 2 [(google.api.field_behavior) = OPTIONAL];
@@ -100,8 +100,8 @@ message ListFctLayerzeroPacketInboundRequest {
   ArrayStringFilter conflicting_dvns = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by first_verified_block_number - Block of the first verification by any account (optional)
   NullableUInt32Filter first_verified_block_number = 12 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by first_verified_date_time - Timestamp of that block (optional)
-  NullableUInt32Filter first_verified_date_time = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by first_verified_date_time - Timestamp of that block (PROJECTION: p_by_first_verified_date_time - alternative to receiver)
+  NullableUInt32Filter first_verified_date_time = 13 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_first_verified_date_time", (clickhouse.v1.projection_alternative_for) = "receiver", (clickhouse.v1.required_group) = "primary_key"];
   // Filter by commit_count - PacketVerified events for the packet (optional)
   UInt32Filter commit_count = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by committed_block_number - Block of the latest PacketVerified (optional)

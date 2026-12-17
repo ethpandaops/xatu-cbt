@@ -5,19 +5,18 @@
 #     asset-indexed events, a new desert verifier and a one-time state root verifier
 #   the state root replacement at 23,942,342, checked by that one-time verifier
 #   an upgrade announced at 23,942,482 that replaced the batch verifier implementation at 23,942,532
-# The files are built from Xatu's public parquet exports and live on the test-fixtures/lighter
-# branch until they move to data.ethpandaops.io.
+# The files are built from Xatu's public parquet exports.
 # Lighter has never reverted a batch, entered desert mode or paused, so the window holds none.
 external_data:
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lighter_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_traces:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_traces.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lighter_canonical_execution_traces.parquet
         network_column: meta_network_name
     canonical_execution_storage_diffs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_storage_diffs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lighter_canonical_execution_storage_diffs.parquet
         network_column: meta_network_name
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lighter_canonical_execution_block.parquet
         network_column: meta_network_name

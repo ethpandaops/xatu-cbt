@@ -8,7 +8,7 @@ external_data:
     # message (2), one cleared without execution (3) and one only an outside
     # account verified (4).
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_crafted_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_crafted_canonical_execution_logs.parquet
         network_column: meta_network_name
 assertions:
     - name: Every mainnet packet in the window reached its stage

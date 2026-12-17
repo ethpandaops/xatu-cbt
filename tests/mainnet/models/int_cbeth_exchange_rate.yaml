@@ -1,0 +1,32 @@
+model: int_cbeth_exchange_rate
+network: mainnet
+# Blocks 19075000-19079999. Three other contracts emit an ExchangeRateUpdated with the same
+# signature in this window, including Coinbase's ExchangeRateUpdater relay; only the token's counts.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/cbeth_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/cbeth_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Only the cbETH token's rate update is kept, with its oracle, rate and block time
+      sql: |
+        SELECT
+          count() AS n,
+          countIf(
+            event_block_number = 19077549
+            AND log_index = 372
+            AND oracle = '0x9b37180d847b27adc13c2277299045c1237ae281'
+            AND exchange_rate_wei = toUInt256('1062027723639812276')
+            AND abs(share_rate - 1.062027723639812) < 1e-12
+            AND event_date_time = toDateTime('2024-01-24 16:00:23')
+          ) AS golden
+        FROM int_cbeth_exchange_rate FINAL
+      assertions:
+        - type: equals
+          column: n
+          value: 1
+        - type: equals
+          column: golden
+          value: 1
