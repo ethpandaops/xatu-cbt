@@ -20,6 +20,7 @@ WITH
 hash_index AS (
     SELECT pubkey_hash, validator_index
     FROM {{ index .dep "{{transformation}}" "fct_eigenlayer_validator" "helpers" "from" }} FINAL
+    WHERE pubkey_hash != ''
 ),
 validator_events AS (
     SELECT
