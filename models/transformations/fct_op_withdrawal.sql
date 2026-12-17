@@ -18,6 +18,18 @@ dependencies:
 -- one proven before the proofs were processed, still gets a row. Each run
 -- rewrites every withdrawal and deletes the rows of earlier runs, so later
 -- proofs, finalizations, game resolutions and registry changes are picked up.
+-- dim_bridge_contract is scheduled, so it gives this model no ordering. Until its
+-- first run has loaded the OP Stack contracts, this first statement fails the
+-- run, and the DELETE below never clears the table against an empty registry.
+SELECT throwIf(
+    (
+        SELECT count()
+        FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+        WHERE role = 'portal' AND protocol = 'op_stack'
+    ) = 0,
+    'dim_bridge_contract has no OP Stack contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 portals AS (
