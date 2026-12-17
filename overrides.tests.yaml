@@ -34,3 +34,12 @@ models:
         schedules:
           forwardfill: "@every 5s"
           backfill: "@every 5s"
+    # The daily block proposal tables count MEV blocks over whole days, so int_block_mev_canonical reads each fixture
+    # in one interval: split, a daily table could count the day before the earlier interval is in.
+    int_block_mev_canonical:
+      config:
+        interval:
+          max: 3600
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
