@@ -22,13 +22,14 @@ dependencies:
 -- proofs, finalizations, game resolutions and registry changes are picked up.
 -- dim_bridge_contract is scheduled, so it gives this model no ordering. Until its
 -- first run has loaded the OP Stack contracts, this first statement fails the
--- run, and the DELETE below never clears the table against an empty registry.
+-- run on mainnet, and the DELETE below never clears the table against an empty
+-- registry. Other networks have no registry rows, and get no rows here.
 SELECT throwIf(
     (
         SELECT count()
         FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
         WHERE role = 'portal' AND protocol = 'op_stack'
-    ) = 0,
+    ) = 0 AND '{{ .env.NETWORK }}' = 'mainnet',
     'dim_bridge_contract has no OP Stack contracts yet'
 );
 

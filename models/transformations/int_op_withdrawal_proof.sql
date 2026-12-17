@@ -64,7 +64,7 @@ frames AS (
         ifNull(action_input, '') AS input,
         result_output,
         ifNull(error, '') != '' AS failed,
-        if(trace_address IS NULL, '', concat(trace_address, '_')) AS frame_path,
+        if(ifNull(trace_address, '') = '', '', concat(trace_address, '_')) AS frame_path,
         groupArrayIf(frame_path, failed) OVER (PARTITION BY transaction_hash) AS failed_paths
     FROM (
         SELECT *
