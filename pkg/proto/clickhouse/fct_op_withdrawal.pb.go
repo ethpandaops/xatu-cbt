@@ -23,7 +23,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Current state of every OP Stack withdrawal seen on L1: one row per withdrawal hash
+// Current state of every withdrawal of the OP Stack chains in dim_bridge_contract seen on L1: one row per withdrawal hash
 type FctOpWithdrawal struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -42,7 +42,7 @@ type FctOpWithdrawal struct {
 	// ETH value in wei, from the latest decoded proof
 	WithdrawalValue *wrapperspb.StringValue `protobuf:"bytes,16,opt,name=withdrawal_value,json=withdrawalValue,proto3" json:"withdrawal_value,omitempty"`
 	// Gas limit, from the latest decoded proof
-	WithdrawalGasLimit *wrapperspb.UInt64Value `protobuf:"bytes,17,opt,name=withdrawal_gas_limit,json=withdrawalGasLimit,proto3" json:"withdrawal_gas_limit,omitempty"`
+	WithdrawalGasLimit *wrapperspb.StringValue `protobuf:"bytes,17,opt,name=withdrawal_gas_limit,json=withdrawalGasLimit,proto3" json:"withdrawal_gas_limit,omitempty"`
 	// Calldata length in bytes, from the latest decoded proof
 	WithdrawalDataSize *wrapperspb.UInt32Value `protobuf:"bytes,18,opt,name=withdrawal_data_size,json=withdrawalDataSize,proto3" json:"withdrawal_data_size,omitempty"`
 	// Nonce version from the latest decoded proof: 1 for messages from L2ToL1MessagePasser
@@ -159,7 +159,7 @@ func (x *FctOpWithdrawal) GetWithdrawalValue() *wrapperspb.StringValue {
 	return nil
 }
 
-func (x *FctOpWithdrawal) GetWithdrawalGasLimit() *wrapperspb.UInt64Value {
+func (x *FctOpWithdrawal) GetWithdrawalGasLimit() *wrapperspb.StringValue {
 	if x != nil {
 		return x.WithdrawalGasLimit
 	}
@@ -325,7 +325,7 @@ type ListFctOpWithdrawalRequest struct {
 	// Filter by withdrawal_value - ETH value in wei, from the latest decoded proof (optional)
 	WithdrawalValue *NullableStringFilter `protobuf:"bytes,6,opt,name=withdrawal_value,json=withdrawalValue,proto3" json:"withdrawal_value,omitempty"`
 	// Filter by withdrawal_gas_limit - Gas limit, from the latest decoded proof (optional)
-	WithdrawalGasLimit *NullableUInt64Filter `protobuf:"bytes,7,opt,name=withdrawal_gas_limit,json=withdrawalGasLimit,proto3" json:"withdrawal_gas_limit,omitempty"`
+	WithdrawalGasLimit *NullableStringFilter `protobuf:"bytes,7,opt,name=withdrawal_gas_limit,json=withdrawalGasLimit,proto3" json:"withdrawal_gas_limit,omitempty"`
 	// Filter by withdrawal_data_size - Calldata length in bytes, from the latest decoded proof (optional)
 	WithdrawalDataSize *NullableUInt32Filter `protobuf:"bytes,8,opt,name=withdrawal_data_size,json=withdrawalDataSize,proto3" json:"withdrawal_data_size,omitempty"`
 	// Filter by nonce_version - Nonce version from the latest decoded proof: 1 for messages from L2ToL1MessagePasser (optional)
@@ -453,7 +453,7 @@ func (x *ListFctOpWithdrawalRequest) GetWithdrawalValue() *NullableStringFilter 
 	return nil
 }
 
-func (x *ListFctOpWithdrawalRequest) GetWithdrawalGasLimit() *NullableUInt64Filter {
+func (x *ListFctOpWithdrawalRequest) GetWithdrawalGasLimit() *NullableStringFilter {
 	if x != nil {
 		return x.WithdrawalGasLimit
 	}
@@ -815,7 +815,7 @@ var file_fct_op_withdrawal_proto_rawDesc = []byte{
 	0x61, 0x6c, 0x56, 0x61, 0x6c, 0x75, 0x65, 0x12, 0x4e, 0x0a, 0x14, 0x77, 0x69, 0x74, 0x68, 0x64,
 	0x72, 0x61, 0x77, 0x61, 0x6c, 0x5f, 0x67, 0x61, 0x73, 0x5f, 0x6c, 0x69, 0x6d, 0x69, 0x74, 0x18,
 	0x11, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1c, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70,
-	0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x55, 0x49, 0x6e, 0x74, 0x36, 0x34, 0x56, 0x61,
+	0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x53, 0x74, 0x72, 0x69, 0x6e, 0x67, 0x56, 0x61,
 	0x6c, 0x75, 0x65, 0x52, 0x12, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x61, 0x6c, 0x47,
 	0x61, 0x73, 0x4c, 0x69, 0x6d, 0x69, 0x74, 0x12, 0x4e, 0x0a, 0x14, 0x77, 0x69, 0x74, 0x68, 0x64,
 	0x72, 0x61, 0x77, 0x61, 0x6c, 0x5f, 0x64, 0x61, 0x74, 0x61, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18,
@@ -937,8 +937,8 @@ var file_fct_op_withdrawal_proto_rawDesc = []byte{
 	0x0f, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x61, 0x6c, 0x56, 0x61, 0x6c, 0x75, 0x65,
 	0x12, 0x50, 0x0a, 0x14, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x61, 0x6c, 0x5f, 0x67,
 	0x61, 0x73, 0x5f, 0x6c, 0x69, 0x6d, 0x69, 0x74, 0x18, 0x07, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x19,
-	0x2e, 0x63, 0x62, 0x74, 0x2e, 0x4e, 0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c, 0x65, 0x55, 0x49, 0x6e,
-	0x74, 0x36, 0x34, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x42, 0x03, 0xe0, 0x41, 0x01, 0x52, 0x12,
+	0x2e, 0x63, 0x62, 0x74, 0x2e, 0x4e, 0x75, 0x6c, 0x6c, 0x61, 0x62, 0x6c, 0x65, 0x53, 0x74, 0x72,
+	0x69, 0x6e, 0x67, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x42, 0x03, 0xe0, 0x41, 0x01, 0x52, 0x12,
 	0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x61, 0x6c, 0x47, 0x61, 0x73, 0x4c, 0x69, 0x6d,
 	0x69, 0x74, 0x12, 0x50, 0x0a, 0x14, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x61, 0x6c,
 	0x5f, 0x64, 0x61, 0x74, 0x61, 0x5f, 0x73, 0x69, 0x7a, 0x65, 0x18, 0x08, 0x20, 0x01, 0x28, 0x0b,
@@ -1103,66 +1103,64 @@ var file_fct_op_withdrawal_proto_goTypes = []any{
 	(*GetFctOpWithdrawalRequest)(nil),   // 3: cbt.GetFctOpWithdrawalRequest
 	(*GetFctOpWithdrawalResponse)(nil),  // 4: cbt.GetFctOpWithdrawalResponse
 	(*wrapperspb.StringValue)(nil),      // 5: google.protobuf.StringValue
-	(*wrapperspb.UInt64Value)(nil),      // 6: google.protobuf.UInt64Value
-	(*wrapperspb.UInt32Value)(nil),      // 7: google.protobuf.UInt32Value
-	(*wrapperspb.BoolValue)(nil),        // 8: google.protobuf.BoolValue
-	(*StringFilter)(nil),                // 9: cbt.StringFilter
-	(*UInt32Filter)(nil),                // 10: cbt.UInt32Filter
-	(*NullableStringFilter)(nil),        // 11: cbt.NullableStringFilter
-	(*NullableUInt64Filter)(nil),        // 12: cbt.NullableUInt64Filter
-	(*NullableUInt32Filter)(nil),        // 13: cbt.NullableUInt32Filter
-	(*NullableBoolFilter)(nil),          // 14: cbt.NullableBoolFilter
-	(*ArrayStringFilter)(nil),           // 15: cbt.ArrayStringFilter
-	(*BoolFilter)(nil),                  // 16: cbt.BoolFilter
+	(*wrapperspb.UInt32Value)(nil),      // 6: google.protobuf.UInt32Value
+	(*wrapperspb.BoolValue)(nil),        // 7: google.protobuf.BoolValue
+	(*StringFilter)(nil),                // 8: cbt.StringFilter
+	(*UInt32Filter)(nil),                // 9: cbt.UInt32Filter
+	(*NullableStringFilter)(nil),        // 10: cbt.NullableStringFilter
+	(*NullableUInt32Filter)(nil),        // 11: cbt.NullableUInt32Filter
+	(*NullableBoolFilter)(nil),          // 12: cbt.NullableBoolFilter
+	(*ArrayStringFilter)(nil),           // 13: cbt.ArrayStringFilter
+	(*BoolFilter)(nil),                  // 14: cbt.BoolFilter
 }
 var file_fct_op_withdrawal_proto_depIdxs = []int32{
 	5,  // 0: cbt.FctOpWithdrawal.withdrawal_sender:type_name -> google.protobuf.StringValue
 	5,  // 1: cbt.FctOpWithdrawal.withdrawal_target:type_name -> google.protobuf.StringValue
 	5,  // 2: cbt.FctOpWithdrawal.withdrawal_value:type_name -> google.protobuf.StringValue
-	6,  // 3: cbt.FctOpWithdrawal.withdrawal_gas_limit:type_name -> google.protobuf.UInt64Value
-	7,  // 4: cbt.FctOpWithdrawal.withdrawal_data_size:type_name -> google.protobuf.UInt32Value
-	7,  // 5: cbt.FctOpWithdrawal.nonce_version:type_name -> google.protobuf.UInt32Value
-	8,  // 6: cbt.FctOpWithdrawal.hash_matches:type_name -> google.protobuf.BoolValue
-	7,  // 7: cbt.FctOpWithdrawal.first_proven_block_number:type_name -> google.protobuf.UInt32Value
-	7,  // 8: cbt.FctOpWithdrawal.first_proven_date_time:type_name -> google.protobuf.UInt32Value
-	7,  // 9: cbt.FctOpWithdrawal.last_proven_block_number:type_name -> google.protobuf.UInt32Value
-	7,  // 10: cbt.FctOpWithdrawal.last_proven_date_time:type_name -> google.protobuf.UInt32Value
+	5,  // 3: cbt.FctOpWithdrawal.withdrawal_gas_limit:type_name -> google.protobuf.StringValue
+	6,  // 4: cbt.FctOpWithdrawal.withdrawal_data_size:type_name -> google.protobuf.UInt32Value
+	6,  // 5: cbt.FctOpWithdrawal.nonce_version:type_name -> google.protobuf.UInt32Value
+	7,  // 6: cbt.FctOpWithdrawal.hash_matches:type_name -> google.protobuf.BoolValue
+	6,  // 7: cbt.FctOpWithdrawal.first_proven_block_number:type_name -> google.protobuf.UInt32Value
+	6,  // 8: cbt.FctOpWithdrawal.first_proven_date_time:type_name -> google.protobuf.UInt32Value
+	6,  // 9: cbt.FctOpWithdrawal.last_proven_block_number:type_name -> google.protobuf.UInt32Value
+	6,  // 10: cbt.FctOpWithdrawal.last_proven_date_time:type_name -> google.protobuf.UInt32Value
 	5,  // 11: cbt.FctOpWithdrawal.last_proof_transaction_hash:type_name -> google.protobuf.StringValue
 	5,  // 12: cbt.FctOpWithdrawal.dispute_game_address:type_name -> google.protobuf.StringValue
 	5,  // 13: cbt.FctOpWithdrawal.dispute_game_status:type_name -> google.protobuf.StringValue
-	7,  // 14: cbt.FctOpWithdrawal.dispute_game_move_count:type_name -> google.protobuf.UInt32Value
-	8,  // 15: cbt.FctOpWithdrawal.finalized_success:type_name -> google.protobuf.BoolValue
-	7,  // 16: cbt.FctOpWithdrawal.finalized_block_number:type_name -> google.protobuf.UInt32Value
-	7,  // 17: cbt.FctOpWithdrawal.finalized_date_time:type_name -> google.protobuf.UInt32Value
+	6,  // 14: cbt.FctOpWithdrawal.dispute_game_move_count:type_name -> google.protobuf.UInt32Value
+	7,  // 15: cbt.FctOpWithdrawal.finalized_success:type_name -> google.protobuf.BoolValue
+	6,  // 16: cbt.FctOpWithdrawal.finalized_block_number:type_name -> google.protobuf.UInt32Value
+	6,  // 17: cbt.FctOpWithdrawal.finalized_date_time:type_name -> google.protobuf.UInt32Value
 	5,  // 18: cbt.FctOpWithdrawal.finalized_transaction_hash:type_name -> google.protobuf.StringValue
-	8,  // 19: cbt.FctOpWithdrawal.l2_sent:type_name -> google.protobuf.BoolValue
-	9,  // 20: cbt.ListFctOpWithdrawalRequest.chain:type_name -> cbt.StringFilter
-	9,  // 21: cbt.ListFctOpWithdrawalRequest.withdrawal_hash:type_name -> cbt.StringFilter
-	10, // 22: cbt.ListFctOpWithdrawalRequest.updated_date_time:type_name -> cbt.UInt32Filter
-	11, // 23: cbt.ListFctOpWithdrawalRequest.withdrawal_sender:type_name -> cbt.NullableStringFilter
-	11, // 24: cbt.ListFctOpWithdrawalRequest.withdrawal_target:type_name -> cbt.NullableStringFilter
-	11, // 25: cbt.ListFctOpWithdrawalRequest.withdrawal_value:type_name -> cbt.NullableStringFilter
-	12, // 26: cbt.ListFctOpWithdrawalRequest.withdrawal_gas_limit:type_name -> cbt.NullableUInt64Filter
-	13, // 27: cbt.ListFctOpWithdrawalRequest.withdrawal_data_size:type_name -> cbt.NullableUInt32Filter
-	13, // 28: cbt.ListFctOpWithdrawalRequest.nonce_version:type_name -> cbt.NullableUInt32Filter
-	14, // 29: cbt.ListFctOpWithdrawalRequest.hash_matches:type_name -> cbt.NullableBoolFilter
-	10, // 30: cbt.ListFctOpWithdrawalRequest.proof_count:type_name -> cbt.UInt32Filter
-	15, // 31: cbt.ListFctOpWithdrawalRequest.proof_submitters:type_name -> cbt.ArrayStringFilter
-	13, // 32: cbt.ListFctOpWithdrawalRequest.first_proven_block_number:type_name -> cbt.NullableUInt32Filter
-	13, // 33: cbt.ListFctOpWithdrawalRequest.first_proven_date_time:type_name -> cbt.NullableUInt32Filter
-	13, // 34: cbt.ListFctOpWithdrawalRequest.last_proven_block_number:type_name -> cbt.NullableUInt32Filter
-	13, // 35: cbt.ListFctOpWithdrawalRequest.last_proven_date_time:type_name -> cbt.NullableUInt32Filter
-	11, // 36: cbt.ListFctOpWithdrawalRequest.last_proof_transaction_hash:type_name -> cbt.NullableStringFilter
-	11, // 37: cbt.ListFctOpWithdrawalRequest.dispute_game_address:type_name -> cbt.NullableStringFilter
-	11, // 38: cbt.ListFctOpWithdrawalRequest.dispute_game_status:type_name -> cbt.NullableStringFilter
-	13, // 39: cbt.ListFctOpWithdrawalRequest.dispute_game_move_count:type_name -> cbt.NullableUInt32Filter
-	16, // 40: cbt.ListFctOpWithdrawalRequest.finalized:type_name -> cbt.BoolFilter
-	14, // 41: cbt.ListFctOpWithdrawalRequest.finalized_success:type_name -> cbt.NullableBoolFilter
-	13, // 42: cbt.ListFctOpWithdrawalRequest.finalized_block_number:type_name -> cbt.NullableUInt32Filter
-	13, // 43: cbt.ListFctOpWithdrawalRequest.finalized_date_time:type_name -> cbt.NullableUInt32Filter
-	11, // 44: cbt.ListFctOpWithdrawalRequest.finalized_transaction_hash:type_name -> cbt.NullableStringFilter
-	14, // 45: cbt.ListFctOpWithdrawalRequest.l2_sent:type_name -> cbt.NullableBoolFilter
-	16, // 46: cbt.ListFctOpWithdrawalRequest.l2_sent_confirmed_false:type_name -> cbt.BoolFilter
+	7,  // 19: cbt.FctOpWithdrawal.l2_sent:type_name -> google.protobuf.BoolValue
+	8,  // 20: cbt.ListFctOpWithdrawalRequest.chain:type_name -> cbt.StringFilter
+	8,  // 21: cbt.ListFctOpWithdrawalRequest.withdrawal_hash:type_name -> cbt.StringFilter
+	9,  // 22: cbt.ListFctOpWithdrawalRequest.updated_date_time:type_name -> cbt.UInt32Filter
+	10, // 23: cbt.ListFctOpWithdrawalRequest.withdrawal_sender:type_name -> cbt.NullableStringFilter
+	10, // 24: cbt.ListFctOpWithdrawalRequest.withdrawal_target:type_name -> cbt.NullableStringFilter
+	10, // 25: cbt.ListFctOpWithdrawalRequest.withdrawal_value:type_name -> cbt.NullableStringFilter
+	10, // 26: cbt.ListFctOpWithdrawalRequest.withdrawal_gas_limit:type_name -> cbt.NullableStringFilter
+	11, // 27: cbt.ListFctOpWithdrawalRequest.withdrawal_data_size:type_name -> cbt.NullableUInt32Filter
+	11, // 28: cbt.ListFctOpWithdrawalRequest.nonce_version:type_name -> cbt.NullableUInt32Filter
+	12, // 29: cbt.ListFctOpWithdrawalRequest.hash_matches:type_name -> cbt.NullableBoolFilter
+	9,  // 30: cbt.ListFctOpWithdrawalRequest.proof_count:type_name -> cbt.UInt32Filter
+	13, // 31: cbt.ListFctOpWithdrawalRequest.proof_submitters:type_name -> cbt.ArrayStringFilter
+	11, // 32: cbt.ListFctOpWithdrawalRequest.first_proven_block_number:type_name -> cbt.NullableUInt32Filter
+	11, // 33: cbt.ListFctOpWithdrawalRequest.first_proven_date_time:type_name -> cbt.NullableUInt32Filter
+	11, // 34: cbt.ListFctOpWithdrawalRequest.last_proven_block_number:type_name -> cbt.NullableUInt32Filter
+	11, // 35: cbt.ListFctOpWithdrawalRequest.last_proven_date_time:type_name -> cbt.NullableUInt32Filter
+	10, // 36: cbt.ListFctOpWithdrawalRequest.last_proof_transaction_hash:type_name -> cbt.NullableStringFilter
+	10, // 37: cbt.ListFctOpWithdrawalRequest.dispute_game_address:type_name -> cbt.NullableStringFilter
+	10, // 38: cbt.ListFctOpWithdrawalRequest.dispute_game_status:type_name -> cbt.NullableStringFilter
+	11, // 39: cbt.ListFctOpWithdrawalRequest.dispute_game_move_count:type_name -> cbt.NullableUInt32Filter
+	14, // 40: cbt.ListFctOpWithdrawalRequest.finalized:type_name -> cbt.BoolFilter
+	12, // 41: cbt.ListFctOpWithdrawalRequest.finalized_success:type_name -> cbt.NullableBoolFilter
+	11, // 42: cbt.ListFctOpWithdrawalRequest.finalized_block_number:type_name -> cbt.NullableUInt32Filter
+	11, // 43: cbt.ListFctOpWithdrawalRequest.finalized_date_time:type_name -> cbt.NullableUInt32Filter
+	10, // 44: cbt.ListFctOpWithdrawalRequest.finalized_transaction_hash:type_name -> cbt.NullableStringFilter
+	12, // 45: cbt.ListFctOpWithdrawalRequest.l2_sent:type_name -> cbt.NullableBoolFilter
+	14, // 46: cbt.ListFctOpWithdrawalRequest.l2_sent_confirmed_false:type_name -> cbt.BoolFilter
 	0,  // 47: cbt.ListFctOpWithdrawalResponse.fct_op_withdrawal:type_name -> cbt.FctOpWithdrawal
 	0,  // 48: cbt.GetFctOpWithdrawalResponse.item:type_name -> cbt.FctOpWithdrawal
 	1,  // 49: cbt.FctOpWithdrawalService.List:input_type -> cbt.ListFctOpWithdrawalRequest

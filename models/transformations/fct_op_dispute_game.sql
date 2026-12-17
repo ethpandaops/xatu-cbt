@@ -1,19 +1,27 @@
 ---
 table: fct_op_dispute_game
 type: scheduled
-schedule: "@every 10m"
+schedule: "@every 1h"
 tags:
   - execution
   - bridge
 dependencies:
   - "{{transformation}}.int_op_dispute_game"
   - "{{transformation}}.int_op_dispute_game_event"
+  - "{{transformation}}.dim_bridge_contract"
 ---
--- The current state of every OP Stack dispute game: its creation, how many
--- moves were posted against it and how it resolved. Each run rewrites every
--- game, so moves and resolutions after creation are picked up.
+-- The current state of every dispute game of the OP Stack chains in
+-- dim_bridge_contract: its creation, how many moves were posted against it and
+-- how it resolved. Each run rewrites every game and deletes the rows of earlier
+-- runs, so later moves and resolutions, and registry changes, are picked up.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
+factories AS (
+    SELECT address, any(chain) AS chain, any(shared_with) AS shared_with
+    FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+    WHERE role = 'dispute_game_factory' AND protocol = 'op_stack'
+    GROUP BY address
+),
 events AS (
     SELECT
         game_address,
@@ -28,8 +36,8 @@ events AS (
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
-    g.chain,
-    g.shared_with,
+    f.chain AS chain,
+    f.shared_with AS shared_with,
     g.factory,
     g.game_index,
     g.game_address,
@@ -51,5 +59,16 @@ SELECT
     if(ifNull(e.resolutions, 0) > 0, e.resolved_block_number, NULL) AS resolved_block_number,
     if(ifNull(e.resolutions, 0) > 0, e.resolved_date_time, NULL) AS resolved_date_time
 FROM {{ index .dep "{{transformation}}" "int_op_dispute_game" "helpers" "from" }} AS g FINAL
+GLOBAL INNER JOIN factories AS f ON f.address = g.factory
 GLOBAL LEFT JOIN events AS e ON e.game_address = g.game_address
-SETTINGS join_use_nulls = 1
+SETTINGS join_use_nulls = 1;
+
+DELETE FROM
+  `{{ .self.database }}`.`{{ .self.table }}{{ if .clickhouse.cluster }}{{ .clickhouse.local_suffix }}{{ end }}`
+{{ if .clickhouse.cluster }}
+  ON CLUSTER '{{ .clickhouse.cluster }}'
+{{ end }}
+WHERE updated_date_time != fromUnixTimestamp({{ .task.start }})
+{{ if .clickhouse.cluster }}
+SETTINGS lightweight_deletes_sync = 0
+{{ end }};

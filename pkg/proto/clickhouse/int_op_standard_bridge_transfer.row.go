@@ -15,7 +15,6 @@ import (
 // nullable. Scan rows with clickhouse-go's ScanStruct.
 type IntOpStandardBridgeTransferRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
-	Chain string `ch:"chain" json:"chain"`
 	Direction string `ch:"direction" json:"direction"`
 	BlockNumber uint32 `ch:"block_number" json:"block_number"`
 	BlockDateTime uint32 `ch:"block_date_time" json:"block_date_time"`
@@ -40,7 +39,6 @@ func (r *IntOpStandardBridgeTransferRow) ToProto() *IntOpStandardBridgeTransfer 
 	p := &IntOpStandardBridgeTransfer{}
 
 	p.UpdatedDateTime = r.UpdatedDateTime
-	p.Chain = r.Chain
 	p.Direction = r.Direction
 	p.BlockNumber = r.BlockNumber
 	p.BlockDateTime = r.BlockDateTime

@@ -18,6 +18,7 @@ import urllib.request
 from datetime import datetime
 
 CHAIN = "op_mainnet"
+PORTAL = "0xbeb5fc579115071764c7423a4f12edde41f106ed"
 CHAIN_ID = 10
 RPC_URLS_ENV = "OP_MAINNET_RPC_URLS"
 MESSAGE_PASSER = "0x4200000000000000000000000000000000000016"
@@ -209,7 +210,7 @@ def pending_hashes(url, database, table):
         FROM (
             SELECT withdrawal_hash, max(block_number) AS last_proof_block, max(block_date_time) AS last_proven_at
             FROM `{database}`.int_op_withdrawal_proof FINAL
-            WHERE chain = '{CHAIN}'
+            WHERE portal = '{PORTAL}'
             GROUP BY withdrawal_hash
         ) AS p
         GLOBAL LEFT JOIN (

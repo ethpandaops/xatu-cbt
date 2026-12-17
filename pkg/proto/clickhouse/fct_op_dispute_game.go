@@ -647,7 +647,7 @@ func BuildListFctOpDisputeGameQuery(req *ListFctOpDisputeGameRequest, options ..
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.factory" + ", _t.game_index"
+		orderByClause = " ORDER BY _t.factory" + ", _t.game_address"
 	}
 
 	// Build column list
@@ -668,7 +668,7 @@ func BuildGetFctOpDisputeGameQuery(req *GetFctOpDisputeGameRequest, options ...Q
 	qb.AddCondition("factory", "=", req.Factory)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.factory, _t.game_index"
+	orderByClause := " ORDER BY _t.factory, _t.game_address"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "shared_with", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "created_block_number", "toUnixTimestamp(`created_date_time`) AS `created_date_time`", "move_count", "toUnixTimestamp(`last_move_date_time`) AS `last_move_date_time`", "status", "resolved_block_number", "toUnixTimestamp(`resolved_date_time`) AS `resolved_date_time`"}

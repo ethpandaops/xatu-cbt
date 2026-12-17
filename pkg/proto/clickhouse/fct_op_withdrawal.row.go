@@ -20,7 +20,7 @@ type FctOpWithdrawalRow struct {
 	WithdrawalSender *string `ch:"withdrawal_sender" json:"withdrawal_sender"`
 	WithdrawalTarget *string `ch:"withdrawal_target" json:"withdrawal_target"`
 	WithdrawalValue *string `ch:"withdrawal_value" json:"withdrawal_value"`
-	WithdrawalGasLimit *uint64 `ch:"withdrawal_gas_limit" json:"withdrawal_gas_limit"`
+	WithdrawalGasLimit *string `ch:"withdrawal_gas_limit" json:"withdrawal_gas_limit"`
 	WithdrawalDataSize *uint32 `ch:"withdrawal_data_size" json:"withdrawal_data_size"`
 	NonceVersion *uint32 `ch:"nonce_version" json:"nonce_version"`
 	HashMatches *bool `ch:"hash_matches" json:"hash_matches"`
@@ -67,7 +67,7 @@ func (r *FctOpWithdrawalRow) ToProto() *FctOpWithdrawal {
 		p.WithdrawalValue = wrapperspb.String(*r.WithdrawalValue)
 	}
 	if r.WithdrawalGasLimit != nil {
-		p.WithdrawalGasLimit = wrapperspb.UInt64(*r.WithdrawalGasLimit)
+		p.WithdrawalGasLimit = wrapperspb.String(*r.WithdrawalGasLimit)
 	}
 	if r.WithdrawalDataSize != nil {
 		p.WithdrawalDataSize = wrapperspb.UInt32(*r.WithdrawalDataSize)

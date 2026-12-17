@@ -1,0 +1,63 @@
+model: dim_bridge_contract
+network: mainnet
+assertions:
+    - name: Every listed contract is present once per role and range
+      sql: |
+        SELECT
+          COUNT(*) AS rows,
+          uniqExact(chain, role, address, start_block) AS keys
+        FROM dim_bridge_contract FINAL
+      assertions:
+        - type: equals
+          column: rows
+          value: 69
+        - type: equals
+          column: keys
+          value: 69
+    - name: Addresses are lowercase 0x-prefixed and ranges are ordered
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM dim_bridge_contract FINAL
+        WHERE NOT match(address, '^0x[0-9a-f]{40}$')
+          OR (end_block IS NOT NULL AND end_block < start_block)
+      assertions:
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Each OP Stack chain has one current portal and one current dispute game factory
+      sql: |
+        SELECT
+          countIf(role = 'portal' AND end_block IS NULL) AS current_portals,
+          countIf(role = 'dispute_game_factory' AND end_block IS NULL AND (chain = 'unichain' OR has(shared_with, 'unichain'))) AS unichain_factories,
+          countIf(role = 'dispute_game_factory' AND end_block IS NULL) AS current_factories
+        FROM dim_bridge_contract FINAL
+        WHERE protocol = 'op_stack'
+      assertions:
+        - type: equals
+          column: current_portals
+          value: 3
+        - type: equals
+          column: unichain_factories
+          value: 1
+        - type: equals
+          column: current_factories
+          value: 2
+    # ETH custody hands over in the same block, so a block can count two holders
+    # but never none, from OP Mainnet's Bedrock portal to today.
+    - name: OP Mainnet ETH custody has no gap
+      sql: |
+        SELECT
+          countIf(start_block = 17365802) AS portal,
+          countIf(start_block = 22990599 AND address = '0x322b47ff1fa8d5611f761e3e275c45b71b294d43' AND end_block = 26629192) AS first_lockbox,
+          countIf(start_block = 26629193 AND address = '0x28cac9a54b762422239bac2698ce7afc72280624' AND end_block IS NULL) AS shared_lockbox
+        FROM dim_bridge_contract FINAL
+        WHERE chain = 'op_mainnet' AND holds_eth
+      assertions:
+        - type: equals
+          column: portal
+          value: 1
+        - type: equals
+          column: first_lockbox
+          value: 1
+        - type: equals
+          column: shared_lockbox
+          value: 1

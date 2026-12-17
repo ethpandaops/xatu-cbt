@@ -26,20 +26,18 @@ CREATE TABLE dim_bridge_contract ON CLUSTER '{cluster}' AS dim_bridge_contract_l
 
 CREATE TABLE int_op_portal_event_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `chain` LowCardinality(String) COMMENT 'OP Stack chain of the portal, such as op_mainnet, base or unichain' CODEC(ZSTD(1)),
     `block_number` UInt32 COMMENT 'Block of the event' CODEC(DoubleDelta, ZSTD(1)),
     `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'Transaction that emitted the event' CODEC(ZSTD(1)),
     `log_index` UInt32 COMMENT 'Position of the event in the block' CODEC(ZSTD(1)),
-    `portal` String COMMENT 'OptimismPortal proxy that emitted the event, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'transaction_deposited, withdrawal_proven, withdrawal_proven_extension1, withdrawal_finalized, upgraded or other' CODEC(ZSTD(1)),
+    `portal` String COMMENT 'OptimismPortal proxy that emitted the event, lowercase 0x-prefixed. dim_bridge_contract names the chain of the portals it lists' CODEC(ZSTD(1)),
+    `event_name` LowCardinality(String) COMMENT 'transaction_deposited, withdrawal_proven, withdrawal_proven_extension1 or withdrawal_finalized' CODEC(ZSTD(1)),
     `withdrawal_hash` Nullable(FixedString(66)) COMMENT 'Withdrawal hash, for withdrawal events' CODEC(ZSTD(1)),
     `from_address` Nullable(String) COMMENT 'Deposit sender, or the L2 sender of a proven withdrawal' CODEC(ZSTD(1)),
     `to_address` Nullable(String) COMMENT 'Deposit recipient on L2, or the L1 target of a proven withdrawal' CODEC(ZSTD(1)),
     `proof_submitter` Nullable(String) COMMENT 'Account that submitted the proof, for withdrawal_proven_extension1' CODEC(ZSTD(1)),
     `success` Nullable(Bool) COMMENT 'Whether the withdrawal call succeeded, for withdrawal_finalized' CODEC(ZSTD(1)),
-    `topic0` String COMMENT 'Event signature hash' CODEC(ZSTD(1)),
     `topic3` Nullable(String) COMMENT 'Fourth topic as emitted, such as the deposit version' CODEC(ZSTD(1)),
     `data` Nullable(String) COMMENT 'Event data as emitted, 0x-prefixed hex' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
@@ -47,19 +45,18 @@ CREATE TABLE int_op_portal_event_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY intDiv(block_number, 5000000)
-ORDER BY (chain, block_number, transaction_hash, log_index)
-COMMENT 'Every event an OP Stack OptimismPortal emitted, with the withdrawal and deposit fields decoded';
+ORDER BY (block_number, transaction_hash, log_index)
+COMMENT 'Deposit and withdrawal events of every OP Stack OptimismPortal on L1, with their fields decoded';
 
 CREATE TABLE int_op_portal_event ON CLUSTER '{cluster}' AS int_op_portal_event_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
     int_op_portal_event_local,
-    cityHash64(chain, block_number)
+    cityHash64(block_number)
 );
 
 CREATE TABLE int_op_withdrawal_proof_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `chain` LowCardinality(String) COMMENT 'OP Stack chain of the portal, such as op_mainnet, base or unichain' CODEC(ZSTD(1)),
     `block_number` UInt32 COMMENT 'Block of the WithdrawalProven event' CODEC(DoubleDelta, ZSTD(1)),
     `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
@@ -76,32 +73,31 @@ CREATE TABLE int_op_withdrawal_proof_local ON CLUSTER '{cluster}' (
     `withdrawal_nonce` Nullable(UInt256) COMMENT 'Withdrawal nonce from the calldata, with its version in the top two bytes' CODEC(ZSTD(1)),
     `nonce_version` Nullable(UInt16) COMMENT 'Version in the top two bytes of the nonce: 1 for messages from L2ToL1MessagePasser' CODEC(ZSTD(1)),
     `withdrawal_value` Nullable(UInt256) COMMENT 'ETH value of the withdrawal in wei' CODEC(ZSTD(1)),
-    `withdrawal_gas_limit` Nullable(UInt64) COMMENT 'Gas limit of the withdrawal call' CODEC(ZSTD(1)),
+    `withdrawal_gas_limit` Nullable(UInt256) COMMENT 'Gas limit of the withdrawal call' CODEC(ZSTD(1)),
     `withdrawal_data_size` Nullable(UInt32) COMMENT 'Length of the withdrawal calldata in bytes' CODEC(ZSTD(1)),
     `withdrawal_data_selector` Nullable(String) COMMENT 'First four bytes of the withdrawal calldata, when it has them' CODEC(ZSTD(1)),
-    `dispute_game_factory` Nullable(String) COMMENT 'DisputeGameFactory the portal used at this block, null before fault proofs' CODEC(ZSTD(1)),
-    `dispute_game_index` Nullable(UInt64) COMMENT 'Index of the dispute game in that factory, null before fault proofs' CODEC(ZSTD(1)),
-    `l2_output_index` Nullable(UInt64) COMMENT 'L2OutputOracle index proven against, before fault proofs' CODEC(ZSTD(1))
+    `proof_index` Nullable(UInt64) COMMENT 'Second argument of the call: the dispute game index with fault proofs, the L2OutputOracle output index before' CODEC(ZSTD(1)),
+    `dispute_game_factory` Nullable(String) COMMENT 'DisputeGameFactory the portal looked the game up in, from the call trace' CODEC(ZSTD(1)),
+    `dispute_game_address` Nullable(String) COMMENT 'Dispute game the proof used, as gameAtIndex returned it to the portal' CODEC(ZSTD(1)),
+    `l2_output_oracle` Nullable(String) COMMENT 'L2OutputOracle the portal read the output from, for proofs before fault proofs' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
     `updated_date_time`
 ) PARTITION BY intDiv(block_number, 5000000)
-ORDER BY (chain, block_number, transaction_hash, log_index)
+ORDER BY (block_number, transaction_hash, log_index)
 COMMENT 'Every withdrawal proof on an OP Stack portal, with the withdrawal decoded from the call that proved it';
 
 CREATE TABLE int_op_withdrawal_proof ON CLUSTER '{cluster}' AS int_op_withdrawal_proof_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
     int_op_withdrawal_proof_local,
-    cityHash64(chain, block_number)
+    cityHash64(block_number)
 );
 
 CREATE TABLE int_op_dispute_game_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `chain` LowCardinality(String) COMMENT 'Chain of the factory, such as op_mainnet or base' CODEC(ZSTD(1)),
-    `shared_with` Array(LowCardinality(String)) COMMENT 'Other chains whose withdrawals the factory games secure' CODEC(ZSTD(1)),
-    `factory` String COMMENT 'DisputeGameFactory proxy, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `factory` String COMMENT 'DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists' CODEC(ZSTD(1)),
     `game_index` UInt64 COMMENT 'Position of the game in the factory, as gameAtIndex numbers it' CODEC(ZSTD(1)),
     `game_address` String COMMENT 'Dispute game proxy, lowercase 0x-prefixed' CODEC(ZSTD(1)),
     `game_type` UInt32 COMMENT 'Game type' CODEC(ZSTD(1)),
@@ -117,8 +113,9 @@ CREATE TABLE int_op_dispute_game_local ON CLUSTER '{cluster}' (
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
     `updated_date_time`
-) ORDER BY (factory, game_index)
-COMMENT 'Every dispute game created by an OP Stack DisputeGameFactory';
+) PARTITION BY intDiv(block_number, 5000000)
+ORDER BY (factory, block_number, log_index)
+COMMENT 'Every dispute game created by an OP Stack DisputeGameFactory on L1';
 
 CREATE TABLE int_op_dispute_game ON CLUSTER '{cluster}' AS int_op_dispute_game_local ENGINE = Distributed(
     '{cluster}',
@@ -156,7 +153,6 @@ CREATE TABLE int_op_dispute_game_event ON CLUSTER '{cluster}' AS int_op_dispute_
 
 CREATE TABLE int_op_deposit_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `chain` LowCardinality(String) COMMENT 'OP Stack chain of the portal, such as op_mainnet, base or unichain' CODEC(ZSTD(1)),
     `block_number` UInt32 COMMENT 'Block of the TransactionDeposited event' CODEC(DoubleDelta, ZSTD(1)),
     `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
@@ -176,26 +172,25 @@ CREATE TABLE int_op_deposit_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY intDiv(block_number, 5000000)
-ORDER BY (chain, block_number, transaction_hash, log_index)
-COMMENT 'Every deposit into an OP Stack chain through its portal';
+ORDER BY (block_number, transaction_hash, log_index)
+COMMENT 'Every deposit into an OP Stack chain through its portal on L1';
 
 CREATE TABLE int_op_deposit ON CLUSTER '{cluster}' AS int_op_deposit_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
     int_op_deposit_local,
-    cityHash64(chain, block_number)
+    cityHash64(block_number)
 );
 
 CREATE TABLE int_op_standard_bridge_transfer_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `chain` LowCardinality(String) COMMENT 'OP Stack chain of the bridge, such as op_mainnet, base or unichain' CODEC(ZSTD(1)),
     `direction` LowCardinality(String) COMMENT 'deposit for L1 to L2, withdrawal for L2 to L1' CODEC(ZSTD(1)),
     `block_number` UInt32 COMMENT 'Block of the event' CODEC(DoubleDelta, ZSTD(1)),
     `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'Transaction that emitted the event' CODEC(ZSTD(1)),
     `log_index` UInt32 COMMENT 'Position of the event in the block' CODEC(ZSTD(1)),
-    `bridge` String COMMENT 'L1StandardBridge proxy, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `bridge` String COMMENT 'L1StandardBridge proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the bridges it lists' CODEC(ZSTD(1)),
     `token_address` Nullable(String) COMMENT 'L1 token, or null for ETH' CODEC(ZSTD(1)),
     `l2_token_address` Nullable(String) COMMENT 'L2 token, or null for ETH' CODEC(ZSTD(1)),
     `amount` UInt256 COMMENT 'Amount in the token base unit, or wei for ETH' CODEC(ZSTD(1)),
@@ -206,14 +201,14 @@ CREATE TABLE int_op_standard_bridge_transfer_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY intDiv(block_number, 5000000)
-ORDER BY (chain, block_number, transaction_hash, log_index)
-COMMENT 'ETH and ERC-20 deposits and finalized withdrawals through OP Stack L1StandardBridges';
+ORDER BY (block_number, transaction_hash, log_index)
+COMMENT 'ETH and ERC-20 deposits and finalized withdrawals through every OP Stack L1StandardBridge on L1';
 
 CREATE TABLE int_op_standard_bridge_transfer ON CLUSTER '{cluster}' AS int_op_standard_bridge_transfer_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
     int_op_standard_bridge_transfer_local,
-    cityHash64(chain, block_number)
+    cityHash64(block_number)
 );
 
 CREATE TABLE fct_op_dispute_game_local ON CLUSTER '{cluster}' (
@@ -239,8 +234,8 @@ CREATE TABLE fct_op_dispute_game_local ON CLUSTER '{cluster}' (
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
     `updated_date_time`
-) ORDER BY (factory, game_index)
-COMMENT 'Current state of every OP Stack dispute game: one row per game';
+) ORDER BY (factory, game_address)
+COMMENT 'Current state of every dispute game of the OP Stack chains in dim_bridge_contract: one row per game';
 
 CREATE TABLE fct_op_dispute_game ON CLUSTER '{cluster}' AS fct_op_dispute_game_local ENGINE = Distributed(
     '{cluster}',
@@ -256,7 +251,7 @@ CREATE TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}' (
     `withdrawal_sender` Nullable(String) COMMENT 'L2 sender, from the latest proof' CODEC(ZSTD(1)),
     `withdrawal_target` Nullable(String) COMMENT 'L1 target, from the latest proof' CODEC(ZSTD(1)),
     `withdrawal_value` Nullable(UInt256) COMMENT 'ETH value in wei, from the latest decoded proof' CODEC(ZSTD(1)),
-    `withdrawal_gas_limit` Nullable(UInt64) COMMENT 'Gas limit, from the latest decoded proof' CODEC(ZSTD(1)),
+    `withdrawal_gas_limit` Nullable(UInt256) COMMENT 'Gas limit, from the latest decoded proof' CODEC(ZSTD(1)),
     `withdrawal_data_size` Nullable(UInt32) COMMENT 'Calldata length in bytes, from the latest decoded proof' CODEC(ZSTD(1)),
     `nonce_version` Nullable(UInt16) COMMENT 'Nonce version from the latest decoded proof: 1 for messages from L2ToL1MessagePasser' CODEC(ZSTD(1)),
     `hash_matches` Nullable(Bool) COMMENT 'Whether the latest decoded proof re-hashes to withdrawal_hash' CODEC(ZSTD(1)),
@@ -280,7 +275,7 @@ CREATE TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) ORDER BY (chain, withdrawal_hash)
-COMMENT 'Current state of every OP Stack withdrawal seen on L1: one row per withdrawal hash';
+COMMENT 'Current state of every withdrawal of the OP Stack chains in dim_bridge_contract seen on L1: one row per withdrawal hash';
 
 CREATE TABLE fct_op_withdrawal ON CLUSTER '{cluster}' AS fct_op_withdrawal_local ENGINE = Distributed(
     '{cluster}',

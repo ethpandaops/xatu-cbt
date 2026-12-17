@@ -1,0 +1,34 @@
+model: fct_op_dispute_game
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    - name: One row per game, named with its chain
+      sql: |
+        SELECT
+          COUNT(*) AS games,
+          COUNT(*) - uniqExact(factory, game_index) AS duplicates,
+          countIf(factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND (chain != 'op_mainnet' OR NOT has(shared_with, 'unichain'))) AS wrong_chain,
+          countIf(factory = '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e' AND chain != 'base') AS wrong_base_chain
+        FROM fct_op_dispute_game FINAL
+      assertions:
+        - {type: greater_than, column: games, value: 0}
+        - {type: equals, column: duplicates, value: 0}
+        - {type: equals, column: wrong_chain, value: 0}
+        - {type: equals, column: wrong_base_chain, value: 0}
+    # Read over RPC on 17 Dec: both games IN_PROGRESS with counter-claims
+    # (claimDataLen 6 and 2).
+    - name: Games 30 and 39 are in progress and have been countered
+      sql: |
+        SELECT
+          countIf(status = 'in_progress' AND move_count >= 1 AND resolved_block_number IS NULL) AS countered
+        FROM fct_op_dispute_game FINAL
+        WHERE game_address IN ('0xd92b573e96990a65c971616f0888da49657f3676', '0xa4a0a497409076d4f90d157f02de64208baa4a7d')
+      assertions:
+        - {type: equals, column: countered, value: 2}
+    - name: Resolved games have a resolution block and a final status
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_op_dispute_game FINAL
+        WHERE (status = 'in_progress') != (resolved_block_number IS NULL)
+          OR status NOT IN ('in_progress', 'challenger_wins', 'defender_wins')
+      assertions:
+        - {type: equals, column: bad_rows, value: 0}
