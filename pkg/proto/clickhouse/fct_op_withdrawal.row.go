@@ -42,6 +42,8 @@ type FctOpWithdrawalRow struct {
 	FinalizedDateTime *uint32 `ch:"finalized_date_time" json:"finalized_date_time"`
 	FinalizedTransactionHash *string `ch:"finalized_transaction_hash" json:"finalized_transaction_hash"`
 	FinalizedProofSubmitter *string `ch:"finalized_proof_submitter" json:"finalized_proof_submitter"`
+	L2Sent *bool `ch:"l2_sent" json:"l2_sent"`
+	L2SentConfirmedFalse bool `ch:"l2_sent_confirmed_false" json:"l2_sent_confirmed_false"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -127,5 +129,9 @@ func (r *FctOpWithdrawalRow) ToProto() *FctOpWithdrawal {
 	if r.FinalizedProofSubmitter != nil {
 		p.FinalizedProofSubmitter = wrapperspb.String(*r.FinalizedProofSubmitter)
 	}
+	if r.L2Sent != nil {
+		p.L2Sent = wrapperspb.Bool(*r.L2Sent)
+	}
+	p.L2SentConfirmedFalse = r.L2SentConfirmedFalse
 	return p
 }
