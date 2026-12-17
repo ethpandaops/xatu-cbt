@@ -20,13 +20,15 @@ dependencies:
   - "{{transformation}}.dim_bridge_contract"
 ---
 -- dim_bridge_contract is a scheduled model, so CBT does not wait for it. A range processed before it has run would
--- miss every contract for good, so this first statement fails the task, and CBT retries it, until it has.
+-- miss every contract for good, so this first statement fails the task, and CBT retries it, until it has. The registry
+-- lists mainnet contracts only, so other networks run with no rows.
 SELECT throwIf(
     (
         SELECT count()
         FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
         WHERE holds_eth OR holds_tokens
-    ) = 0,
+    ) = 0
+        AND '{{ .env.NETWORK }}' = 'mainnet',
     'dim_bridge_contract has no contracts holding bridged funds yet, waiting for it to run'
 );
 
@@ -106,7 +108,7 @@ WITH
             b.day AS day,
             d.address AS address,
             '' AS token_address,
-            CAST(argMax(toInt256(d.after_value), (d.block_number, d.transaction_index, d.internal_index)) AS Nullable(Int256)) AS closing,
+            CAST(argMax(toInt256(d.after_value), (d.block_number, d.transaction_index, d.last_internal_index)) AS Nullable(Int256)) AS closing,
             toInt256(0) AS net,
             sum(if(d.after_value > d.before_value, toUInt256(d.after_value - d.before_value), toUInt256(0))) AS inflow,
             sum(if(d.before_value > d.after_value, toUInt256(d.before_value - d.after_value), toUInt256(0))) AS outflow,
@@ -115,10 +117,10 @@ WITH
             SELECT
                 block_number,
                 transaction_index,
-                max(internal_index) AS internal_index,
+                max(internal_index) AS last_internal_index,
                 address,
-                any(from_value) AS before_value,
-                any(to_value) AS after_value
+                argMin(from_value, internal_index) AS before_value,
+                argMax(to_value, internal_index) AS after_value
             FROM {{ index .dep "{{external}}" "canonical_execution_balance_diffs" "helpers" "from" }}
             WHERE block_number BETWEEN (SELECT min(block_number) FROM day_blocks) AND (SELECT max(block_number) FROM day_blocks)
                 AND meta_network_name = '{{ .env.NETWORK }}'
@@ -132,24 +134,26 @@ WITH
         SELECT
             b.day AS day,
             t.holder AS address,
-            t.erc20 AS token_address,
+            t.token AS token_address,
             CAST(NULL AS Nullable(Int256)) AS closing,
             toInt256(sum(t.amount_in)) - toInt256(sum(t.amount_out)) AS net,
             sum(t.amount_in) AS inflow,
             sum(t.amount_out) AS outflow,
             toUInt32(count()) AS change_count
         FROM (
-            SELECT block_number, erc20, holder, amount_in, amount_out
+            SELECT block_number, token, holder, amount_in, amount_out
             FROM (
                 SELECT
                     block_number,
-                    any(erc20) AS erc20,
+                    any(erc20) AS token,
                     any(from_address) AS sender,
                     any(to_address) AS recipient,
                     any(value) AS amount
                 FROM {{ index .dep "{{external}}" "canonical_execution_erc20_transfers" "helpers" "from" }}
                 WHERE block_number BETWEEN (SELECT min(block_number) FROM day_blocks) AND (SELECT max(block_number) FROM day_blocks)
                     AND meta_network_name = '{{ .env.NETWORK }}'
+                    -- EIP-7708 ETH transfer logs come from the system address and share the ERC20 Transfer signature.
+                    AND erc20 != '0xfffffffffffffffffffffffffffffffffffffffe'
                     AND (
                         to_address GLOBAL IN (SELECT address FROM contracts WHERE tracks_tokens)
                         OR from_address GLOBAL IN (SELECT address FROM contracts WHERE tracks_tokens)

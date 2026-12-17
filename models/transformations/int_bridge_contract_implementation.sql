@@ -23,9 +23,11 @@ dependencies:
 -- their L1StandardBridge behind a ChugSplash proxy, which uses the same slots but emits no event when upgraded.
 -- https://eips.ethereum.org/EIPS/eip-1967
 -- dim_bridge_contract is a scheduled model, so CBT does not wait for it. A range processed before it has run would
--- miss every contract for good, so this first statement fails the task, and CBT retries it, until it has.
+-- miss every contract for good, so this first statement fails the task, and CBT retries it, until it has. The registry
+-- lists mainnet contracts only, so other networks run with no rows.
 SELECT throwIf(
-    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL) = 0,
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL) = 0
+        AND '{{ .env.NETWORK }}' = 'mainnet',
     'dim_bridge_contract is empty, waiting for it to run'
 );
 
