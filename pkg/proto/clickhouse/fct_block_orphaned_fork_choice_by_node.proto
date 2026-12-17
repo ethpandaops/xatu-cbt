@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// One row per orphaned block per beacon node whose fork choice held its branch next to the block that won, with both blocks' fork choice weights as the node reported them. From the fork choice dumps of the sentries that poll fork choice, for losing branches that start within 64 slots of their parent. A block whose branch lost at two parent blocks has a row for each
+message FctBlockOrphanedForkChoiceByNode {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The slot number of the orphaned block
+  uint32 slot = 12;
+  // The wall clock time when the slot of the orphaned block started
+  uint32 slot_start_date_time = 13;
+  // The epoch number containing the slot
+  uint32 epoch = 14;
+  // The wall clock time when the epoch started
+  uint32 epoch_start_date_time = 15;
+  // Root of a block on a branch that lost to winning_block_root in the node's fork choice. Every block of the losing branch has a row
+  string orphaned_block_root = 16;
+  // Root of the losing branch's first block after fork_block_root, the block orphaned_weight belongs to. Equal to orphaned_block_root unless the orphaned block's parent is orphaned too
+  string orphaned_branch_block_root = 17;
+  // The slot number of orphaned_branch_block_root
+  uint32 orphaned_branch_slot = 18;
+  // Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included
+  uint64 orphaned_weight = 19;
+  // Root of the child of fork_block_root that won: the one on most nodes' heaviest chains in their last dump up to 97 slots after fork_block_root
+  string winning_block_root = 20;
+  // The slot number of winning_block_root
+  uint32 winning_slot = 21;
+  // Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included
+  uint64 winning_weight = 22;
+  // The slot number of fork_block_root
+  uint32 fork_slot = 23;
+  // Root of the parent of orphaned_branch_block_root and winning_block_root, the last block the losing branch and the winning chain share
+  string fork_block_root = 24;
+  // Name of the sentry whose beacon node's fork choice held both blocks
+  string meta_client_name = 25;
+  // Consensus client of the beacon node, empty for history backfilled from Forky that does not name it
+  string meta_consensus_implementation = 26;
+  // Consensus client version of the beacon node in its last dump of the contest, empty when the dump does not name it
+  string meta_consensus_version = 27;
+  // Whether the node's client is known to include proposer boost in the fork choice weights it reports, a property of the client rather than of this dump. True for prysm, tysm, nimbus and lodestar. False for lighthouse and grandine, which leave the boost out, for teku, which leaves it out at times even where this dump's weights include it, for other clients and for an empty meta_consensus_implementation. Without the boost, a block in its own slot can show far less weight than the node gives it, down to 0
+  bool proposer_boost_included = 28;
+  // Whether a chain reorg event of the node within 97 slots of fork_block_root took its head off the losing branch, and the node's heaviest chain 97 slots after fork_block_root ran through winning_block_root
+  bool moved = 29;
+  // Wall clock slot of the dump the weights come from: the last dump in the slot of the newer of orphaned_branch_block_root and winning_block_root that held both, else the first dump after that slot that did
+  uint32 fork_choice_slot = 30;
+  // When the sentry requested the dump of fork_choice_slot from its beacon node
+  int64 fork_choice_date_time = 31;
+}
+
+// Request for listing fct_block_orphaned_fork_choice_by_node records
+message ListFctBlockOrphanedForkChoiceByNodeRequest {
+  // Filter by slot_start_date_time - The wall clock time when the slot of the orphaned block started (PRIMARY KEY - required unless using alternatives: slot)
+  UInt32Filter slot_start_date_time = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by orphaned_block_root - Root of a block on a branch that lost to winning_block_root in the node's fork choice. Every block of the losing branch has a row (ORDER BY column 2 - optional)
+  StringFilter orphaned_block_root = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by meta_client_name - Name of the sentry whose beacon node's fork choice held both blocks (ORDER BY column 3 - optional)
+  StringFilter meta_client_name = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by fork_block_root - Root of the parent of orphaned_branch_block_root and winning_block_root, the last block the losing branch and the winning chain share (ORDER BY column 4 - optional)
+  StringFilter fork_block_root = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by slot - The slot number of the orphaned block (PROJECTION: p_by_slot - alternative to slot_start_date_time)
+  UInt32Filter slot = 6 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_slot", (clickhouse.v1.projection_alternative_for) = "slot_start_date_time", (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by epoch - The epoch number containing the slot (optional)
+  UInt32Filter epoch = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
+  UInt32Filter epoch_start_date_time = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by orphaned_branch_block_root - Root of the losing branch's first block after fork_block_root, the block orphaned_weight belongs to. Equal to orphaned_block_root unless the orphaned block's parent is orphaned too (optional)
+  StringFilter orphaned_branch_block_root = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by orphaned_branch_slot - The slot number of orphaned_branch_block_root (optional)
+  UInt32Filter orphaned_branch_slot = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by orphaned_weight - Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included (optional)
+  UInt64Filter orphaned_weight = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by winning_block_root - Root of the child of fork_block_root that won: the one on most nodes' heaviest chains in their last dump up to 97 slots after fork_block_root (optional)
+  StringFilter winning_block_root = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by winning_slot - The slot number of winning_block_root (optional)
+  UInt32Filter winning_slot = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by winning_weight - Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included (optional)
+  UInt64Filter winning_weight = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by fork_slot - The slot number of fork_block_root (optional)
+  UInt32Filter fork_slot = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by meta_consensus_implementation - Consensus client of the beacon node, empty for history backfilled from Forky that does not name it (optional)
+  StringFilter meta_consensus_implementation = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by meta_consensus_version - Consensus client version of the beacon node in its last dump of the contest, empty when the dump does not name it (optional)
+  StringFilter meta_consensus_version = 17 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by proposer_boost_included - Whether the node's client is known to include proposer boost in the fork choice weights it reports, a property of the client rather than of this dump. True for prysm, tysm, nimbus and lodestar. False for lighthouse and grandine, which leave the boost out, for teku, which leaves it out at times even where this dump's weights include it, for other clients and for an empty meta_consensus_implementation. Without the boost, a block in its own slot can show far less weight than the node gives it, down to 0 (optional)
+  BoolFilter proposer_boost_included = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by moved - Whether a chain reorg event of the node within 97 slots of fork_block_root took its head off the losing branch, and the node's heaviest chain 97 slots after fork_block_root ran through winning_block_root (optional)
+  BoolFilter moved = 19 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by fork_choice_slot - Wall clock slot of the dump the weights come from: the last dump in the slot of the newer of orphaned_branch_block_root and winning_block_root that held both, else the first dump after that slot that did (optional)
+  UInt32Filter fork_choice_slot = 20 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by fork_choice_date_time - When the sentry requested the dump of fork_choice_slot from its beacon node (optional)
+  Int64Filter fork_choice_date_time = 21 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_block_orphaned_fork_choice_by_node to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctBlockOrphanedForkChoiceByNode` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_block_orphaned_fork_choice_by_node records
+message ListFctBlockOrphanedForkChoiceByNodeResponse {
+  // The list of fct_block_orphaned_fork_choice_by_node.
+  repeated FctBlockOrphanedForkChoiceByNode fct_block_orphaned_fork_choice_by_node = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_block_orphaned_fork_choice_by_node record by primary key
+message GetFctBlockOrphanedForkChoiceByNodeRequest {
+  // The wall clock time when the slot of the orphaned block started
+  uint32 slot_start_date_time = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_block_orphaned_fork_choice_by_node record
+message GetFctBlockOrphanedForkChoiceByNodeResponse {
+  FctBlockOrphanedForkChoiceByNode item = 1;
+}
+
+// Query fct_block_orphaned_fork_choice_by_node data
+service FctBlockOrphanedForkChoiceByNodeService {
+  // List records | One row per orphaned block per beacon node whose fork choice held its branch next to the block that won, with both blocks' fork choice weights as the node reported them. From the fork choice dumps of the sentries that poll fork choice, for losing branches that start within 64 slots of their parent. A block whose branch lost at two parent blocks has a row for each
+  rpc List(ListFctBlockOrphanedForkChoiceByNodeRequest) returns (ListFctBlockOrphanedForkChoiceByNodeResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_block_orphaned_fork_choice_by_node"
+    };
+  }
+  // Get record | Retrieve a single record by slot_start_date_time
+  rpc Get(GetFctBlockOrphanedForkChoiceByNodeRequest) returns (GetFctBlockOrphanedForkChoiceByNodeResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_block_orphaned_fork_choice_by_node/{slot_start_date_time}"
+    };
+  }
+}
