@@ -40,7 +40,17 @@ WITH
             validator_index,
             argMax(allocator_method, from_epoch) AS allocator_method,
             argMax(operator_method, from_epoch) AS operator_method
-        FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }} FINAL
+        FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
+        -- The same Stakalytics load dim_validator_attribution reads: the latest every shard has fully received.
+        WHERE updated_date_time = (
+            SELECT max(updated_date_time)
+            FROM (
+                SELECT updated_date_time, count() AS rows, any(load_rows) AS expected
+                FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
+                GROUP BY updated_date_time
+            )
+            WHERE rows = expected
+        )
         GROUP BY validator_index
     ),
     statuses AS (
