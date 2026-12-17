@@ -49,3 +49,20 @@ models:
         schedules:
           forwardfill: "@every 90s"
           backfill: "@every 90s"
+    # fct_attestation_vote_correctness_by_validator only checks that the head has a slot past the end of its range, so
+    # the head reads each fixture in one interval: split in two, the validator model could read the earlier half before
+    # the head backfills it.
+    int_beacon_committee_head:
+      config:
+        interval:
+          max: 3600
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_attestation_attested_head:
+      config:
+        interval:
+          max: 3600
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
