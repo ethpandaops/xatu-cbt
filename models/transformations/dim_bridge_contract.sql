@@ -124,7 +124,44 @@ FROM values(
     ('base', 'op_stack', 'proxy_admin', '0x0475cbcaebd9ce8afa5025828d5b98dfb67e059e', 17482143, NULL, false, false, [], 'ProxyAdmin'),
     ('base', 'op_stack', 'proxy_admin_owner', '0x7bb41c3008b3f03fe483b28b8db90e19cf07595c', 17872326, NULL, false, false, [], 'ProxyAdmin owner Safe'),
     ('base', 'op_stack', 'address_manager', '0x8efb6b5c4767b09dc9aa6af4eaa89f749522bae2', 17482143, NULL, false, false, [], 'AddressManager'),
-    ('base', 'op_stack', 'superchain_config', '0xb535ff7f118260a952ce65e7ff41b1743de8ee6c', 24578433, NULL, false, false, [], 'SuperchainConfig')
+    ('base', 'op_stack', 'superchain_config', '0xb535ff7f118260a952ce65e7ff41b1743de8ee6c', 24578433, NULL, false, false, [], 'SuperchainConfig'),
+    -- Lighter. The rollup contract holds every asset, and took ETH once ETH became an
+    -- asset. Batch proofs go to the verifier proxy, whose implementation upgrades replace.
+    ('lighter', 'lighter', 'rollup', '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7', 21642011, 23939551, false, true, [], 'ZkLighter'),
+    ('lighter', 'lighter', 'rollup', '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7', 23939552, NULL, true, true, [], 'ZkLighter'),
+    ('lighter', 'lighter', 'verifier', '0xac3ce44b6ff4e402858c99d5699ff63131572baa', 21642011, NULL, false, false, [], 'ZkLighterVerifier'),
+    ('lighter', 'lighter', 'governance', '0xa464da0b43f80ee3ffc4795cbbfc78472b5c81a1', 21642011, NULL, false, false, [], 'Governance'),
+    ('lighter', 'lighter', 'upgrade_gatekeeper', '0x94da8a995d0d82ef0fe7e509c6d76c22603b6f67', 21642011, NULL, false, false, [], 'UpgradeGatekeeper'),
+    -- Validity rollups, and the routers and gateways their proof checks go through.
+    -- Each router or gateway picks the verifier for a proof, and the verifiers behind
+    -- them are replaced often (Linea's about monthly), so they are not listed here.
+    -- Custody of these rollups is not checked yet.
+    ('zksync_era', 'zk_stack', 'rollup', '0x32400084c286cf3e17e7b677ea9583e60a000324', 16621828, NULL, false, false, [], 'Diamond proxy'),
+    ('zk_stack', 'zk_stack', 'verifier', '0x5d5d33b16d9e79d9d9b8196ec760e70a31a44711', 26129571, NULL, false, false, ['zksync_era'], 'DualVerifier (router)'),
+    ('linea', 'linea', 'rollup', '0xd19d4b5d358258f05d7b411e21a1460d11b0876f', 17677070, NULL, false, false, [], 'LineaRollup'),
+    ('scroll', 'scroll', 'rollup', '0xa13baf47339d63b743e7da8741db5456dac1e556', 18306934, NULL, false, false, [], 'ScrollChain'),
+    ('scroll', 'scroll', 'verifier', '0x4cea3e866e7c57fd75cb0ca3e9f5f1151d4ead3f', 20460107, NULL, false, false, [], 'MultipleVersionRollupVerifier (router)'),
+    ('starknet', 'starknet', 'rollup', '0xc662c410c0ecf747543f5ba90660f6abebd9c8c4', 13620297, NULL, false, false, [], 'Starknet core'),
+    ('agglayer', 'agglayer', 'rollup_manager', '0x5132a183e9f3cb7c848b0aac5ae0c4f0491b7ab2', 16896721, NULL, false, false, [], 'PolygonRollupManager'),
+    ('agglayer', 'agglayer', 'verifier', '0x046bb8bb98db4cecbb2929542686b74b516274b3', 22717971, NULL, false, false, [], 'SP1 verifier route (proxy)'),
+    ('sp1', 'sp1', 'verifier', '0x3b6041173b80e77f038f3f2c0f9744f04837185e', 20233410, NULL, false, false, [], 'SP1VerifierGateway (PLONK)'),
+    -- LayerZero v2. The endpoint registered its message libraries in these
+    -- blocks. USDT0's OFTAdapter and the Stargate pools hold what they lock, ETH
+    -- in the native pool and a token in the others. The pools send through the
+    -- shared TokenMessaging app and also emit OFT events with no packet in the
+    -- transaction, for bus rides and retries.
+    ('layerzero', 'layerzero_v2', 'endpoint', '0x1a44076050125825900e736c501f859c50fe728c', 19093715, NULL, false, false, [], 'EndpointV2'),
+    ('layerzero', 'layerzero_v2', 'send_library', '0xbb2ea70c9e858123480642cf96acbcce1372dce1', 19094111, NULL, false, false, [], 'SendUln302'),
+    ('layerzero', 'layerzero_v2', 'receive_library', '0xc02ab410f0734efa3f14628780e6e695156024c2', 19094111, NULL, false, false, [], 'ReceiveUln302'),
+    ('layerzero', 'layerzero_v2', 'read_library', '0x74f55bc2a79a27a0bf1d1a35db5d0fc36b9fdb9d', 21096360, NULL, false, false, [], 'ReadLib1002'),
+    ('layerzero', 'layerzero_v2', 'oft_adapter', '0x6c96de32cea08842dcc4058c14d3aaad7fa41dee', 21580781, NULL, false, true, [], 'USDT0 OFTAdapter'),
+    ('layerzero', 'stargate_v2', 'token_messaging', '0x6d6620efa72948c5f68a3c8646d58c00d3f4a980', 19963232, NULL, false, false, [], 'Stargate TokenMessaging'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x77b2043768d28e9c9ab44e1abfc95944bce57931', 19963227, NULL, true, false, [], 'StargatePoolNative (ETH)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x268ca24daeff1fac2ed883c598200ccbb79e931d', 19963228, NULL, false, true, [], 'StargatePool (mETH)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0xcdafb1b2db43f366e48e6f614b8dccbfeefeecd3', 19963229, NULL, false, true, [], 'StargatePool (METIS)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0xc026395860db2d07ee33e05fe50ed7bd583189c7', 19963230, NULL, false, true, [], 'StargatePool (USDC)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x933597a323eb81cae705c5bc29985172fd5a3973', 19963231, NULL, false, true, [], 'StargatePool (USDT)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x783129e4d7ba0af0c896c239e57c06df379aae8c', 23229076, NULL, false, true, [], 'StargatePool (EURC)')
 )
 WHERE '{{ .env.NETWORK }}' = 'mainnet';
 
