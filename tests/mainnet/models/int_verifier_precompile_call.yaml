@@ -1,0 +1,70 @@
+model: int_verifier_precompile_call
+network: mainnet
+external_data:
+    # Blocks 24,546,620 to 24,546,625: five transactions call a verifier. Expected values below come from geth's
+    # callTracer for the same transactions (debug_traceTransaction), with each call attributed to its execution
+    # context as callTracer's from address does.
+    canonical_execution_traces:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_traces.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction_structlog_agg:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_transaction_structlog_agg.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Verifier calls, precompile calls and precompile gas match callTracer
+      sql: |
+        SELECT
+          count() AS rows,
+          uniqExact(transaction_hash) AS transactions,
+          sum(arraySum(precompile_call_counts)) AS precompile_calls,
+          sum(arraySum(precompile_gas)) AS total_precompile_gas,
+          sum(cityHash64(transaction_hash, call_frame_id, verifier_address, caller_address) % 1000000) AS checksum
+        FROM int_verifier_precompile_call FINAL
+      expected:
+        rows: 5
+        transactions: 5
+        precompile_calls: 69
+        total_precompile_gas: 737936
+        checksum: 2878676
+    # Lighter's contract calls its verifier proxy, which DELEGATECALLs the implementation that calls the
+    # precompiles, SHA-256 and modexp among them.
+    - name: A verifier behind a proxy is the proxy, with its implementation as code and every precompile it calls
+      sql: |
+        SELECT call_frame_id, verifier_code_address, caller_addresses, precompile_addresses, precompile_call_counts, precompile_gas, gas
+        FROM int_verifier_precompile_call FINAL
+        WHERE verifier_address = '0xac3ce44b6ff4e402858c99d5699ff63131572baa'
+      expected:
+        call_frame_id: 4
+        verifier_code_address: '0xa271df8660a318f155a31e64d0529ed85c2d1616'
+        caller_addresses: ['0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7']
+        precompile_addresses: ['0x0000000000000000000000000000000000000002', '0x0000000000000000000000000000000000000005', '0x0000000000000000000000000000000000000006', '0x0000000000000000000000000000000000000007', '0x0000000000000000000000000000000000000008']
+        precompile_call_counts: [9, 6, 21, 21, 1]
+        precompile_gas: [1560, 13644, 3150, 126000, 113000]
+        gas: 283096
+    # 0x50ac... calls SHA-256 itself, then STATICCALLs itself and calls the pairing from the inner frame.
+    - name: A verifier calling itself again is one call from the outer frame, below the gateway that called it
+      sql: |
+        SELECT count() AS rows, any(call_frame_id) AS call_frame_id, any(caller_addresses) AS caller_addresses, any(precompile_addresses) AS precompile_addresses, any(precompile_call_counts) AS precompile_call_counts, any(gas) AS gas
+        FROM int_verifier_precompile_call FINAL
+        WHERE transaction_hash = '0xd8bd899ec0853a40bd2f81d34c2819d31673c7752c38f422743111405af9d3c1'
+      expected:
+        rows: 1
+        call_frame_id: 3
+        caller_addresses: ['0x397a5f7f3dbd538f23de225b51f532c34448da9b', '0x5ad5bc4b18f7c173dce17a57682cb0dc8788951f']
+        precompile_addresses: ['0x0000000000000000000000000000000000000002', '0x0000000000000000000000000000000000000006', '0x0000000000000000000000000000000000000007', '0x0000000000000000000000000000000000000008']
+        precompile_call_counts: [1, 2, 2, 1]
+        gas: 203722
+    - name: A verifier the transaction called directly has no caller
+      sql: |
+        SELECT count() AS rows, groupUniqArray(call_frame_id) AS call_frame_ids, groupUniqArray(caller_address) AS callers, groupUniqArray(length(caller_addresses)) AS caller_path_lengths, groupUniqArray(verifier_code_address) AS code_addresses
+        FROM int_verifier_precompile_call FINAL
+        WHERE verifier_address = '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7'
+      expected:
+        rows: 2
+        call_frame_ids: [0]
+        callers: ['']
+        caller_path_lengths: [0]
+        code_addresses: ['0xdc2877f6c162991b47fc5f7cc50f85c084b9b408']
