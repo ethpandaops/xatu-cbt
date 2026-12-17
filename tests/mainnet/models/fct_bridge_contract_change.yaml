@@ -1,0 +1,80 @@
+model: fct_bridge_contract_change
+network: mainnet
+# Blocks 26,629,000 to 26,629,999 on 14 Dec 2026: OP Mainnet and Unichain upgraded at 26,629,073, emitting many
+# Upgraded events per proxy, and moved onto shared contracts at 26,629,193. Expected values come from the same
+# blocks in the raw logs and storage diffs.
+external_data:
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_block/1000/26629000.parquet
+        network_column: meta_network_name
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_logs/1000/26629000.parquet
+        network_column: meta_network_name
+    canonical_execution_storage_diffs:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_storage_diffs/1000/26629000.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every change in the window, by source and type
+      sql: |
+        SELECT
+          countIf(source = 'int_bridge_contract_change') AS events,
+          countIf(source = 'int_bridge_contract_implementation' AND change_type = 'upgrade') AS upgrades,
+          countIf(source = 'int_bridge_contract_implementation' AND change_type = 'admin') AS admin_changes,
+          countIf(change_type = 'owner') AS owner,
+          countIf(change_type = 'custody') AS custody,
+          countIf(change_type = 'initialize') AS initialize,
+          countIf(chain = '' OR label = '') AS unlabelled
+        FROM fct_bridge_contract_change FINAL
+      expected:
+        events: 155
+        upgrades: 13
+        admin_changes: 3
+        owner: 14
+        custody: 14
+        initialize: 24
+        unlabelled: 0
+    - name: The 26,629,073 upgrade keeps one row per proxy
+      sql: |
+        SELECT
+          count() AS rows,
+          uniqExact(address) AS proxies
+        FROM fct_bridge_contract_change FINAL
+        WHERE block_number = 26629073 AND event_name = 'implementation_slot_set'
+      expected:
+        rows: 10
+        proxies: 10
+    - name: The OP L1StandardBridge upgrade names its old and new implementation
+      sql: |
+        SELECT chain, protocol, label, role, change_type, previous_value, new_value
+        FROM fct_bridge_contract_change FINAL
+        WHERE address = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1' AND event_name = 'implementation_slot_set'
+      expected:
+        chain: op_mainnet
+        protocol: op_stack
+        label: L1StandardBridge
+        role: l1_standard_bridge
+        change_type: upgrade
+        previous_value: "0xb37a11aadf167b2f0b8dd85372de4bc66cd4a891"
+        new_value: "0x6689ae0ce25899a9a5ef22ddd453d56edabba36e"
+    - name: The shared dispute game factory's owner changes carry its registry label
+      sql: |
+        SELECT
+          count() AS transfers,
+          any(label) AS label,
+          toString(any(shared_with)) AS shared_with,
+          argMax(new_value, log_index) AS last_owner
+        FROM fct_bridge_contract_change FINAL
+        WHERE address = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND change_type = 'owner'
+      expected:
+        transfers: 2
+        label: DisputeGameFactory (shared)
+        shared_with: "['unichain']"
+        last_owner: "0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a"
+    - name: The OP portal's proof maturity delay is set to 7 days
+      sql: |
+        SELECT change_type, new_value
+        FROM fct_bridge_contract_change FINAL
+        WHERE address = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND event_name = 'proof_maturity_delay_seconds_set'
+      expected:
+        change_type: config
+        new_value: "604800"

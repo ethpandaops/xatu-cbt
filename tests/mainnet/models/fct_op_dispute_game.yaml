@@ -1,0 +1,53 @@
+model: fct_op_dispute_game
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    - name: One row per game, named with its chain
+      sql: |
+        SELECT
+          COUNT(*) AS games,
+          COUNT(*) - uniqExact(factory, game_index) AS duplicates,
+          countIf(factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND (chain != 'op_mainnet' OR NOT has(shared_with, 'unichain'))) AS wrong_chain,
+          countIf(factory = '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e' AND chain != 'base') AS wrong_base_chain
+        FROM fct_op_dispute_game FINAL
+      assertions:
+        - {type: greater_than, column: games, value: 0}
+        - {type: equals, column: duplicates, value: 0}
+        - {type: equals, column: wrong_chain, value: 0}
+        - {type: equals, column: wrong_base_chain, value: 0}
+    # Read over RPC on 17 Dec: both games IN_PROGRESS with counter-claims
+    # (claimDataLen 6 and 2).
+    - name: Games 30 and 39 are in progress and have been countered
+      sql: |
+        SELECT
+          countIf(status = 'in_progress' AND move_count >= 1 AND resolved_block_number IS NULL) AS countered
+        FROM fct_op_dispute_game FINAL
+        WHERE game_address IN ('0xd92b573e96990a65c971616f0888da49657f3676', '0xa4a0a497409076d4f90d157f02de64208baa4a7d')
+      assertions:
+        - {type: equals, column: countered, value: 2}
+    - name: Resolved games have a resolution block and a final status
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM fct_op_dispute_game FINAL
+        WHERE (status = 'in_progress') != (resolved_block_number IS NULL)
+          OR status NOT IN ('in_progress', 'challenger_wins', 'defender_wins')
+      assertions:
+        - {type: equals, column: bad_rows, value: 0}
+    # The shared factory was created inside the window, so its indices are
+    # complete. gameAtIndex(30) and gameAtIndex(39) on the factory, read over RPC,
+    # return these games, with l2SequenceNumber() 1797361651 and 1796040001.
+    - name: Shared factory games are numbered as gameAtIndex numbers them
+      sql: |
+        SELECT
+          countIf(game_index = 30 AND game_address = '0xd92b573e96990a65c971616f0888da49657f3676' AND l2_sequence_number = 1797361651) AS game_30,
+          countIf(game_index = 39 AND game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d' AND l2_sequence_number = 1796040001) AS game_39,
+          countIf(game_index = 0 AND game_address = '0xdd352fe84c825ce4e255273ee3903c506099af6d') AS game_0,
+          max(game_index) + 1 = COUNT(*) AS contiguous,
+          countIf(game_type != 9) AS other_types
+        FROM fct_op_dispute_game FINAL
+        WHERE factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536'
+      assertions:
+        - {type: equals, column: game_30, value: 1}
+        - {type: equals, column: game_39, value: 1}
+        - {type: equals, column: game_0, value: 1}
+        - {type: equals, column: contiguous, value: 1}
+        - {type: equals, column: other_types, value: 0}

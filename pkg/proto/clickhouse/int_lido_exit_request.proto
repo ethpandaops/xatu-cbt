@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Validator exits Lido requested through its validators exit bus oracle, one row per ValidatorExitRequest event. A validator can be requested more than once
+
+message IntLidoExitRequest {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Lido staking router module ID of the validator
+  uint32 staking_module_id = 12;
+  // Node operator ID within the module
+  uint64 node_operator_id = 13;
+  // Beacon chain index of the validator Lido asked to exit
+  uint32 validator_index = 14;
+  // Validator public key, lowercase 0x-prefixed
+  string pubkey = 15;
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 16;
+  // Wall clock time of the block the event was emitted in
+  uint32 event_date_time = 17;
+  // Execution transaction hash that emitted the event
+  string transaction_hash = 18;
+  // Log index of the event within the block
+  uint32 log_index = 19;
+}
+
+// Request for listing int_lido_exit_request records
+message ListIntLidoExitRequestRequest {
+  // Filter by validator_index - Beacon chain index of the validator Lido asked to exit (PRIMARY KEY - required)
+  UInt32Filter validator_index = 1;
+
+  // Filter by event_block_number - Execution block number the event was emitted in (ORDER BY column 2 - optional)
+  UInt64Filter event_block_number = 2;
+
+  // Filter by log_index - Log index of the event within the block (ORDER BY column 3 - optional)
+  UInt32Filter log_index = 3;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4;
+  // Filter by staking_module_id - Lido staking router module ID of the validator (optional)
+  UInt32Filter staking_module_id = 5;
+  // Filter by node_operator_id - Node operator ID within the module (optional)
+  UInt64Filter node_operator_id = 6;
+  // Filter by pubkey - Validator public key, lowercase 0x-prefixed (optional)
+  StringFilter pubkey = 7;
+  // Filter by event_date_time - Wall clock time of the block the event was emitted in (optional)
+  UInt32Filter event_date_time = 8;
+  // Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
+  StringFilter transaction_hash = 9;
+
+  // The maximum number of int_lido_exit_request to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 10;
+  // A page token, received from a previous `ListIntLidoExitRequest` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 11;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 12;
+}
+
+// Response for listing int_lido_exit_request records
+message ListIntLidoExitRequestResponse {
+  // The list of int_lido_exit_request.
+  repeated IntLidoExitRequest int_lido_exit_request = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_lido_exit_request record by primary key
+message GetIntLidoExitRequestRequest {
+  // Beacon chain index of the validator Lido asked to exit
+  uint32 validator_index = 1; // Primary key (required)
+}
+
+// Response for getting a single int_lido_exit_request record
+message GetIntLidoExitRequestResponse {
+  IntLidoExitRequest item = 1;
+}
+
+// Query int_lido_exit_request data
+service IntLidoExitRequestService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListIntLidoExitRequestRequest) returns (ListIntLidoExitRequestResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLidoExitRequestRequest) returns (GetIntLidoExitRequestResponse);
+}

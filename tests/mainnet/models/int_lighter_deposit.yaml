@@ -1,0 +1,57 @@
+model: int_lighter_deposit
+network: mainnet
+dataset: lighter
+extra_models:
+    - int_lighter_priority_request
+assertions:
+    # Expected totals are the USDC transfers into the rollup contract and the ETH sent with calls to
+    # it, in the transactions that emitted each Deposit version, read from production ClickHouse.
+    - name: Deposits before the asset index are USDC in raw units
+      sql: |
+        SELECT
+          count() AS deposits,
+          countIf(asset_index = 3 AND token_address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' AND route_type IS NULL) AS usdc_deposits,
+          toString(sum(amount)) AS total_amount
+        FROM int_lighter_deposit FINAL
+        WHERE block_number < 23939552
+      expected:
+        deposits: 46
+        usdc_deposits: 46
+        total_amount: "36773269474"
+    - name: Asset deposits scale ticks to each token's units, with ETH as a null token
+      sql: |
+        SELECT
+          count() AS deposits,
+          toString(sumIf(amount, token_address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48')) AS usdc,
+          toString(sumIf(amount, token_address IS NULL)) AS eth,
+          countIf(token_address IS NULL AND asset_index != 1) AS null_token_not_eth
+        FROM int_lighter_deposit FINAL
+        WHERE block_number >= 23939552
+      expected:
+        deposits: 5610
+        usdc: "14005562591173"
+        eth: "320535354880000000000"
+        null_token_not_eth: 0
+    # Each deposit queues a priority request whose data packs (type, uint48 account, address to,
+    # uint16 asset, uint8 route, uint64 amount) since assets exist, and whose sender sent the funds.
+    - name: Asset deposits match the priority request queued with them field by field
+      sql: |
+        SELECT
+          count() AS deposits,
+          countIf(
+            r.sender != d.from_address
+            OR reinterpretAsUInt64(reverse(unhex(substring(r.pubdata, 5, 12)))) != d.account_index
+            OR concat('0x', substring(r.pubdata, 17, 40)) != d.to_address
+            OR reinterpretAsUInt16(reverse(unhex(substring(r.pubdata, 57, 4)))) != d.asset_index
+            OR reinterpretAsUInt8(unhex(substring(r.pubdata, 61, 2))) != d.route_type
+            OR reinterpretAsUInt64(reverse(unhex(substring(r.pubdata, 63, 16)))) != d.base_amount
+          ) AS mismatches
+        FROM int_lighter_deposit AS d FINAL
+        GLOBAL INNER JOIN int_lighter_priority_request AS r FINAL
+          ON r.block_number = d.block_number
+          AND r.transaction_hash = d.transaction_hash
+          AND r.log_index + 1 = d.log_index
+        WHERE d.block_number >= 23939552
+      expected:
+        deposits: 5610
+        mismatches: 0

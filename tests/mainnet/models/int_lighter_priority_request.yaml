@@ -1,0 +1,18 @@
+model: int_lighter_priority_request
+network: mainnet
+dataset: lighter
+assertions:
+    # The window holds every request queued in it, so their serial ids leave no gap.
+    - name: Every request is decoded, with consecutive serial ids and its type as the first byte of its data
+      sql: |
+        SELECT
+          count() AS requests,
+          max(serial_id) - min(serial_id) + 1 AS serial_span,
+          countIf(reinterpretAsUInt8(unhex(substring(pubdata, 3, 2))) != pubdata_type) AS type_mismatch,
+          countIf(expiration_date_time <= block_date_time) AS already_expired
+        FROM int_lighter_priority_request FINAL
+      expected:
+        requests: 5668
+        serial_span: 5668
+        type_mismatch: 0
+        already_expired: 0
