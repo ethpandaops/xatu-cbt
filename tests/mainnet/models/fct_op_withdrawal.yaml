@@ -79,3 +79,20 @@ assertions:
       assertions:
         - {type: equals, column: matching, value: 4}
         - {type: equals, column: unproven_with_game, value: 0}
+    # Counted from the fixture's raw logs outside ClickHouse: four OP Mainnet
+    # withdrawals were last proven before the migration at block 26,629,193 with
+    # the retired factory, and are still open. No withdrawal is past its window:
+    # OP Stack proofs need 7 days, and Base's games resolve after the window.
+    - name: Open withdrawals proven with a retired factory need a new proof
+      sql: |
+        SELECT
+          countIf(needs_reproof AND chain = 'op_mainnet') AS op_reproof,
+          countIf(needs_reproof AND chain != 'op_mainnet') AS other_reproof,
+          countIf(needs_reproof AND finalized) AS finalized_reproof,
+          countIf(open_past_window) AS past_window
+        FROM fct_op_withdrawal FINAL
+      assertions:
+        - {type: equals, column: op_reproof, value: 4}
+        - {type: equals, column: other_reproof, value: 0}
+        - {type: equals, column: finalized_reproof, value: 0}
+        - {type: equals, column: past_window, value: 0}

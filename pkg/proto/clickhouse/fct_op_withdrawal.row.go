@@ -44,6 +44,8 @@ type FctOpWithdrawalRow struct {
 	FinalizedProofSubmitter *string `ch:"finalized_proof_submitter" json:"finalized_proof_submitter"`
 	L2Sent *bool `ch:"l2_sent" json:"l2_sent"`
 	L2SentConfirmedFalse bool `ch:"l2_sent_confirmed_false" json:"l2_sent_confirmed_false"`
+	NeedsReproof bool `ch:"needs_reproof" json:"needs_reproof"`
+	OpenPastWindow bool `ch:"open_past_window" json:"open_past_window"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -133,5 +135,7 @@ func (r *FctOpWithdrawalRow) ToProto() *FctOpWithdrawal {
 		p.L2Sent = wrapperspb.Bool(*r.L2Sent)
 	}
 	p.L2SentConfirmedFalse = r.L2SentConfirmedFalse
+	p.NeedsReproof = r.NeedsReproof
+	p.OpenPastWindow = r.OpenPastWindow
 	return p
 }

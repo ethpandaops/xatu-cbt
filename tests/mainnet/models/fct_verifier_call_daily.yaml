@@ -1,0 +1,40 @@
+model: fct_verifier_call_daily
+network: mainnet
+external_data:
+    # The int_verifier_precompile_call fixture, blocks 24,546,620 to 24,546,625,
+    # with xatu's export of their blocks.
+    canonical_execution_traces:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_traces.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction_structlog_agg:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/int_transaction_resource_gas_canonical_execution_transaction_structlog_agg.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_block/1000/24546000.parquet
+        network_column: meta_network_name
+assertions:
+    # As int_verifier_precompile_call's own test finds them. Lighter's verifier
+    # proxy and its rollup are both in dim_bridge_contract.
+    - name: Calls roll up per day and verifier, named by the registry
+      sql: |
+        SELECT
+          count() AS rows,
+          uniqExact(day_start_date) AS days,
+          sum(call_count) AS calls,
+          countIf(verifier_address = '0xac3ce44b6ff4e402858c99d5699ff63131572baa' AND chain = 'lighter' AND label = 'ZkLighterVerifier'
+                  AND call_count = 1 AND gas = 283096 AND precompile_call_counts = [9, 6, 21, 21, 1]
+                  AND precompile_gas = [1560, 13644, 3150, 126000, 113000]) AS lighter_verifier,
+          countIf(verifier_address = '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7' AND chain = 'lighter' AND call_count = 2) AS lighter_rollup,
+          sum(arraySum(precompile_call_counts)) AS total_precompile_calls,
+          sum(arraySum(precompile_gas)) AS total_precompile_gas
+        FROM fct_verifier_call_daily FINAL
+      assertions:
+        - {type: equals, column: days, value: 1}
+        - {type: equals, column: calls, value: 5}
+        - {type: equals, column: lighter_verifier, value: 1}
+        - {type: equals, column: lighter_rollup, value: 1}
+        - {type: equals, column: total_precompile_calls, value: 69}
+        - {type: equals, column: total_precompile_gas, value: 737936}

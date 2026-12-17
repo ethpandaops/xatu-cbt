@@ -20,6 +20,14 @@ dependencies:
 -- one proven before the proofs were processed, still gets a row. Each run
 -- rewrites every withdrawal and deletes the rows of earlier runs, so later
 -- proofs, finalizations, game resolutions and registry changes are picked up.
+--
+-- needs_reproof and open_past_window describe open withdrawals by their latest
+-- proof. A proof made with a factory or L2OutputOracle the chain has stopped
+-- using must be made again. Otherwise the withdrawal could have been finalized
+-- once the proof is past the chain's proof maturity delay and its game resolved
+-- for the defender at least the dispute game finality delay ago. The delays are
+-- the portals' current values: 7 days and 3.5 days on OP Mainnet and Unichain,
+-- 1 day and none on Base. fct_bridge_withdrawal_daily counts both the same way.
 -- dim_bridge_contract is scheduled, so it gives this model no ordering. Until its
 -- first run has loaded the OP Stack contracts, this first statement fails the
 -- run on mainnet, and the DELETE below never clears the table against an empty
@@ -59,10 +67,17 @@ proofs AS (
         argMax(block_date_time, (block_number, log_index)) AS last_proven_date_time,
         argMax(transaction_hash, (block_number, log_index)) AS last_proof_transaction_hash,
         -- argMax skips null values, and the latest proof may have no game.
-        argMax(tuple(dispute_game_address), (block_number, log_index)).1 AS dispute_game_address
+        argMax(tuple(dispute_game_address), (block_number, log_index)).1 AS dispute_game_address,
+        argMax(tuple(coalesce(dispute_game_factory, l2_output_oracle)), (block_number, log_index)).1 AS proof_source
     FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }} AS w FINAL
     GLOBAL INNER JOIN portals AS pt ON pt.address = w.portal
     GROUP BY chain, withdrawal_hash
+),
+current_sources AS (
+    -- Factories and L2OutputOracles each chain still uses.
+    SELECT DISTINCT arrayJoin(arrayConcat([chain], shared_with)) AS served_chain, address
+    FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+    WHERE role IN ('dispute_game_factory', 'l2_output_oracle') AND protocol = 'op_stack' AND end_block IS NULL
 ),
 submitter_games AS (
     -- The portal keeps each submitter's latest proof of a withdrawal.
@@ -104,7 +119,7 @@ checks AS (
     GROUP BY chain, withdrawal_hash
 ),
 games AS (
-    SELECT game_address, status, move_count
+    SELECT game_address, status, move_count, resolved_date_time
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
 )
 SELECT
@@ -137,7 +152,13 @@ SELECT
     f.finalized_transaction_hash AS finalized_transaction_hash,
     f.finalized_proof_submitter AS finalized_proof_submitter,
     c.l2_sent AS l2_sent,
-    ifNull(c.l2_sent_confirmed_false, false) AS l2_sent_confirmed_false
+    ifNull(c.l2_sent_confirmed_false, false) AS l2_sent_confirmed_false,
+    NOT finalized AND p.proof_source IS NOT NULL AND cs.address IS NULL AS needs_reproof,
+    NOT finalized AND NOT needs_reproof AND p.proof_source IS NOT NULL
+        AND p.last_proven_date_time + toIntervalSecond(if(w.chain = 'base', 86400, 604800)) <= fromUnixTimestamp({{ .task.start }})
+        AND ifNull(lg.status, '') = 'defender_wins'
+        AND lg.resolved_date_time + toIntervalSecond(if(w.chain = 'base', 0, 302400)) <= fromUnixTimestamp({{ .task.start }})
+        AS open_past_window
 FROM withdrawals AS w
 GLOBAL LEFT JOIN proofs AS p ON p.chain = w.chain AND p.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN finalizations AS f ON f.chain = w.chain AND f.withdrawal_hash = w.withdrawal_hash
@@ -149,6 +170,7 @@ GLOBAL LEFT JOIN submitter_games AS sg
 GLOBAL LEFT JOIN games AS g
     ON g.game_address = if(f.finalized_proof_submitter IS NOT NULL, sg.dispute_game_address, p.dispute_game_address)
 GLOBAL LEFT JOIN games AS lg ON lg.game_address = p.dispute_game_address
+GLOBAL LEFT JOIN current_sources AS cs ON cs.served_chain = w.chain AND cs.address = p.proof_source
 SETTINGS join_use_nulls = 1;
 
 DELETE FROM

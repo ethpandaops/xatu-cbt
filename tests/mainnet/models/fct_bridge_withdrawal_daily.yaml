@@ -1,0 +1,66 @@
+model: fct_bridge_withdrawal_daily
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    # Counted from the fixture's raw portal logs outside ClickHouse, by the day of
+    # each withdrawal's first proof or its finalization.
+    - name: Proofs and finalizations per day and chain match the raw logs
+      sql: |
+        SELECT
+          sumIf(proven_count, chain = 'op_mainnet' AND day_start_date = '2026-12-15') AS op_proven_15,
+          sumIf(proven_count, chain = 'unichain' AND day_start_date = '2026-12-15') AS unichain_proven_15,
+          sumIf(proven_count, chain = 'base' AND day_start_date = '2026-12-14') AS base_proven_14,
+          sumIf(finalized_count, chain = 'base' AND day_start_date = '2026-12-16') AS base_finalized_16,
+          sumIf(finalized_count, chain = 'op_mainnet' AND day_start_date = '2026-12-14') AS op_finalized_14,
+          countIf(proven_count IS NULL OR open_count IS NULL OR reproving_count IS NULL) AS null_op_columns,
+          countIf(chain != 'op_mainnet' AND not_sent_count IS NOT NULL) AS not_sent_elsewhere
+        FROM fct_bridge_withdrawal_daily FINAL
+        WHERE day_start_date BETWEEN '2026-12-14' AND '2026-12-16'
+      assertions:
+        - {type: equals, column: op_proven_15, value: 187}
+        - {type: equals, column: unichain_proven_15, value: 10}
+        - {type: equals, column: base_proven_14, value: 67}
+        - {type: equals, column: base_finalized_16, value: 69}
+        - {type: equals, column: op_finalized_14, value: 2}
+        - {type: equals, column: null_op_columns, value: 0}
+        - {type: equals, column: not_sent_elsewhere, value: 0}
+    # Open at the end of each day: proven in the window and not finalized by then.
+    # OP Mainnet withdrawals last proven before the migration at block 26,629,193
+    # used the retired factory, so they need a new proof from that day on.
+    - name: Open and re-proving withdrawals at the end of each day
+      sql: |
+        SELECT
+          sumIf(open_count, chain = 'op_mainnet' AND day_start_date = '2026-12-14') AS op_open_14,
+          sumIf(open_count, chain = 'op_mainnet' AND day_start_date = '2026-12-16') AS op_open_16,
+          sumIf(open_count, chain = 'base' AND day_start_date = '2026-12-16') AS base_open_16,
+          sumIf(open_count, chain = 'unichain' AND day_start_date = '2026-12-16') AS unichain_open_16,
+          sumIf(reproving_count, chain = 'op_mainnet' AND day_start_date = '2026-12-14') AS op_reproving_14,
+          sumIf(reproving_count, chain = 'op_mainnet' AND day_start_date = '2026-12-16') AS op_reproving_16,
+          sumIf(reproving_count, chain != 'op_mainnet') AS other_reproving,
+          sum(open_past_window_count) AS past_window
+        FROM fct_bridge_withdrawal_daily FINAL
+        WHERE day_start_date BETWEEN '2026-12-14' AND '2026-12-16'
+      assertions:
+        - {type: equals, column: op_open_14, value: 14}
+        - {type: equals, column: op_open_16, value: 231}
+        - {type: equals, column: base_open_16, value: 223}
+        - {type: equals, column: unichain_open_16, value: 12}
+        - {type: equals, column: op_reproving_14, value: 6}
+        - {type: equals, column: op_reproving_16, value: 4}
+        - {type: equals, column: other_reproving, value: 0}
+        - {type: equals, column: past_window, value: 0}
+    # Four Base withdrawals were proven and finalized inside the window, all on
+    # 16 Dec, after 88,440, 89,268, 89,316 and 93,480 seconds.
+    - name: Time to finalize runs from the proof the finalization used
+      sql: |
+        SELECT
+          anyIf(p50_proof_to_finalization_seconds, chain = 'base' AND day_start_date = '2026-12-16') AS p50,
+          anyIf(p90_proof_to_finalization_seconds, chain = 'base' AND day_start_date = '2026-12-16') AS p90,
+          anyIf(p50_proof_to_finalization_seconds_30d, chain = 'base' AND day_start_date = '2026-12-16') AS p50_30d,
+          countIf(chain = 'base' AND day_start_date = '2026-12-15' AND p50_proof_to_finalization_seconds IS NOT NULL) AS earlier
+        FROM fct_bridge_withdrawal_daily FINAL
+      assertions:
+        - {type: equals, column: p50, value: 89316}
+        - {type: equals, column: p90, value: 93480}
+        - {type: equals, column: p50_30d, value: 89316}
+        - {type: equals, column: earlier, value: 0}

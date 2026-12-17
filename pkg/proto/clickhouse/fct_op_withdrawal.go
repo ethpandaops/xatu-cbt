@@ -959,6 +959,30 @@ func BuildListFctOpWithdrawalQuery(req *ListFctOpWithdrawalRequest, options ...Q
 		}
 	}
 
+	// Add filter for column: needs_reproof
+	if req.NeedsReproof != nil {
+		switch filter := req.NeedsReproof.Filter.(type) {
+		case *BoolFilter_Eq:
+			qb.AddCondition("needs_reproof", "=", filter.Eq)
+		case *BoolFilter_Ne:
+			qb.AddCondition("needs_reproof", "!=", filter.Ne)
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: open_past_window
+	if req.OpenPastWindow != nil {
+		switch filter := req.OpenPastWindow.Filter.(type) {
+		case *BoolFilter_Eq:
+			qb.AddCondition("open_past_window", "=", filter.Eq)
+		case *BoolFilter_Ne:
+			qb.AddCondition("open_past_window", "!=", filter.Ne)
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -984,7 +1008,7 @@ func BuildListFctOpWithdrawalQuery(req *ListFctOpWithdrawalRequest, options ...Q
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "chain", "withdrawal_hash", "withdrawal_sender", "withdrawal_target", "withdrawal_value", "withdrawal_gas_limit", "withdrawal_data_size", "nonce_version", "hash_matches", "proof_count", "proof_submitters", "first_proven_block_number", "first_proven_date_time", "last_proven_block_number", "last_proven_date_time", "last_proof_transaction_hash", "dispute_game_address", "dispute_game_status", "dispute_game_move_count", "latest_proof_dispute_game_address", "latest_proof_dispute_game_status", "finalized", "finalized_success", "finalized_block_number", "finalized_date_time", "finalized_transaction_hash", "finalized_proof_submitter", "l2_sent", "l2_sent_confirmed_false"}
+		validFields := []string{"updated_date_time", "chain", "withdrawal_hash", "withdrawal_sender", "withdrawal_target", "withdrawal_value", "withdrawal_gas_limit", "withdrawal_data_size", "nonce_version", "hash_matches", "proof_count", "proof_submitters", "first_proven_block_number", "first_proven_date_time", "last_proven_block_number", "last_proven_date_time", "last_proof_transaction_hash", "dispute_game_address", "dispute_game_status", "dispute_game_move_count", "latest_proof_dispute_game_address", "latest_proof_dispute_game_status", "finalized", "finalized_success", "finalized_block_number", "finalized_date_time", "finalized_transaction_hash", "finalized_proof_submitter", "l2_sent", "l2_sent_confirmed_false", "needs_reproof", "open_past_window"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -996,7 +1020,7 @@ func BuildListFctOpWithdrawalQuery(req *ListFctOpWithdrawalRequest, options ...Q
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "NULLIF(`withdrawal_hash`, repeat('\x00', 66)) AS `withdrawal_hash`", "withdrawal_sender", "withdrawal_target", "toString(`withdrawal_value`) AS `withdrawal_value`", "toString(`withdrawal_gas_limit`) AS `withdrawal_gas_limit`", "withdrawal_data_size", "toUInt32(`nonce_version`) AS `nonce_version`", "hash_matches", "proof_count", "proof_submitters", "first_proven_block_number", "toUnixTimestamp(`first_proven_date_time`) AS `first_proven_date_time`", "last_proven_block_number", "toUnixTimestamp(`last_proven_date_time`) AS `last_proven_date_time`", "NULLIF(`last_proof_transaction_hash`, repeat('\x00', 66)) AS `last_proof_transaction_hash`", "dispute_game_address", "dispute_game_status", "dispute_game_move_count", "latest_proof_dispute_game_address", "latest_proof_dispute_game_status", "finalized", "finalized_success", "finalized_block_number", "toUnixTimestamp(`finalized_date_time`) AS `finalized_date_time`", "NULLIF(`finalized_transaction_hash`, repeat('\x00', 66)) AS `finalized_transaction_hash`", "finalized_proof_submitter", "l2_sent", "l2_sent_confirmed_false"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "NULLIF(`withdrawal_hash`, repeat('\x00', 66)) AS `withdrawal_hash`", "withdrawal_sender", "withdrawal_target", "toString(`withdrawal_value`) AS `withdrawal_value`", "toString(`withdrawal_gas_limit`) AS `withdrawal_gas_limit`", "withdrawal_data_size", "toUInt32(`nonce_version`) AS `nonce_version`", "hash_matches", "proof_count", "proof_submitters", "first_proven_block_number", "toUnixTimestamp(`first_proven_date_time`) AS `first_proven_date_time`", "last_proven_block_number", "toUnixTimestamp(`last_proven_date_time`) AS `last_proven_date_time`", "NULLIF(`last_proof_transaction_hash`, repeat('\x00', 66)) AS `last_proof_transaction_hash`", "dispute_game_address", "dispute_game_status", "dispute_game_move_count", "latest_proof_dispute_game_address", "latest_proof_dispute_game_status", "finalized", "finalized_success", "finalized_block_number", "toUnixTimestamp(`finalized_date_time`) AS `finalized_date_time`", "NULLIF(`finalized_transaction_hash`, repeat('\x00', 66)) AS `finalized_transaction_hash`", "finalized_proof_submitter", "l2_sent", "l2_sent_confirmed_false", "needs_reproof", "open_past_window"}
 
 	return BuildParameterizedQuery("fct_op_withdrawal", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1016,7 +1040,7 @@ func BuildGetFctOpWithdrawalQuery(req *GetFctOpWithdrawalRequest, options ...Que
 	orderByClause := " ORDER BY _t.chain, _t.withdrawal_hash"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "NULLIF(`withdrawal_hash`, repeat('\x00', 66)) AS `withdrawal_hash`", "withdrawal_sender", "withdrawal_target", "toString(`withdrawal_value`) AS `withdrawal_value`", "toString(`withdrawal_gas_limit`) AS `withdrawal_gas_limit`", "withdrawal_data_size", "toUInt32(`nonce_version`) AS `nonce_version`", "hash_matches", "proof_count", "proof_submitters", "first_proven_block_number", "toUnixTimestamp(`first_proven_date_time`) AS `first_proven_date_time`", "last_proven_block_number", "toUnixTimestamp(`last_proven_date_time`) AS `last_proven_date_time`", "NULLIF(`last_proof_transaction_hash`, repeat('\x00', 66)) AS `last_proof_transaction_hash`", "dispute_game_address", "dispute_game_status", "dispute_game_move_count", "latest_proof_dispute_game_address", "latest_proof_dispute_game_status", "finalized", "finalized_success", "finalized_block_number", "toUnixTimestamp(`finalized_date_time`) AS `finalized_date_time`", "NULLIF(`finalized_transaction_hash`, repeat('\x00', 66)) AS `finalized_transaction_hash`", "finalized_proof_submitter", "l2_sent", "l2_sent_confirmed_false"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "NULLIF(`withdrawal_hash`, repeat('\x00', 66)) AS `withdrawal_hash`", "withdrawal_sender", "withdrawal_target", "toString(`withdrawal_value`) AS `withdrawal_value`", "toString(`withdrawal_gas_limit`) AS `withdrawal_gas_limit`", "withdrawal_data_size", "toUInt32(`nonce_version`) AS `nonce_version`", "hash_matches", "proof_count", "proof_submitters", "first_proven_block_number", "toUnixTimestamp(`first_proven_date_time`) AS `first_proven_date_time`", "last_proven_block_number", "toUnixTimestamp(`last_proven_date_time`) AS `last_proven_date_time`", "NULLIF(`last_proof_transaction_hash`, repeat('\x00', 66)) AS `last_proof_transaction_hash`", "dispute_game_address", "dispute_game_status", "dispute_game_move_count", "latest_proof_dispute_game_address", "latest_proof_dispute_game_status", "finalized", "finalized_success", "finalized_block_number", "toUnixTimestamp(`finalized_date_time`) AS `finalized_date_time`", "NULLIF(`finalized_transaction_hash`, repeat('\x00', 66)) AS `finalized_transaction_hash`", "finalized_proof_submitter", "l2_sent", "l2_sent_confirmed_false", "needs_reproof", "open_past_window"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_op_withdrawal", columns, qb, orderByClause, 1, 0, options...)
