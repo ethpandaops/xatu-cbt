@@ -1,4 +1,5 @@
-"""Check that the bridge escrow, contract change and timeline models refuse to run until dim_bridge_contract is loaded.
+"""Check that the bridge escrow, contract change and timeline models refuse to run on mainnet until
+dim_bridge_contract is loaded, and run with no rows on other networks, which the registry does not list.
 
 Run from the repository root with
 python3 scripts/test-bridge-escrow-registry-guard.py | clickhouse local --multiquery
@@ -20,6 +21,10 @@ def guard(name):
     return match.group(1)
 
 
+def on(network, condition):
+    return condition.replace("{{ .env.NETWORK }}", network)
+
+
 def registry():
     sql = Path("models/transformations/dim_bridge_contract.sql").read_text().split("---\n", 2)[2]
     insert = sql.split(";", 1)[0]
@@ -32,7 +37,8 @@ ddl = next(t for t in (p.read_text() for p in Path("migrations").glob("*.up.sql"
 print(f"CREATE TABLE dim_bridge_contract ({ddl.split(') ENGINE')[0]}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY ({ddl.split('ORDER BY (')[1].split(')')[0]});")
 
 for name in MODELS:
-    print(f"SELECT throwIf(NOT ({guard(name)}), '{name} ran before the registry loaded');")
+    print(f"SELECT throwIf(NOT ({on('mainnet', guard(name))}), '{name} ran before the registry loaded');")
+    print(f"SELECT throwIf({on('hoodi', guard(name))}, '{name} refused to run on a network the registry does not list');")
 print(registry() + ";")
 for name in MODELS:
-    print(f"SELECT throwIf({guard(name)}, '{name} refused to run with the registry loaded');")
+    print(f"SELECT throwIf({on('mainnet', guard(name))}, '{name} refused to run with the registry loaded');")

@@ -1,8 +1,8 @@
 """Check how fct_bridge_contract_change maps the Arbitrum, Lighter and LayerZero change models onto one timeline.
 
 It loads one row per source event shape into the source tables and runs the model, removes one source row and
-runs it again, then checks each row's change_type, subject, values and registry fields, and that the removed change
-is gone.
+runs it again, then repeats the first run's cleanup late, and checks each row's change_type, subject, values and
+registry fields, that the removed change is gone and that the late cleanup kept the second run's rows.
 
 Run from the repository root with
 python3 scripts/test-bridge-contract-change-timeline.py | clickhouse local --multiquery
@@ -97,6 +97,7 @@ for task_start in (1800000000, 1800000600):
     if task_start == 1800000000:
         print("SELECT throwIf(count() != 13, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
         print("DELETE FROM int_lighter_contract_change WHERE change = 'desert_mode';")
+print(next(s for s in render("fct_bridge_contract_change", 1800000000) if s.lstrip().startswith("DELETE")) + ";")
 
 checks = {
     "the second run replaced the first and dropped the change its source no longer has": (

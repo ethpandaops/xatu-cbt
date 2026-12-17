@@ -15,9 +15,11 @@ dependencies:
 ---
 -- Rebuilds the whole timeline from the bridge change models on every run. They start at different blocks,
 -- so an incremental model would wait for the latest start of them all and miss the history before it.
--- The timeline is small, so a full rebuild is cheap, and the DELETE below drops rows a source no longer has.
+-- The timeline is small, so a full rebuild is cheap, and the DELETE below drops rows a source no longer has. It
+-- removes only rows older than this run, so a late delete never removes a later run's rows.
 SELECT throwIf(
-    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL) = 0,
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL) = 0
+        AND '{{ .env.NETWORK }}' = 'mainnet',
     'dim_bridge_contract is empty, waiting for it to run'
 );
 
@@ -232,7 +234,7 @@ DELETE FROM
 {{ if .clickhouse.cluster }}
   ON CLUSTER '{{ .clickhouse.cluster }}'
 {{ end }}
-WHERE updated_date_time != fromUnixTimestamp({{ .task.start }})
+WHERE updated_date_time < fromUnixTimestamp({{ .task.start }})
 {{ if .clickhouse.cluster }}
 SETTINGS lightweight_deletes_sync = 0
 {{ end }};

@@ -8,42 +8,49 @@ import (
 )
 
 // BuildListFctOpDisputeGameQuery constructs a parameterized SQL query from a ListFctOpDisputeGameRequest
+//
+// Available projections:
+//   - p_by_created_date_time (primary key: created_date_time)
+//
+// Use WithProjection() option to select a specific projection.
 func BuildListFctOpDisputeGameQuery(req *ListFctOpDisputeGameRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.Factory == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field factory is required")
+	if req.CreatedDateTime == nil && req.Factory == nil {
+		return SQLQuery{}, fmt.Errorf("at least one primary key field is required: created_date_time, factory")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.Factory.Filter.(type) {
-	case *StringFilter_Eq:
-		qb.AddCondition("factory", "=", filter.Eq)
-	case *StringFilter_Ne:
-		qb.AddCondition("factory", "!=", filter.Ne)
-	case *StringFilter_Contains:
-		qb.AddLikeCondition("factory", "%" + filter.Contains + "%")
-	case *StringFilter_StartsWith:
-		qb.AddLikeCondition("factory", filter.StartsWith + "%")
-	case *StringFilter_EndsWith:
-		qb.AddLikeCondition("factory", "%" + filter.EndsWith)
-	case *StringFilter_Like:
-		qb.AddLikeCondition("factory", filter.Like)
-	case *StringFilter_NotLike:
-		qb.AddNotLikeCondition("factory", filter.NotLike)
-	case *StringFilter_In:
-		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("factory", StringSliceToInterface(filter.In.Values))
+	if req.Factory != nil {
+		switch filter := req.Factory.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("factory", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("factory", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("factory", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("factory", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("factory", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("factory", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("factory", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("factory", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("factory", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
 		}
-	case *StringFilter_NotIn:
-		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("factory", StringSliceToInterface(filter.NotIn.Values))
-		}
-	default:
-		// Unsupported filter type
 	}
 
 	// Add filter for column: updated_date_time

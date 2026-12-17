@@ -15,6 +15,7 @@ on:
       - 'models/transformations/dim_bridge_contract.sql'
       - 'scripts/test-bridge-escrow-registry-guard.py'
       - 'scripts/test-bridge-contract-change.py'
+      - 'scripts/test-bridge-escrow-balance.py'
       - 'tests/mainnet/fixtures/bridge_contract_change/**'
       - '.github/workflows/bridge-escrow-registry-guard.yaml'
   workflow_dispatch:
@@ -45,6 +46,12 @@ jobs:
           docker run --rm -i -v "$PWD:/repo" -w /repo --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/change.sql"
+      - name: Escrow balances over several days and runs
+        run: |
+          python3 scripts/test-bridge-escrow-balance.py > "$RUNNER_TEMP/escrow.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/escrow.sql"
       - name: One timeline of every bridge change model
         run: |
           python3 scripts/test-bridge-contract-change-timeline.py > "$RUNNER_TEMP/timeline.sql"
