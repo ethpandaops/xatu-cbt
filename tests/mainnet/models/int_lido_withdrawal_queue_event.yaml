@@ -1,0 +1,26 @@
+model: int_lido_withdrawal_queue_event
+network: mainnet
+dataset: lido
+assertions:
+  - name: One request, one finalization and one claim
+    sql: |
+      SELECT countIf(event_name = 'requested' AND request_id_from = 142558 AND requestor = '0x162a0ea06564597f9d2cad2e939635987993e44a') AS requested,
+             countIf(event_name = 'finalized' AND request_id_from = 142162 AND request_id_to = 142166) AS finalized,
+             countIf(event_name = 'claimed' AND request_id_from = 133239 AND receiver = '0xca1146c1d1b26ca782f7388096462189fb09113f') AS claimed,
+             count() AS n
+      FROM int_lido_withdrawal_queue_event FINAL
+    expected:
+      requested: 1
+      finalized: 1
+      claimed: 1
+      n: 3
+  - name: Amounts
+    sql: |
+      SELECT toString(sumIf(steth_amount_wei, event_name = 'requested')) AS steth,
+             toString(sumIf(eth_amount_wei, event_name = 'finalized')) AS finalized_eth,
+             toString(sumIf(eth_amount_wei, event_name = 'claimed')) AS claimed_eth
+      FROM int_lido_withdrawal_queue_event FINAL
+    expected:
+      steth: "527507700048921431"
+      finalized_eth: "5000000000000000000000"
+      claimed_eth: "9800866714120705107"

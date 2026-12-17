@@ -1,0 +1,22 @@
+model: int_op_dispute_game_event
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    - name: Events belong to known games and decode by type
+      sql: |
+        SELECT
+          COUNT(*) AS events,
+          countIf(event_name = 'move' AND (claimant IS NULL OR claim IS NULL OR parent_index IS NULL)) AS bad_moves,
+          countIf(event_name = 'resolved' AND status NOT IN (1, 2)) AS bad_resolutions
+        FROM int_op_dispute_game_event FINAL
+      assertions:
+        - {type: greater_than, column: events, value: 0}
+        - {type: equals, column: bad_moves, value: 0}
+        - {type: equals, column: bad_resolutions, value: 0}
+    - name: Games 30 and 39 of the shared factory have moves
+      sql: |
+        SELECT uniqExactIf(game_address, event_name = 'move') AS countered
+        FROM int_op_dispute_game_event FINAL
+        WHERE game_address IN ('0xd92b573e96990a65c971616f0888da49657f3676', '0xa4a0a497409076d4f90d157f02de64208baa4a7d')
+      assertions:
+        - {type: equals, column: countered, value: 2}

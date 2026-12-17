@@ -1,0 +1,31 @@
+model: fct_lido_validator_exit
+network: mainnet
+dataset: lido
+# fct_validator_event resolves execution layer requests through dim_validator_pubkey.
+extra_models: [dim_validator_pubkey]
+assertions:
+  - name: Requested validators that exited voluntarily
+    sql: |
+      SELECT groupArray((validator_index, status, assumeNotNull(exit_type), assumeNotNull(exit_slot), request_count,
+                         assumeNotNull(staking_module_id), assumeNotNull(node_operator_id),
+                         assumeNotNull(first_request_block_number), assumeNotNull(request_to_exit_seconds))) AS exits
+      FROM (SELECT * FROM fct_lido_validator_exit FINAL WHERE validator_index IN (2354883, 2354884) ORDER BY validator_index)
+    expected:
+      exits: [[2354883, "exited_after_request", "voluntary_exit", 15717785, 1, 1, 36, 26476368, 18192],
+              [2354884, "exited_after_request", "voluntary_exit", 15717785, 1, 1, 36, 26476368, 18192]]
+  - name: A module triggered exit without a request
+    sql: |
+      SELECT status, assumeNotNull(exit_type) AS exit_type, assumeNotNull(exit_slot) AS exit_slot, request_count,
+             toUInt8(staking_module_id IS NULL AND first_request_block_number IS NULL) AS no_request
+      FROM fct_lido_validator_exit FINAL WHERE validator_index = 1635048
+    expected:
+      status: triggered_by_module
+      exit_type: exit_request
+      exit_slot: 15718403
+      request_count: 0
+      no_request: 1
+  - name: Only those three validators
+    sql: |
+      SELECT count() AS n FROM fct_lido_validator_exit FINAL
+    expected:
+      n: 3

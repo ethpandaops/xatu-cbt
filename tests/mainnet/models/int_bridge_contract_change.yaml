@@ -1,0 +1,68 @@
+model: int_bridge_contract_change
+network: mainnet
+# Blocks 26,629,000 to 26,629,999 on 14 Dec 2026: OP Mainnet and Unichain upgraded at 26,629,073 and moved onto
+# a shared lockbox, dispute game factory and anchor state registry at 26,629,193. Expected counts come from the
+# same blocks in the raw logs.
+external_data:
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_block/1000/26629000.parquet
+        network_column: meta_network_name
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_logs/1000/26629000.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every tracked change event in the window, by type
+      sql: |
+        SELECT
+          count() AS total,
+          countIf(change_type = 'upgrade') AS upgrade,
+          countIf(change_type = 'admin') AS admin,
+          countIf(change_type = 'initialize') AS initialize,
+          countIf(change_type = 'config') AS config,
+          countIf(change_type = 'custody') AS custody,
+          uniqExact(address) AS contracts
+        FROM int_bridge_contract_change FINAL
+      expected:
+        total: 155
+        upgrade: 38
+        admin: 14
+        initialize: 24
+        config: 65
+        custody: 14
+        contracts: 20
+    - name: The OP portal migrated to the shared lockbox
+      sql: |
+        SELECT
+          new_address,
+          chain,
+          role,
+          block_number
+        FROM int_bridge_contract_change FINAL
+        WHERE event_name = 'portal_migrated' AND address = '0xbeb5fc579115071764c7423a4f12edde41f106ed'
+      expected:
+        new_address: "0x28cac9a54b762422239bac2698ce7afc72280624"
+        chain: op_mainnet
+        role: portal
+        block_number: 26629193
+    - name: The shared dispute game factory passed from the deployer to the OP ProxyAdmin owner Safe
+      sql: |
+        SELECT
+          count() AS transfers,
+          argMin(previous_address, log_index) AS first_previous,
+          argMax(new_address, log_index) AS last_new
+        FROM int_bridge_contract_change FINAL
+        WHERE event_name = 'ownership_transferred' AND address = '0xeab7de19b50083c1a7b95e01ff19ace614c83536'
+      expected:
+        transfers: 2
+        first_previous: "0x0000000000000000000000000000000000000000"
+        last_new: "0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a"
+    - name: The old lockbox moved its ETH to the shared lockbox
+      sql: |
+        SELECT
+          new_address,
+          change_type
+        FROM int_bridge_contract_change FINAL
+        WHERE event_name = 'liquidity_migrated' AND address = '0x322b47ff1fa8d5611f761e3e275c45b71b294d43'
+      expected:
+        new_address: "0x28cac9a54b762422239bac2698ce7afc72280624"
+        change_type: custody

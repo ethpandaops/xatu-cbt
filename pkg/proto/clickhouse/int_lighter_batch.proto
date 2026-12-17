@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every batch commit, verification, execution, revert and state root replacement on the Lighter rollup contract
+message IntLighterBatch {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Chain of the batch: lighter
+  string chain = 12;
+  // Block of the event
+  uint32 block_number = 13;
+  // Timestamp of the block
+  uint32 block_date_time = 14;
+  // Position of its transaction in the block
+  uint32 transaction_index = 15;
+  // Transaction that emitted the event
+  string transaction_hash = 16;
+  // Position of the event in the block
+  uint32 log_index = 17;
+  // Lighter rollup contract that emitted the event, lowercase 0x-prefixed
+  string rollup = 18;
+  // commit, verification, execution, revert or state_root_update
+  string event_name = 19;
+  // Batch committed, verified or given a new state root, the last batch executed, or for revert the number of batches left committed. A revert frees the later numbers for new batches
+  uint64 batch_number = 20;
+  // Number of Lighter blocks in the batch, for commit and verification
+  google.protobuf.UInt32Value batch_size = 21;
+  // Last Lighter block in the batch, for commit, verification and execution
+  google.protobuf.UInt64Value end_block_number = 22;
+  // State root replaced, for state_root_update
+  google.protobuf.StringValue old_state_root = 23;
+  // State root that replaced it, for state_root_update
+  google.protobuf.StringValue new_state_root = 24;
+  // Priority requests executed after the transaction, for execution, or null when it did not change. Requests with a serial_id at least the latest count are still open
+  google.protobuf.UInt64Value executed_priority_request_count = 25;
+}
+
+// Request for listing int_lighter_batch records
+message ListIntLighterBatchRequest {
+  // Filter by chain - Chain of the batch: lighter (PRIMARY KEY - required)
+  StringFilter chain = 1;
+
+  // Filter by block_number - Block of the event (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by transaction_hash - Transaction that emitted the event (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by log_index - Position of the event in the block (ORDER BY column 4 - optional)
+  UInt32Filter log_index = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 6;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 7;
+  // Filter by rollup - Lighter rollup contract that emitted the event, lowercase 0x-prefixed (optional)
+  StringFilter rollup = 8;
+  // Filter by event_name - commit, verification, execution, revert or state_root_update (optional)
+  StringFilter event_name = 9;
+  // Filter by batch_number - Batch committed, verified or given a new state root, the last batch executed, or for revert the number of batches left committed. A revert frees the later numbers for new batches (optional)
+  UInt64Filter batch_number = 10;
+  // Filter by batch_size - Number of Lighter blocks in the batch, for commit and verification (optional)
+  NullableUInt32Filter batch_size = 11;
+  // Filter by end_block_number - Last Lighter block in the batch, for commit, verification and execution (optional)
+  NullableUInt64Filter end_block_number = 12;
+  // Filter by old_state_root - State root replaced, for state_root_update (optional)
+  NullableStringFilter old_state_root = 13;
+  // Filter by new_state_root - State root that replaced it, for state_root_update (optional)
+  NullableStringFilter new_state_root = 14;
+  // Filter by executed_priority_request_count - Priority requests executed after the transaction, for execution, or null when it did not change. Requests with a serial_id at least the latest count are still open (optional)
+  NullableUInt64Filter executed_priority_request_count = 15;
+
+  // The maximum number of int_lighter_batch to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLighterBatch` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_lighter_batch records
+message ListIntLighterBatchResponse {
+  // The list of int_lighter_batch.
+  repeated IntLighterBatch int_lighter_batch = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_lighter_batch record by primary key
+message GetIntLighterBatchRequest {
+  // Chain of the batch: lighter
+  string chain = 1; // Primary key (required)
+}
+
+// Response for getting a single int_lighter_batch record
+message GetIntLighterBatchResponse {
+  IntLighterBatch item = 1;
+}
+
+// Query int_lighter_batch data
+service IntLighterBatchService {
+  // List records | Every batch commit, verification, execution, revert and state root replacement on the Lighter rollup contract
+  rpc List(ListIntLighterBatchRequest) returns (ListIntLighterBatchResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLighterBatchRequest) returns (GetIntLighterBatchResponse);
+}

@@ -1,0 +1,17 @@
+# EigenLayer logs from blocks 20,700,000 to 20,749,999 (pods proving validators by index,
+# checkpoints, delegation, deposits, operator and AVS registrations), the PodDeployed logs of two
+# older pods that checkpoint in that window, and the credentials and pubkeys of five validators
+# of pods deployed in it.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_index_era_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_index_era_canonical_execution_block.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_withdrawal_credentials:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_index_era_canonical_beacon_validators_withdrawal_credentials.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_pubkeys:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_index_era_canonical_beacon_validators_pubkeys.parquet
+        network_column: meta_network_name

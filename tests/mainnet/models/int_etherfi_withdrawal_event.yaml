@@ -1,0 +1,184 @@
+model: int_etherfi_withdrawal_event
+network: mainnet
+# Blocks 25496000-25544999, one interval, around the EtherFiRedemptionManager and WithdrawRequestNFT
+# upgrades at block 25533308 so both event versions of each appear. Every log of the LiquidityPool,
+# WithdrawRequestNFT, PriorityWithdrawalQueue, EtherFiRedemptionManager and EtherFiAdmin, plus up to
+# 40 logs per matching topic0 from other contracts that must be ignored. Blocks are those the logs
+# and traces reference.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_block.parquet
+        network_column: meta_network_name
+    canonical_execution_traces:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_traces.parquet
+        network_column: meta_network_name
+assertions:
+    # Golden values from mainnet Xatu: 159 WithdrawRequestCreated and 185 WithdrawRequestClaimed logs
+    # in the versions with a fee, and 36 and 3047 in the current versions.
+    - name: Standard queue requests and claims match the chain in both event versions
+      sql: |
+        SELECT
+          countIf(event_name = 'requested') AS requested,
+          countIf(event_name = 'claimed') AS claimed,
+          sumIf(eeth_amount_wei, event_name = 'requested') = toUInt256('54825819450456097503543') AS requested_amount,
+          sumIf(eeth_shares, event_name = 'requested') = toUInt256('49887298839757568716801') AS requested_shares,
+          sumIf(eth_amount_wei, event_name = 'claimed') = toUInt256('51498192756377895592227') AS claimed_eth,
+          sumIf(eeth_shares, event_name = 'claimed') = toUInt256('46938284722677077676163') AS claimed_shares,
+          countIf(event_name IN ('requested', 'claimed') AND (account = '' OR request_id = '')) AS missing_ids
+        FROM int_etherfi_withdrawal_event FINAL
+        WHERE withdrawal_path = 'withdraw_request_nft'
+      assertions:
+        - type: equals
+          column: requested
+          value: 195
+        - type: equals
+          column: claimed
+          value: 3232
+        - type: equals
+          column: requested_amount
+          value: 1
+        - type: equals
+          column: requested_shares
+          value: 1
+        - type: equals
+          column: claimed_eth
+          value: 1
+        - type: equals
+          column: claimed_shares
+          value: 1
+        - type: equals
+          column: missing_ids
+          value: 0
+    - name: A claim in the version with a fee decodes owner, amount and shares
+      sql: |
+        SELECT count() AS n
+        FROM int_etherfi_withdrawal_event FINAL
+        WHERE event_block_number = 25528495 AND log_index = 197 AND event_name = 'claimed'
+          AND request_id = '80254'
+          AND account = '0x1e2799e0071e535468097e04ad23b9fe3ae5a6a5'
+          AND eth_amount_wei = toUInt256('137251943278687804408')
+          AND eeth_shares = toUInt256('124872126267045041335')
+          AND fee_wei = 0
+      assertions:
+        - type: equals
+          column: n
+          value: 1
+    # 35 oracle reports call finalizeRequests. A report that finalizes nothing new repeats the bound.
+    - name: Each successful finalizeRequests call is one finalized row with the highest finalized ID
+      sql: |
+        SELECT
+          count() AS n,
+          countIf(request_id = '80623') AS at_80623,
+          countIf(request_id = '80635') AS at_80635,
+          countIf(event_block_number = 25496095 AND log_index = 1017 AND request_id = '80549') AS first_report
+        FROM int_etherfi_withdrawal_event FINAL
+        WHERE withdrawal_path = 'withdraw_request_nft' AND event_name = 'finalized'
+      assertions:
+        - type: equals
+          column: n
+          value: 35
+        - type: equals
+          column: at_80623
+          value: 9
+        - type: equals
+          column: at_80635
+          value: 8
+        - type: equals
+          column: first_report
+          value: 1
+    - name: Priority queue requests, finalizations, claims and cancellations match the chain
+      sql: |
+        SELECT
+          countIf(event_name = 'requested') AS requested,
+          countIf(event_name = 'finalized') AS finalized,
+          countIf(event_name = 'claimed') AS claimed,
+          countIf(event_name = 'cancelled') AS cancelled,
+          sumIf(eeth_amount_wei, event_name = 'requested') = toUInt256('11033469130240698604597') AS requested_amount,
+          sumIf(fee_wei, event_name = 'requested') = 0 AS no_request_fees,
+          sumIf(eth_amount_wei, event_name = 'claimed') = toUInt256('4995000000000000000000') AS claimed_eth,
+          countIf(
+            event_block_number = 25498092 AND log_index = 182 AND event_name = 'requested'
+            AND request_id = '0xbc1d8c578de7dae91bd524d3ab85439b386f25e0aa3cffa190e2a78097011b27'
+            AND account = '0xf0bb20865277abd641a307ece5ee04e79073416c'
+            AND eeth_amount_wei = toUInt256('6038469130240698604597')
+            AND eeth_shares = toUInt256('5495324261903390304292')
+            AND event_date_time = toDateTime('2026-07-09 22:44:47')
+          ) AS golden
+        FROM int_etherfi_withdrawal_event FINAL
+        WHERE withdrawal_path = 'priority_queue'
+      assertions:
+        - type: equals
+          column: requested
+          value: 2
+        - type: equals
+          column: finalized
+          value: 1
+        - type: equals
+          column: claimed
+          value: 1
+        - type: equals
+          column: cancelled
+          value: 1
+        - type: equals
+          column: requested_amount
+          value: 1
+        - type: equals
+          column: no_request_fees
+          value: 1
+        - type: equals
+          column: claimed_eth
+          value: 1
+        - type: equals
+          column: golden
+          value: 1
+    # Before the upgrade, Redeemed's third word is the amount sent to the receiver. After it, the
+    # second and third words are the treasury and staker fees, taken from the first.
+    - name: Instant redemptions before the upgrade pay the third word and charge the rest
+      sql: |
+        SELECT
+          count() AS n,
+          countIf(
+            event_block_number = 25532304 AND log_index = 400
+            AND account = '0x8ee0676e91f50d70a731a1d489c6583e8400fa1e'
+            AND eeth_amount_wei = toUInt256('4339687458433925460')
+            AND eth_amount_wei = toUInt256('4335347770975491533')
+            AND fee_wei = toUInt256('4339687458433927')
+            AND output_token = '0xae7ab96520de3a18e5e111b5eaab095312d7fe84'
+            AND event_date_time = toDateTime('2026-07-14 17:13:47')
+          ) AS golden
+        FROM int_etherfi_withdrawal_event FINAL
+        WHERE withdrawal_path = 'instant_redemption' AND event_name = 'redeemed'
+          AND event_block_number < 25533308
+      assertions:
+        - type: equals
+          column: n
+          value: 3
+        - type: equals
+          column: golden
+          value: 1
+    - name: Instant redemptions after the upgrade pay the amount less both fees
+      sql: |
+        SELECT
+          count() AS n,
+          sum(eeth_amount_wei) = toUInt256('74008183519174066') AS redeemed_matches,
+          sum(eth_amount_wei) = toUInt256('73934175335654895') AS paid_matches,
+          sum(fee_wei) = toUInt256('74008183519171') AS fees_match
+        FROM int_etherfi_withdrawal_event FINAL
+        WHERE withdrawal_path = 'instant_redemption' AND event_name = 'redeemed'
+          AND event_block_number >= 25533308
+      assertions:
+        - type: equals
+          column: n
+          value: 5
+        - type: equals
+          column: redeemed_matches
+          value: 1
+        - type: equals
+          column: paid_matches
+          value: 1
+        - type: equals
+          column: fees_match
+          value: 1

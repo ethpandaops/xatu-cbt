@@ -1,0 +1,35 @@
+model: int_lighter_proof_verification
+network: mainnet
+dataset: lighter
+assertions:
+    # The upgrade at 23,942,532 replaced the implementation behind the verifier proxy. The
+    # implementations are the delegatecall targets of the proxy around the upgrade, which the
+    # gatekeeper's upgradeTarget call set, and the batch numbers those of the BatchVerification events.
+    - name: Each batch proof names the implementation that ran it, before and after the upgrade
+      sql: |
+        SELECT
+          countIf(block_number < 23942532 AND verifier_implementation = '0x9a3cc15b31aec100d0c49b16cc401eaef5a0a500') AS before_upgrade,
+          countIf(block_number > 23942532 AND verifier_implementation = '0x7ddad28962571f77fe5e9cb2fe74a896300eeed4') AS after_upgrade,
+          sumIf(batch_number, block_number < 23942532) AS before_batch_sum,
+          sumIf(batch_number, block_number > 23942532) AS after_batch_sum,
+          countIf(verifier != '0xac3ce44b6ff4e402858c99d5699ff63131572baa') AS other_verifier
+        FROM int_lighter_proof_verification FINAL
+        WHERE purpose = 'batch'
+      expected:
+        before_upgrade: 56
+        after_upgrade: 12
+        before_batch_sum: 5194476
+        after_batch_sum: 1113510
+        other_verifier: 0
+    # The upgrade at 23,939,552 stored 0x33d9…4c9c as the one-time state root verifier.
+    - name: The state root replacement uses its one-time verifier
+      sql: |
+        SELECT block_number, purpose, verifier, verifier_implementation, batch_number IS NULL AS no_batch
+        FROM int_lighter_proof_verification FINAL
+        WHERE purpose != 'batch'
+      expected:
+        block_number: 23942342
+        purpose: state_root_upgrade
+        verifier: "0x33d918d588616c4126d0dc7710e0af3f145c4c9c"
+        verifier_implementation: "0x33d918d588616c4126d0dc7710e0af3f145c4c9c"
+        no_batch: 1

@@ -91,6 +91,9 @@ type modelOverrides struct {
 		Lag       *int              `yaml:"lag,omitempty"`
 		Schedule  string            `yaml:"schedule,omitempty"`
 		Schedules map[string]string `yaml:"schedules,omitempty"`
+		Interval  *struct {
+			Max uint64 `yaml:"max,omitempty"`
+		} `yaml:"interval,omitempty"`
 	} `yaml:"config"`
 }
 
@@ -733,7 +736,9 @@ func (e *CBTEngine) modelReadyTime(model string, incrementalTimes, readyAt map[s
 		return readyAt[model]
 	}
 
-	return incrementalTimes[model]
+	// admin_cbt_incremental records whole seconds, so a scheduled run starting
+	// later in the same second may still precede the write it is compared with.
+	return incrementalTimes[model].Add(time.Second)
 }
 
 // getModelTimes returns, per model, the latest value of timeColumn recorded in

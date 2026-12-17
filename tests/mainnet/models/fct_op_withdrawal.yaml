@@ -1,0 +1,81 @@
+model: fct_op_withdrawal
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    - name: One row per chain and withdrawal hash
+      sql: |
+        SELECT COUNT(*) AS withdrawals, COUNT(*) - uniqExact(chain, withdrawal_hash) AS duplicates
+        FROM fct_op_withdrawal FINAL
+      assertions:
+        - {type: greater_than, column: withdrawals, value: 0}
+        - {type: equals, column: duplicates, value: 0}
+    # Proven twice, through games 30 and 39 of the shared factory, and not
+    # finalized: its earliest finalization is 7 days after a proof.
+    - name: Withdrawal 0xf6a889cb shows both proofs and its latest game
+      sql: |
+        SELECT
+          COUNT(*) AS rows,
+          countIf(proof_count = 2
+                  AND NOT finalized
+                  AND withdrawal_value = toUInt256('180000000000000000000000')
+                  AND nonce_version = 0
+                  AND hash_matches
+                  AND first_proven_block_number = 26637926
+                  AND last_proven_block_number = 26640298
+                  AND dispute_game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d'
+                  AND latest_proof_dispute_game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d'
+                  AND latest_proof_dispute_game_status = 'in_progress'
+                  AND dispute_game_status = 'in_progress'
+                  AND length(proof_submitters) = 2) AS matching
+        FROM fct_op_withdrawal FINAL
+        WHERE chain = 'op_mainnet'
+          AND withdrawal_hash = '0xf6a889cb37043cb5bff94684a8eea4c1e11f76c96b1bc2f89a62eca3f08c595f'
+      assertions:
+        - {type: equals, column: rows, value: 1}
+        - {type: equals, column: matching, value: 1}
+    # The window holds 2 OP Mainnet and 157 Base finalizations, most of them
+    # proven before it starts. They still get a row, with no proof columns.
+    - name: Finalizations keep a row even when the proof is outside the data
+      sql: |
+        SELECT
+          countIf(finalized AND chain = 'op_mainnet') AS op_finalized,
+          countIf(finalized AND chain = 'base') AS base_finalized,
+          countIf(finalized AND proof_count = 0 AND first_proven_block_number IS NOT NULL) AS bad_rows,
+          countIf(finalized AND (finalized_success IS NULL OR finalized_transaction_hash IS NULL)) AS incomplete
+        FROM fct_op_withdrawal FINAL
+        WHERE finalized_block_number IS NULL OR finalized_block_number <= 26645000
+      assertions:
+        - {type: equals, column: op_finalized, value: 2}
+        - {type: equals, column: base_finalized, value: 157}
+        - {type: equals, column: bad_rows, value: 0}
+        - {type: equals, column: incomplete, value: 0}
+    # Decoded from the finalize calls outside ClickHouse. Withdrawal 0x63db90a4 was
+    # finalized through multicall 0xca11bde0 with the proof of 0xfcfcc306.
+    - name: Finalizations name the proof they used
+      sql: |
+        SELECT
+          countIf(finalized AND finalized_proof_submitter IS NULL) AS without_submitter,
+          countIf(withdrawal_hash = '0x63db90a41dd6968cb9f7abc2918940f0ad9e9dcab25c1302f5fdc13be799a363'
+                  AND finalized_proof_submitter = '0xfcfcc3065204b7b31928d1f548892ecf80550bbc') AS external_proof
+        FROM fct_op_withdrawal FINAL
+        WHERE finalized_block_number <= 26645000
+      assertions:
+        - {type: equals, column: without_submitter, value: 0}
+        - {type: equals, column: external_proof, value: 1}
+    # Four withdrawals were proven and finalized inside the window. Each takes the
+    # game of its finalizer's proof, found by decoding the fixture outside ClickHouse.
+    - name: Finalized withdrawals show the game of the proof they used
+      sql: |
+        SELECT
+          countIf(
+            (withdrawal_hash = '0x29dd8bd14a07a65bfc95ffd2007971209739691483a81c07ba8c5c77512982b5' AND dispute_game_address = '0xaa1e04f430c6041865bfbbd441ca8da0c51b4042')
+            OR (withdrawal_hash = '0x89a3c8967ea904a366c1378eea79b5072d8dcab13462d7238b6031ef10485e00' AND dispute_game_address = '0xaa1e04f430c6041865bfbbd441ca8da0c51b4042')
+            OR (withdrawal_hash = '0xf13af8efd4dfafdb296d7e9fd54740d30cf03fd5ca312dadaa343202df3f2191' AND dispute_game_address = '0x02cd73d48f3e5ef6e51dd66ae9cc18b9f1478911')
+            OR (withdrawal_hash = '0x81b198307b5d434f0ad70f9e5db72d87a4231b81426c00060303151738dcaaed' AND dispute_game_address = '0x2f13ba547c802fa79879803e6560a9155778a781')
+          ) AS matching,
+          countIf(finalized AND proof_count = 0 AND (dispute_game_address IS NOT NULL OR latest_proof_dispute_game_address IS NOT NULL)) AS unproven_with_game
+        FROM fct_op_withdrawal FINAL
+        WHERE finalized
+      assertions:
+        - {type: equals, column: matching, value: 4}
+        - {type: equals, column: unproven_with_game, value: 0}
