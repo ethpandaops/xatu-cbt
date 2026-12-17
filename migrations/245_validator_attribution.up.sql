@@ -21,7 +21,8 @@ CREATE TABLE int_validator_attribution_stakalytics_local ON CLUSTER '{cluster}' 
     `operator_owner` LowCardinality(String) COMMENT 'Ultimate owner of the operator organisation, where a Stakalytics decision records one',
     `principal` LowCardinality(String) COMMENT 'Whose ETH it is, where that differs from the allocator and a Stakalytics decision establishes it, on the interval holding snapshot_epoch only',
     `custodian` LowCardinality(String) COMMENT 'Who holds the withdrawal address for another, where a Stakalytics decision establishes it, on the interval holding snapshot_epoch only',
-    `snapshot_epoch` UInt32 COMMENT 'Last epoch the loaded Stakalytics dataset covers' CODEC(ZSTD(1))
+    `snapshot_epoch` UInt32 COMMENT 'Last epoch the loaded Stakalytics dataset covers' CODEC(ZSTD(1)),
+    `load_rows` UInt32 COMMENT 'Rows in the load this row came from, so a reader can tell a load every shard has fully received' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
@@ -718,7 +719,7 @@ CREATE TABLE dim_validator_label_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `role` LowCardinality(String) COMMENT 'Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)',
     `label` String COMMENT 'The label, as dim_validator_attribution writes it' CODEC(ZSTD(1)),
-    `display_name` String COMMENT 'Name to show: the Stakalytics entity name, else the label' CODEC(ZSTD(1)),
+    `display_name` String COMMENT 'Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators'' most common operator, else for an organisation its retired MigaLabs name, else the label' CODEC(ZSTD(1)),
     `kind` LowCardinality(String) COMMENT 'Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label',
     `url` String COMMENT 'The entity''s website, from Stakalytics' CODEC(ZSTD(1)),
     `source` LowCardinality(String) COMMENT 'Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster',

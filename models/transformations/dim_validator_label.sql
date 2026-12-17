@@ -10,10 +10,13 @@ dependencies:
   - "{{transformation}}.int_validator_attribution_stakalytics"
   - "{{transformation}}.dim_stakalytics_entity"
   - "{{transformation}}.dim_validator"
+  - "{{transformation}}.dim_entity_alias"
 ---
 -- One row per label of each attribution role, from the validators' current attribution: its display name and the
 -- evidence behind it. source and basis are the ones most of its validators carry, and method is the Stakalytics
--- method behind most of them.
+-- method behind most of them. A label without a Stakalytics entity shows, for an operator organisation, the
+-- Stakalytics name of its validators' most common operator, and for an organisation, its retired MigaLabs name where
+-- that is more than the label spelt with underscores.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     current AS (
@@ -45,7 +48,7 @@ WITH
         FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
     ),
     labels AS (
-        SELECT role, label, source, basis, method, s.status IN ('active_ongoing', 'active_exiting', 'active_slashed') AS active
+        SELECT role, label, source, basis, method, c.operator AS operator, s.status IN ('active_ongoing', 'active_exiting', 'active_slashed') AS active
         FROM current AS c
         GLOBAL LEFT JOIN methods AS m ON m.validator_index = c.validator_index
         GLOBAL LEFT JOIN statuses AS s ON s.validator_index = c.validator_index
@@ -68,7 +71,12 @@ SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     l.role AS role,
     l.label AS label,
-    if(e.name != '', e.name, l.label) AS display_name,
+    multiIf(
+        e.name != '', e.name,
+        l.role = 'operator_organisation' AND oe.name != '', oe.name,
+        l.role = 'organisation' AND a.name != '' AND replaceAll(a.name, '_', '-') != l.label, a.name,
+        l.label
+    ) AS display_name,
     e.kind AS kind,
     e.url AS url,
     l.source AS source,
@@ -82,11 +90,19 @@ FROM (
         topK(1)(source)[1] AS source,
         topK(1)(basis)[1] AS basis,
         topK(1)(method)[1] AS method,
+        topKIf(1)(operator, operator != '')[1] AS top_operator,
         toUInt32(countIf(active)) AS validator_count
     FROM labels
     GROUP BY role, label
 ) AS l
 GLOBAL LEFT JOIN entities AS e ON e.entity = l.label
+GLOBAL LEFT JOIN entities AS oe ON oe.entity = l.top_operator
+GLOBAL LEFT JOIN (
+    SELECT organisation, argMin(name, length(name)) AS name
+    FROM {{ index .dep "{{transformation}}" "dim_entity_alias" "helpers" "from" }} FINAL
+    WHERE method = 'own'
+    GROUP BY organisation
+) AS a ON a.organisation = l.label
 SETTINGS join_use_nulls = 0;
 
 DELETE FROM

@@ -14,7 +14,7 @@ message DimValidatorLabel {
   string role = 12;
   // The label, as dim_validator_attribution writes it
   string label = 13;
-  // Name to show: the Stakalytics entity name, else the label
+  // Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators' most common operator, else for an organisation its retired MigaLabs name, else the label
   string display_name = 14;
   // Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label
   string kind = 15;
@@ -40,7 +40,7 @@ message ListDimValidatorLabelRequest {
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 3;
-  // Filter by display_name - Name to show: the Stakalytics entity name, else the label (optional)
+  // Filter by display_name - Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators' most common operator, else for an organisation its retired MigaLabs name, else the label (optional)
   StringFilter display_name = 4;
   // Filter by kind - Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label (optional)
   StringFilter kind = 5;

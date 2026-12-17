@@ -32,7 +32,7 @@ type DimValidatorLabel struct {
 	Role string `protobuf:"bytes,12,opt,name=role,proto3" json:"role,omitempty"`
 	// The label, as dim_validator_attribution writes it
 	Label string `protobuf:"bytes,13,opt,name=label,proto3" json:"label,omitempty"`
-	// Name to show: the Stakalytics entity name, else the label
+	// Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators' most common operator, else for an organisation its retired MigaLabs name, else the label
 	DisplayName string `protobuf:"bytes,14,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label
 	Kind string `protobuf:"bytes,15,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -162,7 +162,7 @@ type ListDimValidatorLabelRequest struct {
 	Label *StringFilter `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,3,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by display_name - Name to show: the Stakalytics entity name, else the label (optional)
+	// Filter by display_name - Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators' most common operator, else for an organisation its retired MigaLabs name, else the label (optional)
 	DisplayName *StringFilter `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Filter by kind - Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label (optional)
 	Kind *StringFilter `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`

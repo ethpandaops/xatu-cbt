@@ -30,6 +30,7 @@ type IntValidatorAttributionStakalyticsRow struct {
 	Principal string `ch:"principal" json:"principal"`
 	Custodian string `ch:"custodian" json:"custodian"`
 	SnapshotEpoch uint32 `ch:"snapshot_epoch" json:"snapshot_epoch"`
+	LoadRows uint32 `ch:"load_rows" json:"load_rows"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -59,5 +60,6 @@ func (r *IntValidatorAttributionStakalyticsRow) ToProto() *IntValidatorAttributi
 	p.Principal = r.Principal
 	p.Custodian = r.Custodian
 	p.SnapshotEpoch = r.SnapshotEpoch
+	p.LoadRows = r.LoadRows
 	return p
 }
