@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Withdrawal requests of every staking protocol queue, one row per request with when it was finalized and claimed. Each queue keeps its own finalization rule
+
+message FctStakingProtocolWithdrawalRequest {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+  string protocol = 12;
+  // Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi)
+  string queue = 13;
+  // Request ID within the queue: a number for Lido and the ether.fi NFT queue, a 0x hash for the ether.fi priority queue
+  string request_id = 14;
+  // Token the request is in: steth or eeth
+  string token = 15;
+  // Owner of the request, lowercase 0x-prefixed
+  string account = 16;
+  // Token amount requested, in wei
+  string requested_amount_wei = 17;
+  // Shares locked by the request
+  google.protobuf.StringValue requested_shares = 18;
+  // Execution block number of the request
+  uint64 requested_block_number = 19;
+  // Wall clock time of the block of the request
+  uint32 requested_date_time = 20;
+  // When the request was finalized: the first finalization reaching its ID, or its own finalization in the priority queue. NULL until then
+  google.protobuf.UInt32Value finalized_date_time = 21;
+  // When the request was claimed. NULL until then
+  google.protobuf.UInt32Value claimed_date_time = 22;
+  // ETH paid at the claim, in wei. NULL until claimed
+  google.protobuf.StringValue claimed_eth_wei = 23;
+  // pending, finalized, claimed, cancelled, invalidated or seized
+  string status = 24;
+  // When the request stopped waiting for finalization: its finalization, or its cancellation, invalidation or seizure if that came first. NULL while open
+  google.protobuf.UInt32Value closed_date_time = 25;
+  // Transaction hash of the request
+  string transaction_hash = 26;
+}
+
+// Request for listing fct_staking_protocol_withdrawal_request records
+message ListFctStakingProtocolWithdrawalRequestRequest {
+  // Filter by protocol - Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer (PRIMARY KEY - required)
+  StringFilter protocol = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by queue - Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi) (ORDER BY column 2 - optional)
+  StringFilter queue = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by request_id - Request ID within the queue: a number for Lido and the ether.fi NFT queue, a 0x hash for the ether.fi priority queue (ORDER BY column 3 - optional)
+  StringFilter request_id = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by token - Token the request is in: steth or eeth (optional)
+  StringFilter token = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by account - Owner of the request, lowercase 0x-prefixed (optional)
+  StringFilter account = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by requested_amount_wei - Token amount requested, in wei (optional)
+  StringFilter requested_amount_wei = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by requested_shares - Shares locked by the request (optional)
+  NullableStringFilter requested_shares = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by requested_block_number - Execution block number of the request (optional)
+  UInt64Filter requested_block_number = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by requested_date_time - Wall clock time of the block of the request (optional)
+  UInt32Filter requested_date_time = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by finalized_date_time - When the request was finalized: the first finalization reaching its ID, or its own finalization in the priority queue. NULL until then (optional)
+  NullableUInt32Filter finalized_date_time = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by claimed_date_time - When the request was claimed. NULL until then (optional)
+  NullableUInt32Filter claimed_date_time = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by claimed_eth_wei - ETH paid at the claim, in wei. NULL until claimed (optional)
+  NullableStringFilter claimed_eth_wei = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by status - pending, finalized, claimed, cancelled, invalidated or seized (optional)
+  StringFilter status = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by closed_date_time - When the request stopped waiting for finalization: its finalization, or its cancellation, invalidation or seizure if that came first. NULL while open (optional)
+  NullableUInt32Filter closed_date_time = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transaction_hash - Transaction hash of the request (optional)
+  StringFilter transaction_hash = 16 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_staking_protocol_withdrawal_request to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 17 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctStakingProtocolWithdrawalRequest` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 18 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 19 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_staking_protocol_withdrawal_request records
+message ListFctStakingProtocolWithdrawalRequestResponse {
+  // The list of fct_staking_protocol_withdrawal_request.
+  repeated FctStakingProtocolWithdrawalRequest fct_staking_protocol_withdrawal_request = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_staking_protocol_withdrawal_request record by primary key
+message GetFctStakingProtocolWithdrawalRequestRequest {
+  // Staking protocol: lido, etherfi, cbeth, rocketpool or eigenlayer
+  string protocol = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_staking_protocol_withdrawal_request record
+message GetFctStakingProtocolWithdrawalRequestResponse {
+  FctStakingProtocolWithdrawalRequest item = 1;
+}
+
+// Query fct_staking_protocol_withdrawal_request data
+service FctStakingProtocolWithdrawalRequestService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListFctStakingProtocolWithdrawalRequestRequest) returns (ListFctStakingProtocolWithdrawalRequestResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_staking_protocol_withdrawal_request"
+    };
+  }
+  // Get record | Retrieve a single record by protocol
+  rpc Get(GetFctStakingProtocolWithdrawalRequestRequest) returns (GetFctStakingProtocolWithdrawalRequestResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_staking_protocol_withdrawal_request/{protocol}"
+    };
+  }
+}

@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Rocket Pool rETH mints and burns, from the TokensMinted and TokensBurned events of the rETH token
+
+message IntRocketpoolRethEvent {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // minted (ETH deposited for rETH) or burned (rETH burned for ETH)
+  string event_name = 12;
+  // Address the rETH was minted to or burned from, lowercase 0x-prefixed
+  string account = 13;
+  // rETH minted or burned, in wei
+  string reth_amount_wei = 14;
+  // ETH deposited or paid out, in wei
+  string eth_amount_wei = 15;
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 16;
+  // Wall clock time of the block the event was emitted in
+  uint32 event_date_time = 17;
+  // Execution transaction hash that emitted the event
+  string transaction_hash = 18;
+  // Log index of the event within the block
+  uint32 log_index = 19;
+}
+
+// Request for listing int_rocketpool_reth_event records
+message ListIntRocketpoolRethEventRequest {
+  // Filter by event_block_number - Execution block number the event was emitted in (PRIMARY KEY - required)
+  UInt64Filter event_block_number = 1;
+
+  // Filter by log_index - Log index of the event within the block (ORDER BY column 2 - optional)
+  UInt32Filter log_index = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by event_name - minted (ETH deposited for rETH) or burned (rETH burned for ETH) (optional)
+  StringFilter event_name = 4;
+  // Filter by account - Address the rETH was minted to or burned from, lowercase 0x-prefixed (optional)
+  StringFilter account = 5;
+  // Filter by reth_amount_wei - rETH minted or burned, in wei (optional)
+  StringFilter reth_amount_wei = 6;
+  // Filter by eth_amount_wei - ETH deposited or paid out, in wei (optional)
+  StringFilter eth_amount_wei = 7;
+  // Filter by event_date_time - Wall clock time of the block the event was emitted in (optional)
+  UInt32Filter event_date_time = 8;
+  // Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
+  StringFilter transaction_hash = 9;
+
+  // The maximum number of int_rocketpool_reth_event to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 10;
+  // A page token, received from a previous `ListIntRocketpoolRethEvent` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 11;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 12;
+}
+
+// Response for listing int_rocketpool_reth_event records
+message ListIntRocketpoolRethEventResponse {
+  // The list of int_rocketpool_reth_event.
+  repeated IntRocketpoolRethEvent int_rocketpool_reth_event = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_rocketpool_reth_event record by primary key
+message GetIntRocketpoolRethEventRequest {
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_rocketpool_reth_event record
+message GetIntRocketpoolRethEventResponse {
+  IntRocketpoolRethEvent item = 1;
+}
+
+// Query int_rocketpool_reth_event data
+service IntRocketpoolRethEventService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListIntRocketpoolRethEventRequest) returns (ListIntRocketpoolRethEventResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntRocketpoolRethEventRequest) returns (GetIntRocketpoolRethEventResponse);
+}

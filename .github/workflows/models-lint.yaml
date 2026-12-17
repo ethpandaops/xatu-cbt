@@ -6,8 +6,10 @@ on:
       - 'models/transformations/**'
       - 'scripts/lint-model-statements.py'
       - 'scripts/test-networking-models.py'
+      - 'scripts/test-staking-protocol-models.py'
       - 'models/external/canonical_beacon_block*.sql'
       - 'migrations/225_gloas_networking.up.sql'
+      - 'migrations/240_staking_protocol.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -41,3 +43,16 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/networking.sql"
+
+  staking_protocol:
+    name: staking protocol model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Decode mainnet rETH, Rocket Pool, ether.fi and Lido operator logs and combine protocol events
+        run: |
+          python3 scripts/test-staking-protocol-models.py > "$RUNNER_TEMP/staking.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/staking.sql"
