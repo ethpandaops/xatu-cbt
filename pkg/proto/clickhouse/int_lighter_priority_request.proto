@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every priority request queued on the Lighter rollup contract
+message IntLighterPriorityRequest {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Chain the request goes to: lighter
+  string chain = 12;
+  // Block of the NewPriorityRequest event
+  uint32 block_number = 13;
+  // Timestamp of the block
+  uint32 block_date_time = 14;
+  // Position of its transaction in the block
+  uint32 transaction_index = 15;
+  // Transaction that queued the request
+  string transaction_hash = 16;
+  // Position of the NewPriorityRequest event in the block
+  uint32 log_index = 17;
+  // Lighter rollup contract that queued it, lowercase 0x-prefixed
+  string rollup = 18;
+  // Account the request is queued for, as emitted: the caller, or the user a messaging contract forwarded
+  string sender = 19;
+  // Position of the request in the priority queue
+  uint64 serial_id = 20;
+  // Request type as emitted, with codes that differ between contract versions
+  uint32 pubdata_type = 21;
+  // Request data as emitted, 0x-prefixed hex
+  string pubdata = 22;
+  // Time after which an unexecuted request lets anyone put the contract in desert mode
+  uint32 expiration_date_time = 23;
+}
+
+// Request for listing int_lighter_priority_request records
+message ListIntLighterPriorityRequestRequest {
+  // Filter by chain - Chain the request goes to: lighter (PRIMARY KEY - required)
+  StringFilter chain = 1;
+
+  // Filter by block_number - Block of the NewPriorityRequest event (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by transaction_hash - Transaction that queued the request (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by log_index - Position of the NewPriorityRequest event in the block (ORDER BY column 4 - optional)
+  UInt32Filter log_index = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 6;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 7;
+  // Filter by rollup - Lighter rollup contract that queued it, lowercase 0x-prefixed (optional)
+  StringFilter rollup = 8;
+  // Filter by sender - Account the request is queued for, as emitted: the caller, or the user a messaging contract forwarded (optional)
+  StringFilter sender = 9;
+  // Filter by serial_id - Position of the request in the priority queue (optional)
+  UInt64Filter serial_id = 10;
+  // Filter by pubdata_type - Request type as emitted, with codes that differ between contract versions (optional)
+  UInt32Filter pubdata_type = 11;
+  // Filter by pubdata - Request data as emitted, 0x-prefixed hex (optional)
+  StringFilter pubdata = 12;
+  // Filter by expiration_date_time - Time after which an unexecuted request lets anyone put the contract in desert mode (optional)
+  UInt32Filter expiration_date_time = 13;
+
+  // The maximum number of int_lighter_priority_request to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLighterPriorityRequest` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_lighter_priority_request records
+message ListIntLighterPriorityRequestResponse {
+  // The list of int_lighter_priority_request.
+  repeated IntLighterPriorityRequest int_lighter_priority_request = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_lighter_priority_request record by primary key
+message GetIntLighterPriorityRequestRequest {
+  // Chain the request goes to: lighter
+  string chain = 1; // Primary key (required)
+}
+
+// Response for getting a single int_lighter_priority_request record
+message GetIntLighterPriorityRequestResponse {
+  IntLighterPriorityRequest item = 1;
+}
+
+// Query int_lighter_priority_request data
+service IntLighterPriorityRequestService {
+  // List records | Every priority request queued on the Lighter rollup contract
+  rpc List(ListIntLighterPriorityRequestRequest) returns (ListIntLighterPriorityRequestResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLighterPriorityRequestRequest) returns (GetIntLighterPriorityRequestResponse);
+}

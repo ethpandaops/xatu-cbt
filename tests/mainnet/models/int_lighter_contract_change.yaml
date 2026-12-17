@@ -1,0 +1,17 @@
+model: int_lighter_contract_change
+network: mainnet
+dataset: lighter
+assertions:
+    # Expected rows come from the upgrade parameters the gatekeeper passed the rollup (additional
+    # contract, desert verifier, state root verifier), the state root verifier cleared after its
+    # one use, and the gatekeeper's NoticePeriodStart and NoticePeriodChange events: the upgrade
+    # at 26,603,141 was announced with no notice after the notice period was cut to 0.
+    - name: Both upgrades' verifier swaps, the one-time state root verifier and the upgrade schedule are recorded
+      sql: |
+        SELECT
+          count() AS changes,
+          arrayStringConcat(arraySort(groupArray(concat(toString(block_number), ' ', contract_role, ' ', change, ' ', previous_value, ' ', new_value))), ', ') AS summary
+        FROM int_lighter_contract_change FINAL
+      expected:
+        changes: 9
+        summary: "26471926 rollup desert_verifier 0x975210588389526a3a1def1628e7a4d7abdfd121 0xec6b495b02f506fd3027e9235465f3d163c06fdc, 26471926 rollup state_root_verifier 0x0000000000000000000000000000000000000000 0x54ceaef9cd1e5c87827165d39c77e62bbfcca1c3, 26471926 upgrade_gatekeeper notice_period  1814400, 26471953 rollup state_root_verifier 0x54ceaef9cd1e5c87827165d39c77e62bbfcca1c3 0x0000000000000000000000000000000000000000, 26603046 upgrade_gatekeeper upgrade_announced  0x0000000000000000000000000000000000000000,0xc3c3fcb808df22f817261d1f1e60250e0bf79b6c,0xabe5f0ea56cb91a7f6e18fe6905520c7935c250a,0x0000000000000000000000000000000000000000 version 82 notice 0s, 26603085 upgrade_gatekeeper notice_period  0, 26603141 rollup additional 0xa40ecafe53abae5c62014f60819d6f907e58dfe6 0xea569bd8139089f476b6eb4a78132091b46f4bae, 26603141 rollup desert_verifier 0xec6b495b02f506fd3027e9235465f3d163c06fdc 0x8f9e35d7d6daee0b0abfe3d3a384f8db3071f68c, 26603141 upgrade_gatekeeper notice_period  1814400"
