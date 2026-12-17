@@ -72,8 +72,8 @@ message FctOpWithdrawal {
 
 // Request for listing fct_op_withdrawal records
 message ListFctOpWithdrawalRequest {
-  // Filter by chain - OP Stack chain, such as op_mainnet, base or unichain (PRIMARY KEY - required)
-  StringFilter chain = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by chain - OP Stack chain, such as op_mainnet, base or unichain (PRIMARY KEY - required unless using alternatives: last_proven_date_time)
+  StringFilter chain = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
 
   // Filter by withdrawal_hash - Withdrawal hash, lowercase 0x-prefixed (ORDER BY column 2 - optional)
   StringFilter withdrawal_hash = 2 [(google.api.field_behavior) = OPTIONAL];
@@ -104,8 +104,8 @@ message ListFctOpWithdrawalRequest {
   NullableUInt32Filter first_proven_date_time = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by last_proven_block_number - Block of the latest proof (optional)
   NullableUInt32Filter last_proven_block_number = 15 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_proven_date_time - Timestamp of the latest proof (optional)
-  NullableUInt32Filter last_proven_date_time = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by last_proven_date_time - Timestamp of the latest proof (PROJECTION: p_by_last_proven_date_time - alternative to chain)
+  NullableUInt32Filter last_proven_date_time = 16 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_last_proven_date_time", (clickhouse.v1.projection_alternative_for) = "chain", (clickhouse.v1.required_group) = "primary_key"];
   // Filter by last_proof_transaction_hash - Transaction of the latest proof (optional)
   NullableStringFilter last_proof_transaction_hash = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by dispute_game_address - Dispute game of the proof the finalization used once finalized, or of the latest proof before (optional)

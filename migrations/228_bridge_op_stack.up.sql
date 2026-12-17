@@ -261,6 +261,9 @@ CREATE TABLE fct_op_dispute_game_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) ORDER BY (factory, game_address)
+SETTINGS
+    deduplicate_merge_projection_mode = 'rebuild',
+    lightweight_mutation_projection_mode = 'rebuild'
 COMMENT 'Current state of every dispute game of the OP Stack chains in dim_bridge_contract: one row per game';
 
 CREATE TABLE fct_op_dispute_game ON CLUSTER '{cluster}' AS fct_op_dispute_game_local ENGINE = Distributed(
@@ -268,6 +271,13 @@ CREATE TABLE fct_op_dispute_game ON CLUSTER '{cluster}' AS fct_op_dispute_game_l
     currentDatabase(),
     fct_op_dispute_game_local,
     cityHash64(factory)
+);
+
+ALTER TABLE fct_op_dispute_game_local ON CLUSTER '{cluster}'
+ADD PROJECTION p_by_created_date_time
+(
+    SELECT *
+    ORDER BY (`created_date_time`)
 );
 
 CREATE TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}' (
@@ -304,6 +314,10 @@ CREATE TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) ORDER BY (chain, withdrawal_hash)
+SETTINGS
+    allow_nullable_key = 1,
+    deduplicate_merge_projection_mode = 'rebuild',
+    lightweight_mutation_projection_mode = 'rebuild'
 COMMENT 'Current state of every withdrawal of the OP Stack chains in dim_bridge_contract seen on L1: one row per withdrawal hash';
 
 CREATE TABLE fct_op_withdrawal ON CLUSTER '{cluster}' AS fct_op_withdrawal_local ENGINE = Distributed(
@@ -311,4 +325,11 @@ CREATE TABLE fct_op_withdrawal ON CLUSTER '{cluster}' AS fct_op_withdrawal_local
     currentDatabase(),
     fct_op_withdrawal_local,
     cityHash64(chain, withdrawal_hash)
+);
+
+ALTER TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}'
+ADD PROJECTION p_by_last_proven_date_time
+(
+    SELECT *
+    ORDER BY (`last_proven_date_time`)
 );
