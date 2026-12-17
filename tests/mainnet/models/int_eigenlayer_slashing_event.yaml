@@ -1,6 +1,6 @@
 model: int_eigenlayer_slashing_event
 network: mainnet
-extra_models: [int_eigenlayer_staker_event]
+extra_models: [int_eigenlayer_staker_event, fct_eigenlayer_daily]
 external_data:
     canonical_execution_logs:
         url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_slashing_canonical_execution_logs.parquet
@@ -31,3 +31,7 @@ assertions:
       assertions:
         - {type: equals, column: from_slashing, value: 7}
         - {type: equals, column: total, value: 17}
+    - name: The day's slashings reach the daily table
+      sql: SELECT sum(slashing_count) AS s FROM fct_eigenlayer_daily FINAL
+      assertions:
+        - {type: equals, column: s, value: 7}

@@ -1,6 +1,7 @@
 model: fct_eigenlayer_validator
 network: mainnet
 dataset: eigenlayer_hash_era
+extra_models: [fct_eigenlayer_daily]
 assertions:
     - name: Every fixture validator pointing at a pod is linked
       sql: SELECT count() AS c, uniqExact(pod_address) AS pods FROM fct_eigenlayer_validator FINAL
@@ -31,3 +32,12 @@ assertions:
       sql: SELECT count() AS c FROM int_eigenlayer_pod_event FINAL WHERE pod_address = '0xf8fa25133586bb645b70c89162929ec53d769341'
       assertions:
         - {type: equals, column: c, value: 0}
+    # The latest balance each pod proved for a validator it still holds, summed from the fixture
+    # logs by pubkey hash. It includes validators proved before the fixture starts.
+    - name: Daily restaked balance follows hash-named proofs
+      sql: |
+        SELECT restaked_validator_count, restaked_balance_gwei
+        FROM fct_eigenlayer_daily FINAL WHERE day_start_date = today()
+      assertions:
+        - {type: equals, column: restaked_validator_count, value: 10}
+        - {type: equals, column: restaked_balance_gwei, value: 31336229903731}
