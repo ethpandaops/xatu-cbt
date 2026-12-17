@@ -34,11 +34,14 @@ type FctOpWithdrawalRow struct {
 	DisputeGameAddress *string `ch:"dispute_game_address" json:"dispute_game_address"`
 	DisputeGameStatus *string `ch:"dispute_game_status" json:"dispute_game_status"`
 	DisputeGameMoveCount *uint32 `ch:"dispute_game_move_count" json:"dispute_game_move_count"`
+	LatestProofDisputeGameAddress *string `ch:"latest_proof_dispute_game_address" json:"latest_proof_dispute_game_address"`
+	LatestProofDisputeGameStatus *string `ch:"latest_proof_dispute_game_status" json:"latest_proof_dispute_game_status"`
 	Finalized bool `ch:"finalized" json:"finalized"`
 	FinalizedSuccess *bool `ch:"finalized_success" json:"finalized_success"`
 	FinalizedBlockNumber *uint32 `ch:"finalized_block_number" json:"finalized_block_number"`
 	FinalizedDateTime *uint32 `ch:"finalized_date_time" json:"finalized_date_time"`
 	FinalizedTransactionHash *string `ch:"finalized_transaction_hash" json:"finalized_transaction_hash"`
+	FinalizedProofSubmitter *string `ch:"finalized_proof_submitter" json:"finalized_proof_submitter"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -102,6 +105,12 @@ func (r *FctOpWithdrawalRow) ToProto() *FctOpWithdrawal {
 	if r.DisputeGameMoveCount != nil {
 		p.DisputeGameMoveCount = wrapperspb.UInt32(*r.DisputeGameMoveCount)
 	}
+	if r.LatestProofDisputeGameAddress != nil {
+		p.LatestProofDisputeGameAddress = wrapperspb.String(*r.LatestProofDisputeGameAddress)
+	}
+	if r.LatestProofDisputeGameStatus != nil {
+		p.LatestProofDisputeGameStatus = wrapperspb.String(*r.LatestProofDisputeGameStatus)
+	}
 	p.Finalized = r.Finalized
 	if r.FinalizedSuccess != nil {
 		p.FinalizedSuccess = wrapperspb.Bool(*r.FinalizedSuccess)
@@ -114,6 +123,9 @@ func (r *FctOpWithdrawalRow) ToProto() *FctOpWithdrawal {
 	}
 	if r.FinalizedTransactionHash != nil {
 		p.FinalizedTransactionHash = wrapperspb.String(*r.FinalizedTransactionHash)
+	}
+	if r.FinalizedProofSubmitter != nil {
+		p.FinalizedProofSubmitter = wrapperspb.String(*r.FinalizedProofSubmitter)
 	}
 	return p
 }

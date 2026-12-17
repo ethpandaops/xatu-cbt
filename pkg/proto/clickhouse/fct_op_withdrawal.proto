@@ -46,28 +46,34 @@ message FctOpWithdrawal {
   google.protobuf.UInt32Value last_proven_date_time = 26;
   // Transaction of the latest proof
   google.protobuf.StringValue last_proof_transaction_hash = 27;
-  // Dispute game of the latest proof
+  // Dispute game of the proof the finalization used once finalized, or of the latest proof before
   google.protobuf.StringValue dispute_game_address = 28;
   // Status of that game: in_progress, challenger_wins or defender_wins
   google.protobuf.StringValue dispute_game_status = 29;
   // Moves posted in that game
   google.protobuf.UInt32Value dispute_game_move_count = 30;
+  // Dispute game of the latest proof
+  google.protobuf.StringValue latest_proof_dispute_game_address = 31;
+  // Status of that game: in_progress, challenger_wins or defender_wins
+  google.protobuf.StringValue latest_proof_dispute_game_status = 32;
   // Whether a WithdrawalFinalized event was emitted
-  bool finalized = 31;
+  bool finalized = 33;
   // Whether the finalized withdrawal call succeeded
-  google.protobuf.BoolValue finalized_success = 32;
+  google.protobuf.BoolValue finalized_success = 34;
   // Block of the finalization
-  google.protobuf.UInt32Value finalized_block_number = 33;
+  google.protobuf.UInt32Value finalized_block_number = 35;
   // Timestamp of the finalization
-  google.protobuf.UInt32Value finalized_date_time = 34;
+  google.protobuf.UInt32Value finalized_date_time = 36;
   // Transaction of the finalization
-  google.protobuf.StringValue finalized_transaction_hash = 35;
+  google.protobuf.StringValue finalized_transaction_hash = 37;
+  // Submitter whose proof the finalization used, on OptimismPortal2
+  google.protobuf.StringValue finalized_proof_submitter = 38;
 }
 
 // Request for listing fct_op_withdrawal records
 message ListFctOpWithdrawalRequest {
-  // Filter by chain - OP Stack chain, such as op_mainnet, base or unichain (PRIMARY KEY - required)
-  StringFilter chain = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by chain - OP Stack chain, such as op_mainnet, base or unichain (PRIMARY KEY - required unless using alternatives: last_proven_date_time)
+  StringFilter chain = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
 
   // Filter by withdrawal_hash - Withdrawal hash, lowercase 0x-prefixed (ORDER BY column 2 - optional)
   StringFilter withdrawal_hash = 2 [(google.api.field_behavior) = OPTIONAL];
@@ -98,26 +104,32 @@ message ListFctOpWithdrawalRequest {
   NullableUInt32Filter first_proven_date_time = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by last_proven_block_number - Block of the latest proof (optional)
   NullableUInt32Filter last_proven_block_number = 15 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_proven_date_time - Timestamp of the latest proof (optional)
-  NullableUInt32Filter last_proven_date_time = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by last_proven_date_time - Timestamp of the latest proof (PROJECTION: p_by_last_proven_date_time - alternative to chain)
+  NullableUInt32Filter last_proven_date_time = 16 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_last_proven_date_time", (clickhouse.v1.projection_alternative_for) = "chain", (clickhouse.v1.required_group) = "primary_key"];
   // Filter by last_proof_transaction_hash - Transaction of the latest proof (optional)
   NullableStringFilter last_proof_transaction_hash = 17 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by dispute_game_address - Dispute game of the latest proof (optional)
+  // Filter by dispute_game_address - Dispute game of the proof the finalization used once finalized, or of the latest proof before (optional)
   NullableStringFilter dispute_game_address = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by dispute_game_status - Status of that game: in_progress, challenger_wins or defender_wins (optional)
   NullableStringFilter dispute_game_status = 19 [(google.api.field_behavior) = OPTIONAL];
   // Filter by dispute_game_move_count - Moves posted in that game (optional)
   NullableUInt32Filter dispute_game_move_count = 20 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by latest_proof_dispute_game_address - Dispute game of the latest proof (optional)
+  NullableStringFilter latest_proof_dispute_game_address = 21 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by latest_proof_dispute_game_status - Status of that game: in_progress, challenger_wins or defender_wins (optional)
+  NullableStringFilter latest_proof_dispute_game_status = 22 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized - Whether a WithdrawalFinalized event was emitted (optional)
-  BoolFilter finalized = 21 [(google.api.field_behavior) = OPTIONAL];
+  BoolFilter finalized = 23 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_success - Whether the finalized withdrawal call succeeded (optional)
-  NullableBoolFilter finalized_success = 22 [(google.api.field_behavior) = OPTIONAL];
+  NullableBoolFilter finalized_success = 24 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_block_number - Block of the finalization (optional)
-  NullableUInt32Filter finalized_block_number = 23 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt32Filter finalized_block_number = 25 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_date_time - Timestamp of the finalization (optional)
-  NullableUInt32Filter finalized_date_time = 24 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt32Filter finalized_date_time = 26 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_transaction_hash - Transaction of the finalization (optional)
-  NullableStringFilter finalized_transaction_hash = 25 [(google.api.field_behavior) = OPTIONAL];
+  NullableStringFilter finalized_transaction_hash = 27 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by finalized_proof_submitter - Submitter whose proof the finalization used, on OptimismPortal2 (optional)
+  NullableStringFilter finalized_proof_submitter = 28 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_op_withdrawal to return.
   // If unspecified, at most 100 items will be returned.
