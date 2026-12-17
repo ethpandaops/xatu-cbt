@@ -11,16 +11,13 @@
 #
 # Logs and blocks come from eth_getLogs and block timestamps, and traces from
 # trace_transaction.
-#
-# The files live on the test-fixtures/op-stack-bridge branch until they move to
-# data.ethpandaops.io.
 external_data:
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/6d17662989da8f8b62c933b713cd7a0ad58230ee/op_stack_bridge_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/op_stack_bridge_canonical_execution_block.parquet
         network_column: meta_network_name
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/6d17662989da8f8b62c933b713cd7a0ad58230ee/op_stack_bridge_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/op_stack_bridge_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_traces:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/c697324221432bfe014c66558628d4dbee8de6f7/op_stack_bridge_canonical_execution_traces.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/op_stack_bridge_canonical_execution_traces.parquet
         network_column: meta_network_name
