@@ -36,6 +36,7 @@ dependencies:
 -- the end of a day counts the events before the next midnight, and today ends
 -- at the time of the run. OP Stack days end at the last day both proofs and
 -- finalizations have reached, so open withdrawals never carry past the data.
+-- least() skips NULL, so an empty source sets no limit.
 -- finalized_value counts withdrawals whose call succeeded: a failed call
 -- leaves the ETH in the portal.
 SELECT throwIf(
@@ -50,8 +51,8 @@ SELECT throwIf(
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 least(
-    (SELECT toDate(max(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }}),
-    (SELECT toDate(max(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_finalization" "helpers" "from" }})
+    (SELECT toDate(maxOrNull(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }}),
+    (SELECT toDate(maxOrNull(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_finalization" "helpers" "from" }})
 ) AS last_day,
 portals AS (
     SELECT DISTINCT address, chain

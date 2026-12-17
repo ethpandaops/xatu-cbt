@@ -119,15 +119,15 @@ daily AS (
 ),
 -- Days end at the last day both the pod event and the staker event sources have reached, as both have events
 -- every day, so totals stop where the data does. Pod events depend on int_eigenlayer_pod, so pods are covered
--- at least that far.
+-- at least that far. least() skips NULL, so an empty source sets no limit.
 days AS (
     SELECT addDays(first_day, number) AS day
     FROM (
         SELECT
             (SELECT min(day) FROM daily) AS first_day,
             least(
-                (SELECT toDate(max(event_date_time)) FROM {{ index .dep "{{transformation}}" "int_eigenlayer_pod_event" "helpers" "from" }}),
-                (SELECT toDate(max(event_date_time)) FROM {{ index .dep "{{transformation}}" "int_eigenlayer_staker_event" "helpers" "from" }})
+                (SELECT toDate(maxOrNull(event_date_time)) FROM {{ index .dep "{{transformation}}" "int_eigenlayer_pod_event" "helpers" "from" }}),
+                (SELECT toDate(maxOrNull(event_date_time)) FROM {{ index .dep "{{transformation}}" "int_eigenlayer_staker_event" "helpers" "from" }})
             ) AS last_day
     )
     ARRAY JOIN range(toUInt64(greatest(0, dateDiff('day', first_day, last_day) + 1))) AS number

@@ -33,11 +33,13 @@ assertions:
       assertions:
         - {type: equals, column: c, value: 0}
     # The latest balance each pod proved for a validator it still holds, summed from the fixture
-    # logs by pubkey hash. It includes validators proved before the fixture starts.
+    # logs by pubkey hash. It includes validators proved before the fixture starts. The days end on
+    # 2026-10-07, the day of the fixture's last pod event.
     - name: Daily restaked balance follows hash-named proofs
       sql: |
-        SELECT restaked_validator_count, restaked_balance_gwei
-        FROM fct_eigenlayer_daily FINAL WHERE day_start_date = today()
+        SELECT restaked_validator_count, restaked_balance_gwei, day_start_date = (SELECT max(day_start_date) FROM fct_eigenlayer_daily FINAL) AS last
+        FROM fct_eigenlayer_daily FINAL WHERE day_start_date = '2026-10-07'
       assertions:
         - {type: equals, column: restaked_validator_count, value: 10}
         - {type: equals, column: restaked_balance_gwei, value: 31336229903731}
+        - {type: equals, column: last, value: 1}
