@@ -52,8 +52,8 @@ message FctOpDisputeGame {
 
 // Request for listing fct_op_dispute_game records
 message ListFctOpDisputeGameRequest {
-  // Filter by factory - DisputeGameFactory proxy, lowercase 0x-prefixed (PRIMARY KEY - required)
-  StringFilter factory = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by factory - DisputeGameFactory proxy, lowercase 0x-prefixed (PRIMARY KEY - required unless using alternatives: created_date_time)
+  StringFilter factory = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
 
   // Filter by game_address - Dispute game proxy, lowercase 0x-prefixed (ORDER BY column 2 - optional)
   StringFilter game_address = 2 [(google.api.field_behavior) = OPTIONAL];
@@ -78,8 +78,8 @@ message ListFctOpDisputeGameRequest {
   NullableStringFilter bond = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by created_block_number - Block the game was created in (optional)
   UInt32Filter created_block_number = 12 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by created_date_time - Timestamp of that block (optional)
-  UInt32Filter created_date_time = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by created_date_time - Timestamp of that block (PROJECTION: p_by_created_date_time - alternative to factory)
+  UInt32Filter created_date_time = 13 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_created_date_time", (clickhouse.v1.projection_alternative_for) = "factory", (clickhouse.v1.required_group) = "primary_key"];
   // Filter by move_count - Counter-claims posted against the root claim and later claims (optional)
   UInt32Filter move_count = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by last_move_date_time - Timestamp of the block of the latest move (optional)

@@ -6,21 +6,18 @@
 # canonical_execution_logs holds every log of the OP Mainnet, Unichain and Base
 # portals, L1StandardBridges and dispute game factories, and the moves and
 # resolutions of the games they created in the window. canonical_execution_traces
-# holds every call frame of the transactions that proved a withdrawal or created
-# a game. canonical_execution_block holds every block of the window.
+# holds every call frame of the transactions that proved or finalized a
+# withdrawal or created a game. canonical_execution_block holds every block of the window.
 #
 # Logs and blocks come from eth_getLogs and block timestamps, and traces from
 # trace_transaction.
-#
-# The files live on the test-fixtures/op-stack-bridge branch until they move to
-# data.ethpandaops.io.
 external_data:
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/6d17662989da8f8b62c933b713cd7a0ad58230ee/op_stack_bridge_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/op_stack_bridge_canonical_execution_block.parquet
         network_column: meta_network_name
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/6d17662989da8f8b62c933b713cd7a0ad58230ee/op_stack_bridge_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/op_stack_bridge_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_traces:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/019e62fee3543cbe2c0160c2db0be8573e7ac082/op_stack_bridge_canonical_execution_traces.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/op_stack_bridge_canonical_execution_traces.parquet
         network_column: meta_network_name
