@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every event an OP Stack OptimismPortal emitted, with the withdrawal and deposit fields decoded
+message IntOpPortalEvent {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // OP Stack chain of the portal, such as op_mainnet, base or unichain
+  string chain = 12;
+  // Block of the event
+  uint32 block_number = 13;
+  // Timestamp of the block
+  uint32 block_date_time = 14;
+  // Position of its transaction in the block
+  uint32 transaction_index = 15;
+  // Transaction that emitted the event
+  string transaction_hash = 16;
+  // Position of the event in the block
+  uint32 log_index = 17;
+  // OptimismPortal proxy that emitted the event, lowercase 0x-prefixed
+  string portal = 18;
+  // transaction_deposited, withdrawal_proven, withdrawal_proven_extension1, withdrawal_finalized, upgraded or other
+  string event_name = 19;
+  // Withdrawal hash, for withdrawal events
+  google.protobuf.StringValue withdrawal_hash = 20;
+  // Deposit sender, or the L2 sender of a proven withdrawal
+  google.protobuf.StringValue from_address = 21;
+  // Deposit recipient on L2, or the L1 target of a proven withdrawal
+  google.protobuf.StringValue to_address = 22;
+  // Account that submitted the proof, for withdrawal_proven_extension1
+  google.protobuf.StringValue proof_submitter = 23;
+  // Whether the withdrawal call succeeded, for withdrawal_finalized
+  google.protobuf.BoolValue success = 24;
+  // Event signature hash
+  string topic0 = 25;
+  // Fourth topic as emitted, such as the deposit version
+  google.protobuf.StringValue topic3 = 26;
+  // Event data as emitted, 0x-prefixed hex
+  google.protobuf.StringValue data = 27;
+}
+
+// Request for listing int_op_portal_event records
+message ListIntOpPortalEventRequest {
+  // Filter by chain - OP Stack chain of the portal, such as op_mainnet, base or unichain (PRIMARY KEY - required)
+  StringFilter chain = 1;
+
+  // Filter by block_number - Block of the event (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by transaction_hash - Transaction that emitted the event (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by log_index - Position of the event in the block (ORDER BY column 4 - optional)
+  UInt32Filter log_index = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 6;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 7;
+  // Filter by portal - OptimismPortal proxy that emitted the event, lowercase 0x-prefixed (optional)
+  StringFilter portal = 8;
+  // Filter by event_name - transaction_deposited, withdrawal_proven, withdrawal_proven_extension1, withdrawal_finalized, upgraded or other (optional)
+  StringFilter event_name = 9;
+  // Filter by withdrawal_hash - Withdrawal hash, for withdrawal events (optional)
+  NullableStringFilter withdrawal_hash = 10;
+  // Filter by from_address - Deposit sender, or the L2 sender of a proven withdrawal (optional)
+  NullableStringFilter from_address = 11;
+  // Filter by to_address - Deposit recipient on L2, or the L1 target of a proven withdrawal (optional)
+  NullableStringFilter to_address = 12;
+  // Filter by proof_submitter - Account that submitted the proof, for withdrawal_proven_extension1 (optional)
+  NullableStringFilter proof_submitter = 13;
+  // Filter by success - Whether the withdrawal call succeeded, for withdrawal_finalized (optional)
+  NullableBoolFilter success = 14;
+  // Filter by topic0 - Event signature hash (optional)
+  StringFilter topic0 = 15;
+  // Filter by topic3 - Fourth topic as emitted, such as the deposit version (optional)
+  NullableStringFilter topic3 = 16;
+  // Filter by data - Event data as emitted, 0x-prefixed hex (optional)
+  NullableStringFilter data = 17;
+
+  // The maximum number of int_op_portal_event to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntOpPortalEvent` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_op_portal_event records
+message ListIntOpPortalEventResponse {
+  // The list of int_op_portal_event.
+  repeated IntOpPortalEvent int_op_portal_event = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_op_portal_event record by primary key
+message GetIntOpPortalEventRequest {
+  // OP Stack chain of the portal, such as op_mainnet, base or unichain
+  string chain = 1; // Primary key (required)
+}
+
+// Response for getting a single int_op_portal_event record
+message GetIntOpPortalEventResponse {
+  IntOpPortalEvent item = 1;
+}
+
+// Query int_op_portal_event data
+service IntOpPortalEventService {
+  // List records | Every event an OP Stack OptimismPortal emitted, with the withdrawal and deposit fields decoded
+  rpc List(ListIntOpPortalEventRequest) returns (ListIntOpPortalEventResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntOpPortalEventRequest) returns (GetIntOpPortalEventResponse);
+}

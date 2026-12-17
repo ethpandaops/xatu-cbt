@@ -163,7 +163,7 @@ CREATE TABLE int_op_deposit_local ON CLUSTER '{cluster}' (
     `transaction_hash` FixedString(66) COMMENT 'Transaction that made the deposit' CODEC(ZSTD(1)),
     `log_index` UInt32 COMMENT 'Position of the event in the block' CODEC(ZSTD(1)),
     `portal` String COMMENT 'OptimismPortal proxy, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `from_address` String COMMENT 'Sender of the L2 transaction; contract senders arrive aliased' CODEC(ZSTD(1)),
+    `from_address` String COMMENT 'Sender of the L2 transaction, aliased when a contract sent it' CODEC(ZSTD(1)),
     `to_address` String COMMENT 'Recipient of the L2 transaction' CODEC(ZSTD(1)),
     `version` UInt64 COMMENT 'Deposit encoding version' CODEC(ZSTD(1)),
     `mint` Nullable(UInt256) COMMENT 'ETH minted on L2 in wei, for version 0' CODEC(ZSTD(1)),

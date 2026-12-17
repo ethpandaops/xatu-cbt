@@ -70,10 +70,40 @@ FROM values(
     ('arbitrum_one', 'arbitrum', 'inbox', '0x4dbd4fc535ac27206064b68ffcf827b0a60bab3f', 12525700, NULL, false, false, [], 'Inbox'),
     ('arbitrum_one', 'arbitrum', 'sequencer_inbox', '0x1c479675ad559dc151f6ec7ed3fbf8cee79582b6', 15411056, NULL, false, false, [], 'SequencerInbox'),
     ('arbitrum_one', 'arbitrum', 'outbox', '0x0b9857ae2d4a3dbe74ffe1d7df045bb7f96e4840', 15411056, NULL, false, false, [], 'Outbox'),
+    -- The Nitro bridge still pays withdrawals proven through the Classic outboxes.
+    ('arbitrum_one', 'arbitrum', 'outbox', '0x667e23abd27e623c11d4cc00ca3ec4d0bd63337a', 12642748, NULL, false, false, [], 'Outbox (Classic, first)'),
+    ('arbitrum_one', 'arbitrum', 'outbox', '0x760723cd2e632826c38fef8cd438a4cc7e7e1a40', 13131408, NULL, false, false, [], 'Outbox (Classic)'),
     ('arbitrum_one', 'arbitrum', 'rollup', '0x5ef0d09d1e6204141b4d37530808ed19f60fba35', 15411056, 21830860, false, false, [], 'Rollup'),
     ('arbitrum_one', 'arbitrum', 'rollup', '0x4dceb440657f21083db8add07665f8ddbe1dcfc0', 21830860, NULL, false, false, [], 'Rollup (BoLD)'),
     ('arbitrum_one', 'arbitrum', 'gateway_router', '0x72ce9c846789fdb6fc1f34ac4ad25dd9ef7031ef', 12640865, NULL, false, false, [], 'L1GatewayRouter'),
     ('arbitrum_one', 'arbitrum', 'erc20_gateway', '0xa3a7b6f88361f48403514059f1f16c8e78d60eec', 12640867, NULL, false, true, [], 'L1ERC20Gateway'),
-    ('arbitrum_one', 'arbitrum', 'custom_gateway', '0xcee284f754e854890e311e3280b767f80797180d', 12647126, NULL, false, true, [], 'L1CustomGateway')
+    ('arbitrum_one', 'arbitrum', 'custom_gateway', '0xcee284f754e854890e311e3280b767f80797180d', 12647126, NULL, false, true, [], 'L1CustomGateway'),
+    -- Unwraps WETH and forwards the ETH into the bridge, so it holds nothing.
+    ('arbitrum_one', 'arbitrum', 'weth_gateway', '0xd92023e9d9911199a6711321d1277285e6d4e2db', 12725751, NULL, false, false, [], 'L1WethGateway'),
+    -- Other gateways depositing into the bridge, found from their deposits.
+    -- Their custody is not checked yet.
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0xd3b5b60020504bc3489d6949d545893982ba3011', 13262298, NULL, false, false, [], 'DAI gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x6142f1c8bbf02e6a6bd074e8d564c9a5420a0676', 14207255, NULL, false, false, [], 'Livepeer gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x797758746c150cdcaac38d294319322d2b753d4a', 14264671, NULL, false, false, [], 'Token gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x0f25c1dc2a9922304f2eac71dca9b07e310e8e5a', 15497052, NULL, false, false, [], 'Token gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x01cdc91b0a9ba741903aa3699bf4ce31d6c5cc06', 16098445, NULL, false, false, [], 'Token gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0xbbce8aa77782f13d4202a230d978f361b011db27', 16840312, NULL, false, false, [], 'Token gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x84b9700e28b23f873b82c1beb23d86c091b6079e', 21916640, NULL, false, false, [], 'Token gateway'),
+    -- Robinhood Chain, an Arbitrum chain that settles on Ethereum, deployed by the
+    -- RollupCreator at block 24994238 and its token bridge one block later. The WETH
+    -- gateway unwraps deposits, so their ETH sits in the bridge, not the gateway.
+    ('robinhood_chain', 'arbitrum', 'bridge', '0xdf8755334ce7a73ccf6b581c02ea649ae3e864b3', 24994238, NULL, true, false, [], 'Bridge'),
+    ('robinhood_chain', 'arbitrum', 'inbox', '0x1a07cc4bd17e0118bdb54d70990d2158abad7a2d', 24994238, NULL, false, false, [], 'Inbox'),
+    ('robinhood_chain', 'arbitrum', 'sequencer_inbox', '0xbd0d173eeb87d57a09521c24388a12789f33ba96', 24994238, NULL, false, false, [], 'SequencerInbox'),
+    ('robinhood_chain', 'arbitrum', 'rollup_event_inbox', '0xc34f4907822d1cdc6ae3038be22e6f12dea35bd4', 24994238, NULL, false, false, [], 'RollupEventInbox'),
+    ('robinhood_chain', 'arbitrum', 'outbox', '0xf0ce991ea4a0d2400a4ab49b20ae333f6dce3de9', 24994238, NULL, false, false, [], 'Outbox'),
+    ('robinhood_chain', 'arbitrum', 'rollup', '0x23a19d23e89166adedbdcb432518ab01e4272d94', 24994238, NULL, false, false, [], 'Rollup (BoLD)'),
+    ('robinhood_chain', 'arbitrum', 'challenge_manager', '0x6f38fc91105fc9a43931dca33450ab3315e3d4fa', 24994238, NULL, false, false, [], 'EdgeChallengeManager'),
+    ('robinhood_chain', 'arbitrum', 'upgrade_executor', '0x552603b4bc1f5e896af2854548d6380f45f1b4bf', 24994238, NULL, false, false, [], 'UpgradeExecutor'),
+    ('robinhood_chain', 'arbitrum', 'proxy_admin', '0x1232813bdd40aa9d53066a880de78a4be70b90fd', 24994238, NULL, false, false, [], 'ProxyAdmin'),
+    ('robinhood_chain', 'arbitrum', 'gateway_router', '0x6a2e3a1e16fc29f27ce61429746d558d656975bb', 24994239, NULL, false, false, [], 'L1GatewayRouter'),
+    ('robinhood_chain', 'arbitrum', 'erc20_gateway', '0x85001cc4867c5e1c22da4b79bb8852b9e2a06da0', 24994239, NULL, false, true, [], 'L1ERC20Gateway'),
+    ('robinhood_chain', 'arbitrum', 'custom_gateway', '0x9368eaebfe6e063c69dcf8126711a6997e0ecee1', 24994239, NULL, false, true, [], 'L1CustomGateway'),
+    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway')
 )
 WHERE '{{ .env.NETWORK }}' = 'mainnet'
