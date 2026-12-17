@@ -1,4 +1,5 @@
-"""Check that the OP Stack facts refuse to run until dim_bridge_contract has their contracts.
+"""Check that the OP Stack facts refuse to run on mainnet until dim_bridge_contract has their contracts,
+and run on other networks, which have none.
 
 Run from the repository root with
 python3 scripts/test-op-stack-registry-guard.py | clickhouse local --multiquery
@@ -10,12 +11,13 @@ from pathlib import Path
 MODELS = ["fct_op_dispute_game", "fct_op_withdrawal"]
 
 
-def guard(name):
+def guard(name, network="mainnet"):
     sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[2]
     statement = sql.split(";", 1)[0]
     if "throwIf(" not in statement or "dim_bridge_contract" not in statement:
         raise ValueError(f"{name} does not start with a dim_bridge_contract guard")
     statement = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', statement)
+    statement = statement.replace("{{ .env.NETWORK }}", network)
     return statement.split("SELECT throwIf(", 1)[1].rsplit(",", 1)[0]
 
 
@@ -32,6 +34,7 @@ print(f"CREATE TABLE dim_bridge_contract ({ddl.split(') ENGINE')[0]}) ENGINE=Rep
 
 for name in MODELS:
     print(f"SELECT throwIf(NOT ({guard(name)}), '{name} ran before the registry loaded');")
+    print(f"SELECT throwIf({guard(name, 'hoodi')}, '{name} refused to run on a network without registry rows');")
 print(registry() + ";")
 for name in MODELS:
     print(f"SELECT throwIf({guard(name)}, '{name} refused to run with the registry loaded');")
