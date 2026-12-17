@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - name: Guards fail on an empty registry and pass on a loaded one
+      - name: Guards fail on an empty registry and pass on a loaded one, and late cleanups keep later rows
         run: |
           python3 scripts/test-op-stack-registry-guard.py > "$RUNNER_TEMP/guard.sql"
           docker run --rm -i --entrypoint clickhouse \
