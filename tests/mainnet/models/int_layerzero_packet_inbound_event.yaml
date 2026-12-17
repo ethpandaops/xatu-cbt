@@ -1,0 +1,50 @@
+model: int_layerzero_packet_inbound_event
+network: mainnet
+dataset: layerzero
+assertions:
+    - name: Every inbound endpoint event, by kind
+      sql: |
+        SELECT
+          countIf(event_name = 'packet_verified') AS verified,
+          countIf(event_name = 'packet_delivered') AS delivered,
+          countIf(event_name = 'lz_receive_alert') AS alerts
+        FROM int_layerzero_packet_inbound_event FINAL
+      assertions:
+        - type: equals
+          column: verified
+          value: 1710
+        - type: equals
+          column: delivered
+          value: 1711
+        - type: equals
+          column: alerts
+          value: 9
+    # The computed guid matches the one the alert carries, and the hash of the
+    # guid and message it reports matches what the endpoint committed.
+    - name: An alert decodes and its payload is the committed one
+      sql: |
+        SELECT
+          countIf(
+            a.guid = '0x290522993496f09740fa43709c68fd191f5f2efde90dfeebc982887f94d11c1a'
+            AND a.src_eid = 30102
+            AND a.nonce = 95
+            AND a.receiver = '0x19993b3cf15c1055063468eb932f5e335a7526ea'
+            AND a.executor = '0x173272739bd7aa6e4e214714048a9fe699453059'
+            AND a.gas = 19001
+            AND a.reason = '0x'
+          ) AS matching,
+          (
+            SELECT countIf(a2.payload_hash = v.payload_hash)
+            FROM (SELECT * FROM int_layerzero_packet_inbound_event FINAL WHERE event_name = 'lz_receive_alert') AS a2
+            INNER JOIN (SELECT * FROM int_layerzero_packet_inbound_event FINAL WHERE event_name = 'packet_verified') AS v
+                USING (receiver, src_eid, sender, nonce)
+          ) AS alerts_on_committed_payload
+        FROM int_layerzero_packet_inbound_event AS a FINAL
+        WHERE a.transaction_hash = '0x798489f8c312c65a463d616953175c0eb735ffdfb828eccc5c87d7ffd8f67597'
+      assertions:
+        - type: equals
+          column: matching
+          value: 1
+        - type: equals
+          column: alerts_on_committed_payload
+          value: 9

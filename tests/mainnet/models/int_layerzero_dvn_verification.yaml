@@ -1,0 +1,39 @@
+model: int_layerzero_dvn_verification
+network: mainnet
+dataset: layerzero
+assertions:
+    - name: One row per PayloadVerified, all for packets to Ethereum
+      sql: |
+        SELECT
+          COUNT(*) AS verifications,
+          uniqExact(dvn) AS dvns,
+          countIf(dst_eid != 30101) AS elsewhere
+        FROM int_layerzero_dvn_verification FINAL
+      assertions:
+        - type: equals
+          column: verifications
+          value: 5472
+        - type: equals
+          column: dvns
+          value: 27
+        - type: equals
+          column: elsewhere
+          value: 0
+    - name: The DVN, packet header and payload hash decode
+      sql: |
+        SELECT
+          countIf(
+            dvn = '0x589dedbd617e0cbcb916a9223f4d1300c294236b'
+            AND src_eid = 30111
+            AND sender = '0x000000000000000000000000f1fcb4cbd57b67d683972a59b6a7b1e2e8bf27e6'
+            AND nonce = 74941
+            AND receiver = '0x6d6620efa72948c5f68a3c8646d58c00d3f4a980'
+            AND payload_hash = '0x413984a0f81c36b391b2ed5d3fbe71fe5d25a8d9fa5058b38871b31130815d47'
+            AND confirmations = 20
+          ) AS matching
+        FROM int_layerzero_dvn_verification FINAL
+        WHERE block_number = 26642000 AND log_index = 93
+      assertions:
+        - type: equals
+          column: matching
+          value: 1
