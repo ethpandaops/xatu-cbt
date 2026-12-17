@@ -1,5 +1,5 @@
-"""Check that the bridge escrow and contract change models refuse to run on mainnet until dim_bridge_contract is
-loaded, and run with no rows on other networks, which the registry does not list.
+"""Check that the bridge escrow, contract change and timeline models refuse to run on mainnet until
+dim_bridge_contract is loaded, and run with no rows on other networks, which the registry does not list.
 
 Run from the repository root with
 python3 scripts/test-bridge-escrow-registry-guard.py | clickhouse local --multiquery
@@ -8,7 +8,7 @@ python3 scripts/test-bridge-escrow-registry-guard.py | clickhouse local --multiq
 import re
 from pathlib import Path
 
-MODELS = ["fct_bridge_escrow_balance_daily", "int_bridge_contract_change", "int_bridge_contract_implementation"]
+MODELS = ["fct_bridge_escrow_balance_daily", "int_bridge_contract_change", "int_bridge_contract_implementation", "fct_bridge_contract_change"]
 
 
 def guard(name):
