@@ -229,6 +229,17 @@ while IFS= read -r file; do
                 CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
             done
             ;;
+        tests/*/snapshots.yaml)
+            # Snapshots replace transformations in other tests: every model the file
+            # names at HEAD or at the merge base, and so the tests that depend on it.
+            [[ "$(dirname "$file")" == "tests/$NETWORK" ]] || continue
+            merge_base=$(git -C "$REPO_ROOT" merge-base "$BASE_REF" HEAD 2>/dev/null || echo "$BASE_REF")
+            for model in $({ cat "$REPO_ROOT/$file" 2>/dev/null || true; echo; git -C "$REPO_ROOT" show "$merge_base:$file" 2>/dev/null || true; } |
+                    grep -oE '^[[:space:]]+[A-Za-z0-9_]+:[[:space:]]*(#.*)?$' | sed -E 's/^[[:space:]]+//; s/:.*//' | sort -u); do
+                CHANGED_MODELS["$model"]=1
+                CHANGED_MODELS_COUNT=$((CHANGED_MODELS_COUNT + 1))
+            done
+            ;;
         models/scripts/*)
             # Script models run their script through `exec:` in a transformation yml.
             # A script no model runs (a helper, or a rename the yml doesn't follow
