@@ -10,6 +10,8 @@ on:
       - 'models/external/canonical_beacon_block*.sql'
       - 'migrations/225_gloas_networking.up.sql'
       - 'migrations/240_staking_protocol.up.sql'
+      - 'scripts/test-finality-models.py'
+      - 'migrations/*_finalized_checkpoint_agreement.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -46,6 +48,8 @@ jobs:
 
   staking_protocol:
     name: staking protocol model fixtures
+  finality:
+    name: finality model fixtures
     runs-on: ubuntu-latest
     steps:
       - name: checkout
@@ -56,3 +60,9 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/staking.sql"
+      - name: Test client normalization and agreement summaries
+        run: |
+          python3 scripts/test-finality-models.py > "$RUNNER_TEMP/finality.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/finality.sql"
