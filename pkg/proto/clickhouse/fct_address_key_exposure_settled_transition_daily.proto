@@ -21,12 +21,14 @@ message FctAddressKeyExposureSettledTransitionDaily {
   string to_key_exposure = 14;
   // Balance band in ETH of the larger of the two balances, as eth_tier in fct_address_eth_balance_by_key_exposure_daily
   uint32 eth_tier = 15;
+  // Whether the address signed for the first time over the day, with a transaction or an EIP-7702 authorization, whatever its balance at the end of it
+  bool first_signed = 16;
   // Addresses that made the transition
-  uint32 address_count = 16;
+  uint32 address_count = 17;
   // Their combined balance in wei at the end of the day before, counting only balances of at least 1 ETH
-  string balance_before = 17;
+  string balance_before = 18;
   // Their combined balance in wei at the end of the day, counting only balances of at least 1 ETH
-  string balance_after = 18;
+  string balance_after = 19;
 }
 
 // Request for listing fct_address_key_exposure_settled_transition_daily records
@@ -43,14 +45,17 @@ message ListFctAddressKeyExposureSettledTransitionDailyRequest {
   // Filter by eth_tier - Balance band in ETH of the larger of the two balances, as eth_tier in fct_address_eth_balance_by_key_exposure_daily (ORDER BY column 4 - optional)
   UInt32Filter eth_tier = 4 [(google.api.field_behavior) = OPTIONAL];
 
+  // Filter by first_signed - Whether the address signed for the first time over the day, with a transaction or an EIP-7702 authorization, whatever its balance at the end of it (ORDER BY column 5 - optional)
+  BoolFilter first_signed = 5 [(google.api.field_behavior) = OPTIONAL];
+
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
-  UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter updated_date_time = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by address_count - Addresses that made the transition (optional)
-  UInt32Filter address_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter address_count = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by balance_before - Their combined balance in wei at the end of the day before, counting only balances of at least 1 ETH (optional)
-  StringFilter balance_before = 7 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter balance_before = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by balance_after - Their combined balance in wei at the end of the day, counting only balances of at least 1 ETH (optional)
-  StringFilter balance_after = 8 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter balance_after = 9 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_address_key_exposure_settled_transition_daily to return.
   // If unspecified, at most 100 items will be returned.
