@@ -16,7 +16,7 @@ message DimEntityAlias {
   string organisation = 13;
   // Operator organisation the label maps to, empty when it does not name one
   string operator_organisation = 14;
-  // How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand or own
+  // How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand, own, whale_majority (an old whale_<prefix> name whose stake Stakalytics mostly attributes to one organisation) or whale_address (the whale cluster of its largest unattributed withdrawal address)
   string method = 15;
 }
 
@@ -31,7 +31,7 @@ message ListDimEntityAliasRequest {
   StringFilter organisation = 3;
   // Filter by operator_organisation - Operator organisation the label maps to, empty when it does not name one (optional)
   StringFilter operator_organisation = 4;
-  // Filter by method - How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand or own (optional)
+  // Filter by method - How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand, own, whale_majority (an old whale_<prefix> name whose stake Stakalytics mostly attributes to one organisation) or whale_address (the whale cluster of its largest unattributed withdrawal address) (optional)
   StringFilter method = 5;
 
   // The maximum number of dim_entity_alias to return.
