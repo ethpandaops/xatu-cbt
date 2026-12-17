@@ -3,10 +3,10 @@ network: mainnet
 extra_models: [int_eigenlayer_staker_event, fct_eigenlayer_daily]
 external_data:
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_slashing_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_slashing_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_slashing_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_slashing_canonical_execution_block.parquet
         network_column: meta_network_name
 assertions:
     # Blocks 24,995,000 to 24,995,999 hold seven slashings, each of one strategy.
