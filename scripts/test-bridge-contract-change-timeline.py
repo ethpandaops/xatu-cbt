@@ -50,6 +50,17 @@ LZ_ENDPOINT = "0x1a44076050125825900e736c501f859c50fe728c"
 LZ_SEND = "0xbb2ea70c9e858123480642cf96acbcce1372dce1"
 APP = "0x6c96de32cea08842dcc4058c14d3aaad7fa41dee"
 TX = "0x" + "ab" * 32
+TX2 = "0x" + "ac" * 32
+TX3 = "0x" + "ad" * 32
+TX4 = "0x" + "ae" * 32
+ARB_SEQ_INBOX = "0x1c479675ad559dc151f6ec7ed3fbf8cee79582b6"
+ARB_BRIDGE = "0x8315177ab297ba92a06054ce80a67ed4dbd7ed3a"
+OP_PORTAL = "0xbeb5fc579115071764c7423a4f12edde41f106ed"
+SHARED_ASR = "0xc004d3d0ead9d2f9cdf4f59704c869aca139b52e"
+SYSTEM_CONFIG = "0x229047fed2591dbec1ef1118d64f7af3db9eb290"
+SHARED_LOCKBOX = "0x28cac9a54b762422239bac2698ce7afc72280624"
+OTHER_APP = "0x00000000000000000000000000000000000000f9"
+WORD = "0" * 63
 
 for name in SOURCES:
     print(table(name))
@@ -69,7 +80,19 @@ print(f"""INSERT INTO int_arbitrum_config_event (updated_date_time, chain, block
     (now(), 'arbitrum_one', 25000003, '2026-04-30 00:00:36', 1, '{TX}', 4, 0, '0x4dceb440657f21083db8add07665f8ddbe1dcfc0',
      'wasm_module_root_set', NULL, NULL, NULL, NULL, '0x{"db" * 32}', '0x', NULL),
     (now(), 'arbitrum_one', 25000004, '2026-04-30 00:00:48', 1, '{TX}', 5, 0, '{ARB_UE}', 'upgrade_executed',
-     '0x00000000000000000000000000000000000000c1', NULL, NULL, 0, NULL, '0x', NULL);""")
+     '0x00000000000000000000000000000000000000c1', NULL, NULL, 0, NULL, '0x', NULL),
+    (now(), 'arbitrum_one', 25000005, '2026-04-30 00:01:00', 1, '{TX2}', 6, 0, '{ARB_SEQ_INBOX}', 'batch_poster_set',
+     '0x00000000000000000000000000000000000000c2', NULL, true, NULL, NULL, '0x', NULL),
+    (now(), 'arbitrum_one', 25000005, '2026-04-30 00:01:00', 1, '{TX2}', 7, 0, '{ARB_SEQ_INBOX}', 'owner_function_called',
+     NULL, NULL, NULL, 1, NULL, '0x', NULL),
+    (now(), 'arbitrum_one', 25000006, '2026-04-30 00:01:12', 1, '{TX3}', 8, 0, '{ARB_SEQ_INBOX}', 'owner_function_called',
+     NULL, NULL, NULL, 5, NULL, '0x', NULL),
+    (now(), 'arbitrum_one', 25000007, '2026-04-30 00:01:24', 1, '{TX4}', 9, 0, '{ARB_BRIDGE}', 'outbox_toggle',
+     '0x00000000000000000000000000000000000000c3', NULL, true, NULL, NULL, '0x', NULL),
+    (now(), 'arbitrum_one', 25000008, '2026-04-30 00:01:36', 1, '{TX4}', 10, 0, '{ARB_BRIDGE}', 'upgraded_secondary',
+     '0x00000000000000000000000000000000000000c4', NULL, NULL, NULL, NULL, '0x', NULL),
+    (now(), 'arbitrum_one', 25000009, '2026-04-30 00:01:48', 1, '{TX4}', 11, 0, '0x4dceb440657f21083db8add07665f8ddbe1dcfc0',
+     'user_stake_updated', '0x00000000000000000000000000000000000000c5', NULL, NULL, 1, NULL, '0x', NULL);""")
 
 print(f"""INSERT INTO int_lighter_contract_change (updated_date_time, chain, block_number, block_date_time, transaction_index,
     transaction_hash, contract, contract_role, change, previous_value, new_value) VALUES
@@ -87,21 +110,44 @@ print(f"""INSERT INTO int_layerzero_config_change (updated_date_time, block_numb
      NULL, NULL, NULL, NULL, 15, 2, 0, 0, ['0x00000000000000000000000000000000000000e1', '0x00000000000000000000000000000000000000e2'], []),
     (now(), 25200001, '2026-05-28 00:00:12', 1, '{TX}', 2, 0, '{LZ_ENDPOINT}', 'delegate_set', '{APP}', NULL, NULL, NULL,
      '0x00000000000000000000000000000000000000f1', NULL, NULL, NULL, NULL, NULL, NULL, NULL, [], []),
-    (now(), 25200002, '2026-05-28 00:00:24', 1, '{TX}', 3, 0, '0x00000000000000000000000000000000000000f9', 'peer_set',
-     '0x00000000000000000000000000000000000000f9', 30184, NULL, NULL, NULL, '0x{"00" * 12}{"f8" * 20}', NULL, NULL, NULL,
-     NULL, NULL, NULL, [], []);""")
+    (now(), 25200002, '2026-05-28 00:00:24', 1, '{TX}', 3, 0, '{OTHER_APP}', 'peer_set',
+     '{OTHER_APP}', 30184, NULL, NULL, NULL, '0x{"00" * 12}{"f8" * 20}', NULL, NULL, NULL,
+     NULL, NULL, NULL, [], []),
+    (now(), 25200003, '2026-05-28 00:00:36', 1, '{TX}', 4, 0, '{APP}', 'peer_set',
+     '{APP}', 30184, NULL, NULL, NULL, '0x{"00" * 12}{"f7" * 20}', NULL, NULL, NULL,
+     NULL, NULL, NULL, [], []),
+    (now(), 25200004, '2026-05-28 00:00:48', 1, '{TX}', 5, 0, '{LZ_SEND}', 'uln_config_set', '{APP}', 30101, NULL, NULL,
+     NULL, NULL, NULL, NULL, 0, 255, 0, 0, [], []),
+    (now(), 25200006, '2026-05-28 00:01:12', 1, '{TX}', 7, 0, '{LZ_SEND}', 'uln_config_set', '{APP}', 30102, NULL, NULL,
+     NULL, NULL, NULL, NULL, 18446744073709551615, 0, 255, 0, [], []),
+    (now(), 25200005, '2026-05-28 00:01:00', 1, '{TX}', 6, 0, '{LZ_SEND}', 'executor_config_set', '{APP}', 30101, NULL, NULL,
+     NULL, NULL, '0x00000000000000000000000000000000000000e9', 10000, NULL, NULL, NULL, NULL, [], []);""")
+
+print(f"""INSERT INTO int_bridge_contract_change (updated_date_time, block_number, block_date_time, transaction_index,
+    transaction_hash, log_index, chain, role, address, event_name, change_type, new_address, previous_address, topic0,
+    topic1, topic2, topic3, data) VALUES
+    (now(), 25300000, '2026-06-11 00:00:00', 1, '{TX}', 1, 'op_mainnet', 'portal', '{OP_PORTAL}', 'respected_game_type_set',
+     'config', '', '', '0x049fe9dd413cdf037cce27011cc1790c753118272f3630e6e8bdfa5e82081760', '0x{WORD}1', '0x{"0" * 56}6792914f', '', '0x'),
+    (now(), 26630000, '2026-12-14 17:30:00', 1, '{TX}', 2, 'op_mainnet', 'anchor_state_registry', '{SHARED_ASR}',
+     'respected_game_type_set', 'config', '', '', '0xcee0703b5e4bad4efededab85c9fd1aec17dee7c5f6c584330e0509b677745a2',
+     '', '', '', '0x{WORD}1'),
+    (now(), 25300001, '2026-06-11 00:00:12', 1, '{TX}', 3, 'op_mainnet', 'system_config', '{SYSTEM_CONFIG}', 'config_update',
+     'config', '', '', '0x1d2b0bda21d56b8bd12d4f94ebacffdfb35f5e226f84b461103bb8beab6353be', '0x{WORD}0', '0x{WORD}0', '',
+     '0x{WORD[:-2]}20{WORD}20{"0" * 24}{"ab" * 20}'),
+    (now(), 26629000, '2026-12-14 14:05:35', 1, '{TX}', 4, 'op_mainnet', 'eth_lockbox', '{SHARED_LOCKBOX}', 'initialized',
+     'initialize', '', '', '0x7f26b83ff96e1f2b6a682f133852f6798a09c465da95921460cefb3847402498', '', '', '', '0x{WORD}1');""")
 
 for task_start in (1800000000, 1800000600):
     for statement in render("fct_bridge_contract_change", task_start):
         print(statement + ";")
     if task_start == 1800000000:
-        print("SELECT throwIf(count() != 13, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
+        print("SELECT throwIf(count() != 23, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
         print("DELETE FROM int_lighter_contract_change WHERE change = 'desert_mode';")
 print(next(s for s in render("fct_bridge_contract_change", 1800000000) if s.lstrip().startswith("DELETE")) + ";")
 
 checks = {
     "the second run replaced the first and dropped the change its source no longer has": (
-        "count() = 12 AND min(updated_date_time) = toDateTime(1800000600) AND countIf(event_name = 'desert_mode') = 0"
+        "count() = 22 AND min(updated_date_time) = toDateTime(1800000600) AND countIf(event_name = 'desert_mode') = 0"
     ),
     "Robinhood validators are permissions, one row per validator": (
         "countIf(chain = 'robinhood_chain' AND event_name = 'validators_set' AND change_type = 'permission' "
@@ -114,7 +160,30 @@ checks = {
         "AND countIf(event_name = 'pause_toggled' AND change_type = 'unpause' AND block_number = 25000002) = 1"
     ),
     "the wasm module root is a verifier change": f"countIf(change_type = 'verifier' AND new_value = '0x{'db' * 32}') = 1",
-    "an UpgradeExecutor call is an upgrade": f"countIf(address = '{ARB_UE}' AND change_type = 'upgrade' AND chain = 'arbitrum_one') = 1",
+    "an UpgradeExecutor call is an upgrade naming its action": (
+        f"countIf(address = '{ARB_UE}' AND change_type = 'upgrade' AND chain = 'arbitrum_one' "
+        "AND new_value = '0x00000000000000000000000000000000000000c1' AND subject = '') = 1"
+    ),
+    "an owner call another event describes is dropped, a lone one is kept": (
+        f"countIf(address = '{ARB_SEQ_INBOX}' AND event_name = 'owner_function_called') = 1 "
+        f"AND countIf(address = '{ARB_SEQ_INBOX}' AND event_name = 'owner_function_called' AND new_value = '5' "
+        "AND change_type = 'admin') = 1 "
+        f"AND countIf(address = '{ARB_SEQ_INBOX}' AND event_name = 'batch_poster_set' AND change_type = 'permission') = 1"
+    ),
+    "an outbox toggle is a custody change": f"countIf(address = '{ARB_BRIDGE}' AND event_name = 'outbox_toggle' AND change_type = 'custody') = 1",
+    "secondary upgrades and stake updates stay out": "countIf(event_name IN ('upgraded_secondary', 'user_stake_updated')) = 0",
+    "both respected game type events read the game type": (
+        f"countIf(event_name = 'respected_game_type_set' AND change_type = 'game_type' AND new_value = '1' "
+        f"AND address IN ('{OP_PORTAL}', '{SHARED_ASR}')) = 2"
+    ),
+    "a SystemConfig update names its type and value": (
+        f"countIf(address = '{SYSTEM_CONFIG}' AND event_name = 'config_update' AND subject = '0' "
+        f"AND new_value = '0x{'0' * 24}{'ab' * 20}') = 1"
+    ),
+    "a change before the first registry block of a contract takes its first registry row": (
+        f"countIf(address = '{SHARED_LOCKBOX}' AND event_name = 'initialized' AND label = 'ETHLockbox (shared)' "
+        "AND chain = 'op_mainnet' AND change_type = 'initialize') = 1"
+    ),
     "Lighter verifier, pause and unpause": (
         "countIf(chain = 'lighter' AND change_type = 'verifier' AND previous_value = '0x00000000000000000000000000000000000000d1' "
         "AND new_value = '0x00000000000000000000000000000000000000d2') = 1 "
@@ -124,12 +193,21 @@ checks = {
     "a LayerZero ULN config is a DVN config for app and endpoint": (
         f"countIf(chain = 'layerzero' AND change_type = 'dvn_config' AND subject = '{APP}@30110' AND new_value = "
         "'confirmations=15 required=0x00000000000000000000000000000000000000e1,0x00000000000000000000000000000000000000e2 "
-        "optional= threshold=0') = 1"
+        "optional=default threshold=0') = 1"
     ),
     "a LayerZero delegate is a permission": "countIf(event_name = 'delegate_set' AND change_type = 'permission' AND new_value = '0x00000000000000000000000000000000000000f1') = 1",
-    "an app outside the registry is still on the LayerZero chain": (
-        "countIf(event_name = 'peer_set' AND chain = 'layerzero' AND protocol = 'layerzero_v2' AND label = '' AND change_type = 'config') = 1"
+    "LayerZero keeps registry apps and leaves other apps out": (
+        f"countIf(event_name = 'peer_set' AND address = '{APP}' AND chain = 'layerzero' AND label = 'USDT0 OFTAdapter' "
+        "AND change_type = 'config') = 1 "
+        f"AND countIf(address = '{OTHER_APP}') = 0"
     ),
+    "an app ULN config reads its defaults and none": (
+        f"countIf(change_type = 'dvn_config' AND subject = '{APP}@30101' "
+        "AND new_value = 'confirmations=default required=none optional=default threshold=0') = 1 "
+        f"AND countIf(change_type = 'dvn_config' AND subject = '{APP}@30102' "
+        "AND new_value = 'confirmations=none required=default optional=none threshold=0') = 1"
+    ),
+    "an executor setting is config, not DVN config": "countIf(event_name = 'executor_config_set' AND change_type = 'config') = 1",
 }
 for name, condition in checks.items():
     print(f"SELECT throwIf(NOT ({condition}), 'fct_bridge_contract_change: {name}') FROM fct_bridge_contract_change FINAL;")

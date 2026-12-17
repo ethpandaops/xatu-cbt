@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// One timeline of upgrades, admin, owner, pause, permission and configuration changes of every contract in dim_bridge_contract, from the bridge change models. EIP-1967 upgrades keep one row per proxy and transaction
+// One timeline of upgrades, admin, owner, pause, permission and configuration changes of every contract in dim_bridge_contract and the LayerZero settings of its apps, from the bridge change models. EIP-1967 upgrades keep one row per proxy and transaction
 message FctBridgeContractChange {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -31,13 +31,13 @@ message FctBridgeContractChange {
   string protocol = 19;
   // Contract that changed, lowercase 0x-prefixed
   string address = 20;
-  // Human-readable contract name from dim_bridge_contract, empty for a LayerZero app outside it
+  // Human-readable contract name from dim_bridge_contract
   string label = 21;
   // Other chains the contract serves, from dim_bridge_contract at the block of the change
   repeated string shared_with = 22;
   // Role of the contract in dim_bridge_contract at the block of the change
   string role = 23;
-  // upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving or authorising custody of bridged funds), verifier, game_type, dvn_config or config
+  // upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, game_type, dvn_config (LayerZero DVNs and confirmations) or config
   string change_type = 24;
   // The change as its source model names it, such as implementation_slot_set, ownership_transferred, validators_set or uln_config_set
   string event_name = 25;
@@ -45,7 +45,7 @@ message FctBridgeContractChange {
   string subject = 26;
   // Value before the change when the source records it, such as the previous implementation, owner or guardian, otherwise empty
   string previous_value = 27;
-  // Value after the change: an address, a number or a flag as text, or for LayerZero DVN settings the confirmations, required and optional DVNs and threshold
+  // Value after the change: an address, a number or a flag as text, or for LayerZero DVN settings the confirmations, required and optional DVNs and threshold, where default means the app inherits the default and none means it has none
   string new_value = 28;
   // Model the change comes from
   string source = 29;
@@ -74,7 +74,7 @@ message ListFctBridgeContractChangeRequest {
   // Filter by event_name - The change as its source model names it, such as implementation_slot_set, ownership_transferred, validators_set or uln_config_set (ORDER BY column 7 - optional)
   StringFilter event_name = 7 [(google.api.field_behavior) = OPTIONAL];
 
-  // Filter by new_value - Value after the change: an address, a number or a flag as text, or for LayerZero DVN settings the confirmations, required and optional DVNs and threshold (ORDER BY column 8 - optional)
+  // Filter by new_value - Value after the change: an address, a number or a flag as text, or for LayerZero DVN settings the confirmations, required and optional DVNs and threshold, where default means the app inherits the default and none means it has none (ORDER BY column 8 - optional)
   StringFilter new_value = 8 [(google.api.field_behavior) = OPTIONAL];
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
@@ -85,13 +85,13 @@ message ListFctBridgeContractChangeRequest {
   UInt32Filter transaction_index = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by protocol - Bridge protocol family, from dim_bridge_contract (optional)
   StringFilter protocol = 12 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by label - Human-readable contract name from dim_bridge_contract, empty for a LayerZero app outside it (optional)
+  // Filter by label - Human-readable contract name from dim_bridge_contract (optional)
   StringFilter label = 13 [(google.api.field_behavior) = OPTIONAL];
   // Filter by shared_with - Other chains the contract serves, from dim_bridge_contract at the block of the change (optional)
   ArrayStringFilter shared_with = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by role - Role of the contract in dim_bridge_contract at the block of the change (optional)
   StringFilter role = 15 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving or authorising custody of bridged funds), verifier, game_type, dvn_config or config (optional)
+  // Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, game_type, dvn_config (LayerZero DVNs and confirmations) or config (optional)
   StringFilter change_type = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by subject - What the change applies to when it is not the contract itself: the role hash, validator, game type, or LayerZero app and remote endpoint as app@eid. Empty otherwise (optional)
   StringFilter subject = 17 [(google.api.field_behavior) = OPTIONAL];
@@ -135,7 +135,7 @@ message GetFctBridgeContractChangeResponse {
 
 // Query fct_bridge_contract_change data
 service FctBridgeContractChangeService {
-  // List records | One timeline of upgrades, admin, owner, pause, permission and configuration changes of every contract in dim_bridge_contract, from the bridge change models. EIP-1967 upgrades keep one row per proxy and transaction
+  // List records | One timeline of upgrades, admin, owner, pause, permission and configuration changes of every contract in dim_bridge_contract and the LayerZero settings of its apps, from the bridge change models. EIP-1967 upgrades keep one row per proxy and transaction
   rpc List(ListFctBridgeContractChangeRequest) returns (ListFctBridgeContractChangeResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_bridge_contract_change"
