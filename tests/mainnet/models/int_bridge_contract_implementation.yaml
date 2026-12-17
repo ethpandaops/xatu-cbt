@@ -1,0 +1,40 @@
+model: int_bridge_contract_implementation
+network: mainnet
+# Blocks 26,629,000 to 26,629,999 on 14 Dec 2026. The L1StandardBridges sit behind ChugSplash proxies, which emit
+# no Upgraded event, so only their implementation slot shows their upgrade at 26,629,073. Expected values come
+# from the same blocks in the raw storage diffs.
+external_data:
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_block/1000/26629000.parquet
+        network_column: meta_network_name
+    canonical_execution_storage_diffs:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_storage_diffs/1000/26629000.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per proxy, slot and transaction that changed it
+      sql: |
+        SELECT
+          count() AS total,
+          countIf(slot_name = 'implementation') AS implementation,
+          countIf(slot_name = 'admin') AS admin,
+          countIf(block_number = 26629073) AS upgrade_block
+        FROM int_bridge_contract_implementation FINAL
+      expected:
+        total: 16
+        implementation: 13
+        admin: 3
+        upgrade_block: 10
+    - name: The OP L1StandardBridge upgrade shows in its implementation slot
+      sql: |
+        SELECT
+          previous_address,
+          new_address,
+          chain,
+          role
+        FROM int_bridge_contract_implementation FINAL
+        WHERE address = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1'
+      expected:
+        previous_address: "0xb37a11aadf167b2f0b8dd85372de4bc66cd4a891"
+        new_address: "0x6689ae0ce25899a9a5ef22ddd453d56edabba36e"
+        chain: op_mainnet
+        role: l1_standard_bridge

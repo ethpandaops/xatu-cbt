@@ -110,7 +110,21 @@ FROM values(
     ('robinhood_chain', 'arbitrum', 'gateway_router', '0x6a2e3a1e16fc29f27ce61429746d558d656975bb', 24994239, NULL, false, false, [], 'L1GatewayRouter'),
     ('robinhood_chain', 'arbitrum', 'erc20_gateway', '0x85001cc4867c5e1c22da4b79bb8852b9e2a06da0', 24994239, NULL, false, true, [], 'L1ERC20Gateway'),
     ('robinhood_chain', 'arbitrum', 'custom_gateway', '0x9368eaebfe6e063c69dcf8126711a6997e0ecee1', 24994239, NULL, false, true, [], 'L1CustomGateway'),
-    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway')
+    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway'),
+    -- Contracts that upgrade, own or pause the ones above. OP Mainnet, Unichain and,
+    -- until it moved to its own on 3 Mar 2026, Base pause through one SuperchainConfig.
+    ('op_mainnet', 'op_stack', 'proxy_admin', '0x543ba4aadbab8f9025686bd03993043599c6fb04', 17365800, NULL, false, false, [], 'ProxyAdmin'),
+    ('op_mainnet', 'op_stack', 'proxy_admin_owner', '0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a', 19193284, 25976343, false, false, [], 'ProxyAdmin owner Safe'),
+    ('op_mainnet', 'op_stack', 'proxy_admin_owner', '0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a', 25976344, NULL, false, false, ['unichain'], 'ProxyAdmin owner Safe'),
+    ('op_mainnet', 'op_stack', 'address_manager', '0xde1fcfb0851916ca5101820a69b13a4e276bd81f', 12686687, NULL, false, false, [], 'AddressManager'),
+    ('op_mainnet', 'op_stack', 'superchain_config', '0x95703e0982140d16f8eba6d158fccede42f04a4c', 19064589, 24578432, false, false, ['unichain', 'base'], 'SuperchainConfig'),
+    ('op_mainnet', 'op_stack', 'superchain_config', '0x95703e0982140d16f8eba6d158fccede42f04a4c', 24578433, NULL, false, false, ['unichain'], 'SuperchainConfig'),
+    ('unichain', 'op_stack', 'proxy_admin', '0x3b73fa8d82f511a3cae17b5a26e4e1a2d5e2f2a4', 21116348, NULL, false, false, [], 'ProxyAdmin'),
+    ('unichain', 'op_stack', 'address_manager', '0x8098f676033a377b9defe302e9fe6877cd63d575', 21116347, NULL, false, false, [], 'AddressManager'),
+    ('base', 'op_stack', 'proxy_admin', '0x0475cbcaebd9ce8afa5025828d5b98dfb67e059e', 17482143, NULL, false, false, [], 'ProxyAdmin'),
+    ('base', 'op_stack', 'proxy_admin_owner', '0x7bb41c3008b3f03fe483b28b8db90e19cf07595c', 17872326, NULL, false, false, [], 'ProxyAdmin owner Safe'),
+    ('base', 'op_stack', 'address_manager', '0x8efb6b5c4767b09dc9aa6af4eaa89f749522bae2', 17482143, NULL, false, false, [], 'AddressManager'),
+    ('base', 'op_stack', 'superchain_config', '0xb535ff7f118260a952ce65e7ff41b1743de8ee6c', 24578433, NULL, false, false, [], 'SuperchainConfig')
 )
 WHERE '{{ .env.NETWORK }}' = 'mainnet';
 
