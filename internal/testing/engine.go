@@ -89,6 +89,7 @@ type cbtConfig struct {
 type modelOverrides struct {
 	Config struct {
 		Lag       *int              `yaml:"lag,omitempty"`
+		Interval  map[string]uint64 `yaml:"interval,omitempty"`
 		Schedule  string            `yaml:"schedule,omitempty"`
 		Schedules map[string]string `yaml:"schedules,omitempty"`
 	} `yaml:"config"`

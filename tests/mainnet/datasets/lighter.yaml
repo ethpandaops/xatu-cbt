@@ -1,0 +1,24 @@
+# Mainnet logs, traces and storage diffs of the Lighter contracts, from three
+# windows shared by the Lighter tests, with the blocks of those windows:
+#   23,000,580 to 23,001,159  USDC-only deposits and withdrawals (no traces in this window)
+#   26,471,920 to 26,471,960  a contract upgrade that sets a new desert verifier, then a
+#                             state root replacement checked by a one-time verifier
+#   26,601,800 to 26,603,160  ETH and token deposits and withdrawals, and the upgrade at
+#                             26,603,141 that swaps the batch verifier implementation
+# The logs also hold every RegisterAssetConfig event up to block 26,603,160, which the
+# deposit and withdrawal models read to price assets. The files are built from Xatu's public
+# parquet exports and live on the test-fixtures/lighter branch until they move to data.ethpandaops.io.
+# Lighter has never reverted a batch, entered desert mode or paused, so the windows hold none.
+external_data:
+    canonical_execution_logs:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_traces:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_traces.parquet
+        network_column: meta_network_name
+    canonical_execution_storage_diffs:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_storage_diffs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_block.parquet
+        network_column: meta_network_name

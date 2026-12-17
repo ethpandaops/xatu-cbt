@@ -110,7 +110,14 @@ FROM values(
     ('robinhood_chain', 'arbitrum', 'gateway_router', '0x6a2e3a1e16fc29f27ce61429746d558d656975bb', 24994239, NULL, false, false, [], 'L1GatewayRouter'),
     ('robinhood_chain', 'arbitrum', 'erc20_gateway', '0x85001cc4867c5e1c22da4b79bb8852b9e2a06da0', 24994239, NULL, false, true, [], 'L1ERC20Gateway'),
     ('robinhood_chain', 'arbitrum', 'custom_gateway', '0x9368eaebfe6e063c69dcf8126711a6997e0ecee1', 24994239, NULL, false, true, [], 'L1CustomGateway'),
-    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway')
+    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway'),
+    -- Lighter. The rollup contract holds every asset, and took ETH once ETH became an
+    -- asset. Batch proofs go to the verifier proxy, whose implementation upgrades replace.
+    ('lighter', 'lighter', 'rollup', '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7', 21642011, 23939551, false, true, [], 'ZkLighter'),
+    ('lighter', 'lighter', 'rollup', '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7', 23939552, NULL, true, true, [], 'ZkLighter'),
+    ('lighter', 'lighter', 'verifier', '0xac3ce44b6ff4e402858c99d5699ff63131572baa', 21642011, NULL, false, false, [], 'ZkLighterVerifier'),
+    ('lighter', 'lighter', 'governance', '0xa464da0b43f80ee3ffc4795cbbfc78472b5c81a1', 21642011, NULL, false, false, [], 'Governance'),
+    ('lighter', 'lighter', 'upgrade_gatekeeper', '0x94da8a995d0d82ef0fe7e509c6d76c22603b6f67', 21642011, NULL, false, false, [], 'UpgradeGatekeeper')
 )
 WHERE '{{ .env.NETWORK }}' = 'mainnet';
 
