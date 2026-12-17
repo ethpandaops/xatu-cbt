@@ -1,0 +1,36 @@
+model: int_eigenlayer_staker_event
+network: mainnet
+dataset: eigenlayer_index_era
+assertions:
+    - name: Event counts match the fixture's logs
+      sql: |
+        SELECT
+            countIf(event_name = 'deposit') AS deposit,
+            countIf(event_name = 'pod_shares_updated') AS pod_shares,
+            countIf(event_name = 'new_total_shares') AS totals,
+            countIf(event_name = 'staker_delegated') AS delegated,
+            countIf(event_name = 'staker_undelegated') AS undelegated,
+            countIf(event_name = 'operator_shares_increased') AS increased,
+            countIf(event_name = 'operator_shares_decreased') AS decreased
+        FROM int_eigenlayer_staker_event FINAL
+      assertions:
+        - {type: equals, column: deposit, value: 447}
+        - {type: equals, column: pod_shares, value: 611}
+        - {type: equals, column: totals, value: 1066}
+        - {type: equals, column: delegated, value: 284}
+        - {type: equals, column: undelegated, value: 535}
+        - {type: equals, column: increased, value: 1037}
+        - {type: equals, column: decreased, value: 4191}
+    - name: Columns are filled for each event
+      sql: |
+        SELECT
+            countIf(event_name = 'deposit' AND (token = '' OR strategy = '' OR shares <= 0)) AS bad_deposit,
+            countIf(event_name IN ('pod_shares_updated', 'new_total_shares') AND strategy != '0xbeac0eeeeeeeeeeeeeeeeeeeeeeeeeeeeeebeac0') AS bad_pod,
+            countIf(event_name LIKE 'staker_%' AND operator = '') AS bad_delegation,
+            countIf(length(staker) != 42) AS bad_staker
+        FROM int_eigenlayer_staker_event FINAL
+      assertions:
+        - {type: equals, column: bad_deposit, value: 0}
+        - {type: equals, column: bad_pod, value: 0}
+        - {type: equals, column: bad_delegation, value: 0}
+        - {type: equals, column: bad_staker, value: 0}

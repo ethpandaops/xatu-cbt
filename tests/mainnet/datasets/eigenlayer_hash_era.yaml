@@ -1,0 +1,16 @@
+# Logs of three pods that name validators by pubkey hash, from blocks 24,944,000 to 24,944,999
+# and 26,143,000 to 26,143,999, with their PodDeployed logs, one more pod without its PodDeployed
+# log, and the credentials and pubkeys of 20 of their validators.
+external_data:
+    canonical_execution_logs:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_execution_block.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_withdrawal_credentials:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_beacon_validators_withdrawal_credentials.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_pubkeys:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_beacon_validators_pubkeys.parquet
+        network_column: meta_network_name

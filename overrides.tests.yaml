@@ -5,6 +5,43 @@
 # docs: https://github.com/ethpandaops/cbt?tab=readme-ov-file#model-overrides
 models:
   overrides:
+    # The EigenLayer fixtures join PodDeployed logs from earlier blocks to later events, so
+    # the block models read each fixture in one interval.
+    int_eigenlayer_pod:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_pod_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_staker_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_operator_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_slashing_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
     # Stagger transformation schedules to ensure deps initialize first
     # int_ models (intermediate) should run before fct_ models (final)
     int_attestation_first_seen:

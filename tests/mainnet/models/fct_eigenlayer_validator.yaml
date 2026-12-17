@@ -1,0 +1,33 @@
+model: fct_eigenlayer_validator
+network: mainnet
+dataset: eigenlayer_hash_era
+assertions:
+    - name: Every fixture validator pointing at a pod is linked
+      sql: SELECT count() AS c, uniqExact(pod_address) AS pods FROM fct_eigenlayer_validator FINAL
+      assertions:
+        - {type: equals, column: c, value: 20}
+        - {type: equals, column: pods, value: 3}
+    # Pod 0x0a3bf319 proves validators 2026520 to 2026529 by pubkey hash in block range 26,143,000.
+    - name: Validators restaked by pubkey hash are restaked
+      sql: |
+        SELECT countIf(is_restaked) AS restaked, countIf(is_restaked AND validator_index BETWEEN 2026520 AND 2026529) AS expected
+        FROM fct_eigenlayer_validator FINAL
+      assertions:
+        - {type: equals, column: restaked, value: 10}
+        - {type: equals, column: expected, value: 10}
+    - name: Validators withdrawn by pubkey hash are withdrawn
+      sql: SELECT countIf(withdrawn_date_time IS NOT NULL AND NOT is_restaked) AS withdrawn FROM fct_eigenlayer_validator FINAL
+      assertions:
+        - {type: equals, column: withdrawn, value: 7}
+    - name: A validator without events has no restaking state
+      sql: |
+        SELECT count() AS c FROM fct_eigenlayer_validator FINAL
+        WHERE validator_index = 1048489 AND NOT is_restaked AND restaked_date_time IS NULL
+          AND withdrawn_date_time IS NULL AND last_balance_gwei IS NULL
+          AND pod_owner = '0xe9275c8388af4bf31494364c52b6c53380120d7a'
+      assertions:
+        - {type: equals, column: c, value: 1}
+    - name: Events from a pod without a PodDeployed log are dropped
+      sql: SELECT count() AS c FROM int_eigenlayer_pod_event FINAL WHERE pod_address = '0xf8fa25133586bb645b70c89162929ec53d769341'
+      assertions:
+        - {type: equals, column: c, value: 0}

@@ -91,6 +91,9 @@ type modelOverrides struct {
 		Lag       *int              `yaml:"lag,omitempty"`
 		Schedule  string            `yaml:"schedule,omitempty"`
 		Schedules map[string]string `yaml:"schedules,omitempty"`
+		Interval  *struct {
+			Max uint64 `yaml:"max,omitempty"`
+		} `yaml:"interval,omitempty"`
 	} `yaml:"config"`
 }
 
