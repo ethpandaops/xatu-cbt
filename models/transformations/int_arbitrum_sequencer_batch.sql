@@ -23,12 +23,20 @@ dependencies:
 --   SequencerBatchDelivered(uint256 indexed batchSequenceNumber, bytes32 indexed beforeAcc, bytes32 indexed afterAcc, bytes32 delayedAcc, uint256 afterDelayedMessagesRead, (uint64 minTimestamp, uint64 maxTimestamp, uint64 minBlockNumber, uint64 maxBlockNumber) timeBounds, uint8 dataLocation)
 -- afterDelayedMessagesRead tells fct_arbitrum_message which batch first read
 -- each delayed message. forceInclusion posts a batch with data location no_data.
+-- dim_bridge_contract is scheduled, so CBT does not wait for it before running
+-- this model. Until its first run has written the Arbitrum rows, the query fails
+-- and CBT retries the interval, instead of recording it done with nothing in it.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 contracts AS (
     SELECT chain, address, start_block, ifNull(end_block, toUInt32(4294967295)) AS end_block
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE protocol = 'arbitrum' AND role = 'sequencer_inbox'
+        AND (
+            SELECT throwIf(count() = 0, 'dim_bridge_contract has no Arbitrum rows yet')
+            FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+            WHERE protocol = 'arbitrum'
+        ) = 0
 ),
 logs AS (
     SELECT block_number, transaction_index, transaction_hash, log_index, address, topic1, topic2, topic3, assumeNotNull(data) AS data

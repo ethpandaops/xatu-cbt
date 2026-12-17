@@ -20,6 +20,7 @@ def render(name, start=0, end=0, task=1):
     if missing:
         raise ValueError(f"{name} reads undeclared inputs {sorted(missing)}")
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
+    sql = re.sub(r"\{\{ if \.clickhouse\.cluster \}\}.*?\{\{ end \}\}", "", sql, flags=re.S)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
     sql = sql.replace('{{ .env.NETWORK }}', 'mainnet').replace('{{ .task.start }}', str(task))
     sql = sql.replace('{{ .bounds.start }}', str(start)).replace('{{ .bounds.end }}', str(end))
@@ -29,10 +30,10 @@ def render(name, start=0, end=0, task=1):
     plain = re.findall(r"(?<!GLOBAL )(?<!ASOF )\b(IN \(SELECT|INNER JOIN|LEFT JOIN|ASOF LEFT JOIN)", sql)
     if plain:
         raise ValueError(f"{name} uses {plain[0]} without GLOBAL")
-    # CBT splits a transformation on every ';', so the model must be one statement.
-    if ";" in sql.rstrip().rstrip(";"):
+    # CBT splits a transformation on every ';' and runs the pieces in order.
+    if name.startswith(("int_arbitrum", "fct_arbitrum")) and ";" in sql.rstrip().rstrip(";"):
         raise ValueError(f"{name} contains ';' inside its statement")
-    return sql.rstrip()
+    return sql.rstrip().rstrip(";")
 
 
 def model(name, start=0, end=0, task=1):
@@ -80,6 +81,13 @@ for name in ("dim_bridge_contract", "int_arbitrum_delayed_message", "int_arbitru
              "int_arbitrum_rollup_event", "fct_arbitrum_assertion", "fct_arbitrum_message",
              "fct_arbitrum_deposit", "fct_arbitrum_withdrawal"):
     target(name)
+
+# Before the registry's first run, the models that read it must fail the interval, not record it empty.
+print("SELECT throwIf(count() != 0, 'expected an empty registry') FROM dim_bridge_contract;")
+for name in ("int_arbitrum_delayed_message", "int_arbitrum_sequencer_batch", "int_arbitrum_rollup_event", "fct_arbitrum_withdrawal"):
+    # clickhouse-local reports a missing expected error without failing, so the script's caller checks its output.
+    print(render(name, 21000000, 26646000) + "; -- { serverError FUNCTION_THROW_IF_VALUE_IS_NON_ZERO }")
+    print(f"SELECT throwIf(count() != 0, '{name} wrote rows with an empty registry') FROM {name};")
 model("dim_bridge_contract")
 
 # Delayed messages 2652237 to 2652243, queued in blocks 26643727 to 26643743.

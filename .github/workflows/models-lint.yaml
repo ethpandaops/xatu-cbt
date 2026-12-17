@@ -56,4 +56,6 @@ jobs:
           python3 scripts/test-arbitrum-models.py > "$RUNNER_TEMP/arbitrum.sql"
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
-            local --multiquery < "$RUNNER_TEMP/arbitrum.sql"
+            local --multiquery < "$RUNNER_TEMP/arbitrum.sql" | tee "$RUNNER_TEMP/arbitrum.out"
+          # clickhouse local only reports a statement that did not raise its expected error.
+          ! grep -F "was expected" "$RUNNER_TEMP/arbitrum.out"

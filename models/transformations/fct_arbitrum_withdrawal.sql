@@ -40,12 +40,20 @@ dependencies:
 -- The L2 block and timestamp come from the executeTransaction call in traces:
 --   Nitro   executeTransaction(bytes32[] proof, uint256 index, address l2Sender, address to, uint256 l2Block, uint256 l1Block, uint256 l2Timestamp, uint256 value, bytes data)
 --   Classic executeTransaction(uint256 outboxIndex, bytes32[] proof, uint256 index, address l2Sender, address destAddr, uint256 l2Block, uint256 l1Block, uint256 l2Timestamp, uint256 amount, bytes calldataForL1)
+-- dim_bridge_contract is scheduled, so CBT does not wait for it before running
+-- this model. Until its first run has written the Arbitrum rows, the query fails
+-- and CBT retries the interval, instead of recording it done with nothing in it.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 contracts AS (
     SELECT chain, role, address, start_block, ifNull(end_block, toUInt32(4294967295)) AS end_block
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE protocol = 'arbitrum' AND role IN ('bridge', 'outbox', 'erc20_gateway', 'custom_gateway', 'weth_gateway', 'token_gateway')
+        AND (
+            SELECT throwIf(count() = 0, 'dim_bridge_contract has no Arbitrum rows yet')
+            FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+            WHERE protocol = 'arbitrum'
+        ) = 0
 ),
 calls AS (
     SELECT

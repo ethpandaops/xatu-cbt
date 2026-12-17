@@ -36,12 +36,20 @@ dependencies:
 --   AssertionConfirmed(bytes32 indexed assertionHash, bytes32 blockHash, bytes32 sendRoot)
 -- Outboxes:
 --   SendRootUpdated(bytes32 indexed outputRoot, bytes32 indexed l2BlockHash)
+-- dim_bridge_contract is scheduled, so CBT does not wait for it before running
+-- this model. Until its first run has written the Arbitrum rows, the query fails
+-- and CBT retries the interval, instead of recording it done with nothing in it.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 contracts AS (
     SELECT chain, role, address, start_block, ifNull(end_block, toUInt32(4294967295)) AS end_block
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE protocol = 'arbitrum' AND role IN ('rollup', 'outbox')
+        AND (
+            SELECT throwIf(count() = 0, 'dim_bridge_contract has no Arbitrum rows yet')
+            FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+            WHERE protocol = 'arbitrum'
+        ) = 0
 ),
 logs AS (
     SELECT
