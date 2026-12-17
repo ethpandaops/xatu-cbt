@@ -25,8 +25,8 @@ dependencies:
 -- finalization. It needs a new proof once the chain stops using its factory or
 -- L2OutputOracle, at the block after that contract's last block in
 -- dim_bridge_contract, or at once when dim_bridge_contract never listed it, and
--- once its game is retired or blacklisted. The respected game type is not
--- checked, as in fct_op_withdrawal. Otherwise it could have been finalized once
+-- once its game is retired or blacklisted. The respected game type needs no
+-- check, as fct_op_withdrawal explains. Otherwise it could have been finalized once
 -- the proof is more than the proof maturity delay old and its game resolved for
 -- the defender more than the finality delay before, with the delays in force at
 -- the end of the day, as in fct_op_withdrawal. Proofs made against an
@@ -147,15 +147,9 @@ chain_retirements AS (
 ),
 game_validity AS (
     -- When each game was blacklisted for each chain it secures.
-    SELECT
-        g.served_chain AS served_chain,
-        g.game_address AS game_address,
-        minIf(toNullable(e.event_date_time), e.blacklisted_game = g.game_address) AS blacklisted_date_time
-    FROM (
-        SELECT game_address, game_type, created_date_time, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
-        FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
-    ) AS g
-    GLOBAL INNER JOIN game_rule_events AS e ON e.served_chain = g.served_chain
+    SELECT served_chain, blacklisted_game AS game_address, min(event_date_time) AS blacklisted_date_time
+    FROM game_rule_events
+    WHERE blacklisted_game != ''
     GROUP BY served_chain, game_address
 ),
 

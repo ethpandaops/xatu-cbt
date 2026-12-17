@@ -26,9 +26,11 @@ dependencies:
 -- proof. A proof must be made again when the chain stopped using its factory or
 -- L2OutputOracle, or never listed it, or when its game was retired or
 -- blacklisted, as the portal and its AnchorStateRegistry check. The respected
--- game type is not checked: AnchorStateRegistries set it when initialized
--- without emitting RespectedGameTypeSet, so the logs do not show the type in
--- force. Otherwise the withdrawal could have been finalized
+-- game type needs no check: the portal only accepts a proof against a game that
+-- was of the respected type when created, and that never changes for the game.
+-- The respected type itself changes in upgrade re-initializations that emit no
+-- event, so the logs could not tell it anyway. Otherwise the withdrawal could
+-- have been finalized
 -- once the proof is more than the proof maturity delay old and its game resolved
 -- for the defender more than the finality delay ago. OP Mainnet and Unichain use
 -- 7 days and 3.5 days. Base used the same until its upgrade at block 25,181,743
@@ -175,15 +177,9 @@ chain_retirements AS (
 ),
 game_validity AS (
     -- When each game was blacklisted for each chain it secures.
-    SELECT
-        g.served_chain AS served_chain,
-        g.game_address AS game_address,
-        minIf(toNullable(e.event_date_time), e.blacklisted_game = g.game_address) AS blacklisted_date_time
-    FROM (
-        SELECT game_address, game_type, created_date_time, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
-        FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
-    ) AS g
-    GLOBAL INNER JOIN game_rule_events AS e ON e.served_chain = g.served_chain
+    SELECT served_chain, blacklisted_game AS game_address, min(event_date_time) AS blacklisted_date_time
+    FROM game_rule_events
+    WHERE blacklisted_game != ''
     GROUP BY served_chain, game_address
 )
 SELECT
