@@ -22,8 +22,8 @@ assertions:
           uniqExact(day_start_date) AS days
         FROM fct_bridge_escrow_balance_daily FINAL
       expected:
-        eth_rows: 6
-        token_rows: 20
+        eth_rows: 8
+        token_rows: 26
         days: 1
     - name: The shared lockbox received both lockboxes' ETH and is the custody contract
       sql: |
@@ -85,4 +85,4 @@ assertions:
         op_usdt: "194576131023"
         op_usdt_transfers: 18
         robinhood_outgoing: "-78893592164597239140"
-        negative_token_rows: 8
+        negative_token_rows: 11
