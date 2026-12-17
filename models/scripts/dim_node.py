@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import json
 import base64
+import re
 from datetime import datetime
 
 def execute_clickhouse_query(url, query):
@@ -117,10 +118,11 @@ def fetch_ethseer_validators(ch_url, database_name, external_database, external_
     query = f"""
     SELECT
         `index` AS validator_index,
-        entity AS source
+        argMax(entity, (updated_date_time, entity)) AS source
     FROM cluster('{external_cluster}', {db}.ethseer_validator_entity_local)
     FINAL
     WHERE meta_network_name = '{database_name}'
+    GROUP BY validator_index
     FORMAT JSONCompact
     """
 
@@ -146,6 +148,130 @@ def fetch_ethseer_validators(ch_url, database_name, external_database, external_
     except Exception as e:
         print(f"Warning: Failed to fetch ethseer validators: {e}", file=sys.stderr)
         return {}
+
+LIDO_NETWORKS = {
+    'mainnet': {
+        'keys_api': 'https://keys-api.lido.fi',
+        'withdrawal_vault': '0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f',
+    },
+}
+LIDO_ROLE_SUFFIX = re.compile(r'(\s*-\s*|\s+)(pto|pgo|iodc\+?|do|ee|eeo|operator|professional trusted operator)(\s.*)?$', re.IGNORECASE)
+LIDO_KEYS_BATCH = 1000
+
+
+def lido_request(url, body=None):
+    """Call the Lido Keys API, which rejects requests without a user agent"""
+    headers = {'user-agent': 'xatu-cbt', 'content-type': 'application/json'}
+    data = json.dumps(body).encode('utf-8') if body is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers)
+    return json.loads(urllib.request.urlopen(req, timeout=60).read().decode('utf-8'))['data']
+
+
+def lido_name_stem(name):
+    """The firm in a Lido operator name, without the role a module adds ("Galaxy - PTO" -> "galaxy")"""
+    base = LIDO_ROLE_SUFFIX.sub('', name.split(' - ')[0].strip())
+    base = re.split(r'-(?=[A-Z]{2,})', base)[0]
+    return re.sub(r'[^a-z0-9]', '', base.lower())
+
+
+def find_lido_keys(keys_api, pubkeys):
+    """Map each pubkey Lido knows to its (staking module address, operator index)"""
+    found = {}
+    for i in range(0, len(pubkeys), LIDO_KEYS_BATCH):
+        for key in lido_request(f"{keys_api}/v1/keys/find", {'pubkeys': pubkeys[i:i + LIDO_KEYS_BATCH]}):
+            found[key['key'].lower()] = (key['moduleAddress'].lower(), int(key['operatorIndex']))
+    return found
+
+
+def label_lido_operators(ch_url, target_db, network_name, merged):
+    """
+    Name the Lido operator of every validator that withdraws to Lido's vault but
+    carries no operator label (unlabelled, or ethseer's plain 'lido').
+
+    An operator ethseer already labels keeps its label. An operator in a newer
+    module takes the label of the operator in a labelled module with the same
+    reward address or the same firm name, so one firm has one entity across
+    modules. Any other operator gets '<firm>_lido', and an operator of a
+    community module '<module>_operator<index>_lido'.
+    """
+    config = LIDO_NETWORKS.get(network_name)
+    if not config:
+        return
+    keys_api = config['keys_api']
+
+    result = execute_clickhouse_query(ch_url, f"""
+        SELECT validator_index, pubkey
+        FROM `{target_db}`.`dim_validator` FINAL
+        WHERE withdrawal_address = '{config['withdrawal_vault']}'
+        FORMAT JSONCompact
+    """)
+    vault = {int(row[0]): row[1].lower() for row in result.get('data', [])}
+    targets = [i for i, _ in vault.items() if merged.get(i, {}).get('source', 'lido') == 'lido']
+    labelled_by_slug = {}
+    for i in vault:
+        source = merged.get(i, {}).get('source', 'lido')
+        if source != 'lido' and source.endswith('_lido') and len(labelled_by_slug.setdefault(source, [])) < 3:
+            labelled_by_slug[source].append(i)
+    print(f"  Lido vault validators: {len(vault)}, without an operator label: {len(targets)}")
+    if not targets:
+        return
+
+    modules = {m['stakingModuleAddress'].lower(): m for m in lido_request(f"{keys_api}/v1/modules")}
+    operators = {
+        (address, int(o['index'])): o
+        for address, module in modules.items()
+        for o in lido_request(f"{keys_api}/v1/modules/{module['id']}/operators")['operators']
+    }
+
+    sample = [vault[i] for indexes in labelled_by_slug.values() for i in indexes]
+    sample_keys = find_lido_keys(keys_api, sample)
+    slug_of = {}
+    for slug, indexes in labelled_by_slug.items():
+        for i in indexes:
+            if vault[i] in sample_keys:
+                slug_of.setdefault(sample_keys[vault[i]], slug)
+    by_reward = {}
+    by_stem = {}
+    for operator, slug in slug_of.items():
+        by_reward.setdefault(operators[operator]['rewardAddress'].lower(), set()).add(slug)
+        by_stem.setdefault(lido_name_stem(operators[operator]['name']), set()).add(slug)
+
+    def slug_for(operator):
+        if operator in slug_of:
+            return slug_of[operator]
+        info = operators.get(operator)
+        if not info:
+            return None
+        module = modules[operator[0]]
+        if module['type'].startswith('community'):
+            return f"{re.sub(r'[^a-z0-9]', '', module['name'].lower())}_operator{operator[1]}_lido"
+        reward = by_reward.get(info['rewardAddress'].lower(), set())
+        if len(reward) == 1:
+            return next(iter(reward))
+        stem = lido_name_stem(info['name'])
+        matches = {s for known, slugs in by_stem.items() if known.startswith(stem) or stem.startswith(known) for s in slugs} if len(stem) >= 4 else set()
+        if len(matches) == 1:
+            return next(iter(matches))
+        return f"{stem}_lido" if stem else None
+
+    target_keys = find_lido_keys(keys_api, [vault[i] for i in targets])
+    labelled = 0
+    for i in targets:
+        operator = target_keys.get(vault[i])
+        slug = operator and slug_for(operator)
+        if not slug:
+            continue
+        merged[i] = {
+            'name': None,
+            'groups': [],
+            'tags': ['source:lido-keys-api'],
+            'attributes': {},
+            'validator_index': i,
+            'source': slug,
+        }
+        labelled += 1
+    print(f"  Validators labelled with their Lido operator: {labelled}")
+
 
 def merge_validator_data(cartographoor_validators, ethseer_validators):
     """Merge validator data from both sources, with cartographoor taking precedence"""
@@ -239,6 +365,14 @@ def main():
         # Step 5: Merge data from both sources
         print(f"\nMerging validator data from both sources...")
         merged_validators = merge_validator_data(cartographoor_validators, ethseer_validators)
+
+        print(f"\nLabelling Lido operators from the Lido Keys API...")
+        try:
+            label_lido_operators(ch_url, target_db, network_name, merged_validators)
+        except Exception as e:
+            print(f"WARNING: Failed to label Lido operators: {e}", file=sys.stderr)
+            print("Continuing without Lido operator labels...", file=sys.stderr)
+
         validators_to_insert = list(merged_validators.values())
 
         if not validators_to_insert:
