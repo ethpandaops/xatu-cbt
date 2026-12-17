@@ -54,14 +54,14 @@ GLOBAL INNER JOIN
 WHERE l.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND l.meta_network_name = '{{ .env.NETWORK }}'
     AND l.address = '0x308861a430be4cce5502d0a12724771fc6daf216'
-    -- A rebase mints the protocol fee to the fee recipient through depositToRecipient, which emits Deposit with no ETH entering the pool
+    -- Rebase transactions mint the protocol fee and MembershipManager's rewards through depositToRecipient, which emits Deposit with no ETH entering the pool
     AND l.transaction_hash GLOBAL NOT IN (
         SELECT transaction_hash
         FROM {{ index .dep "{{external}}" "canonical_execution_logs" "helpers" "from" }} FINAL
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
             AND meta_network_name = '{{ .env.NETWORK }}'
             AND address = '0x308861a430be4cce5502d0a12724771fc6daf216'
-            AND topic0 = '0xafea3ee583ed00355634c0a2f47d947b6af95fda2bc1dbe0ff919c45166789d4'
+            AND topic0 = '0x11c6bf55864ff83827df712625d7a80e5583eef0264921025e7cd22003a21511'
     )
     AND l.topic0 IN (
         '0xa241faf62e66ce518d1934ce4c936d806a02289ba483fac23beb8c15755be90d',

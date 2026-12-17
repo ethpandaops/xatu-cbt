@@ -1,9 +1,10 @@
 model: int_etherfi_deposit
 network: mainnet
 # Blocks 25496000-25544999, one interval, around the EtherFiRedemptionManager and WithdrawRequestNFT
-# upgrades at block 25533308 so both event versions of each appear. Every log of the ether.fi
-# contracts, plus up to 40 logs per matching topic0 from other contracts (Transfer, Deposit and
-# other shared signatures) that must be ignored. Blocks are those the logs and traces reference.
+# upgrades at block 25533308 so both event versions of each appear. Every log of the LiquidityPool,
+# WithdrawRequestNFT, PriorityWithdrawalQueue, EtherFiRedemptionManager and EtherFiAdmin, plus up to
+# 40 logs per matching topic0 from other contracts that must be ignored. Blocks are those the logs
+# and traces reference.
 external_data:
     canonical_execution_logs:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_logs.parquet
@@ -12,9 +13,9 @@ external_data:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_block.parquet
         network_column: meta_network_name
 assertions:
-    # Golden values from mainnet Xatu: 118 Deposit logs on the LiquidityPool, 36 of them the protocol
-    # fee minted in a rebase transaction (with ProtocolFeePaid), which are not deposits.
-    - name: Deposits match the chain, without the protocol fee mints
+    # Golden values from mainnet Xatu: 118 Deposit logs on the LiquidityPool, 36 of them minted in a
+    # rebase transaction (with Rebase), which are not deposits.
+    - name: Deposits match the chain, without the mints in rebase transactions
       sql: |
         SELECT
           count() AS n,

@@ -5,7 +5,7 @@ package cbt;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// ether.fi LiquidityPool deposits on Ethereum mainnet, excluding the protocol fee minted at each rebase
+// ether.fi LiquidityPool deposits on Ethereum mainnet, excluding the protocol fee and MembershipManager rewards minted in rebase transactions
 
 message IntEtherfiDeposit {
   // Timestamp when the record was last updated

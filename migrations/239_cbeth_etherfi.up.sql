@@ -1,28 +1,3 @@
-CREATE TABLE int_cbeth_supply_event_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'Supply change: mint or burn',
-    `minter` String COMMENT 'The Coinbase minter that minted or burned the cbETH, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `account` String COMMENT 'The address that received minted cbETH, or the minter for a burn, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `amount_wei` UInt256 COMMENT 'cbETH minted or burned, in wei' CODEC(ZSTD(1)),
-    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Timestamp of the execution block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (event_block_number, log_index)
-COMMENT 'Coinbase cbETH mints and burns on Ethereum mainnet. Coinbase wraps and unwraps staked ETH off chain, so these are the only on-chain deposit and withdrawal flows cbETH has';
-
-CREATE TABLE int_cbeth_supply_event ON CLUSTER '{cluster}' AS int_cbeth_supply_event_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_cbeth_supply_event_local,
-    cityHash64(event_block_number, log_index)
-);
-
 CREATE TABLE int_cbeth_exchange_rate_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `oracle` String COMMENT 'The oracle address that set the rate, lowercase 0x-prefixed' CODEC(ZSTD(1)),
@@ -63,38 +38,12 @@ CREATE TABLE int_etherfi_deposit_local ON CLUSTER '{cluster}' (
     `updated_date_time`
 ) PARTITION BY toStartOfMonth(event_date_time)
 ORDER BY (event_block_number, log_index)
-COMMENT 'ether.fi LiquidityPool deposits on Ethereum mainnet, excluding the protocol fee minted at each rebase';
+COMMENT 'ether.fi LiquidityPool deposits on Ethereum mainnet, excluding the protocol fee and MembershipManager rewards minted in rebase transactions';
 
 CREATE TABLE int_etherfi_deposit ON CLUSTER '{cluster}' AS int_etherfi_deposit_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
     int_etherfi_deposit_local,
-    cityHash64(event_block_number, log_index)
-);
-
-CREATE TABLE int_etherfi_supply_event_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `token` LowCardinality(String) COMMENT 'Token whose supply changed: eeth or weeth',
-    `event_name` LowCardinality(String) COMMENT 'Supply change: mint or burn',
-    `account` String COMMENT 'The address the tokens were minted to or burned from, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `amount_wei` UInt256 COMMENT 'Tokens minted or burned, in wei. eETH counts in ETH at the current share rate, weETH in eETH shares' CODEC(ZSTD(1)),
-    `shares` UInt256 COMMENT 'eETH shares minted or burned. For weETH, equal to amount_wei' CODEC(ZSTD(1)),
-    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Timestamp of the execution block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (event_block_number, log_index)
-COMMENT 'ether.fi eETH share and weETH mints and burns on Ethereum mainnet';
-
-CREATE TABLE int_etherfi_supply_event ON CLUSTER '{cluster}' AS int_etherfi_supply_event_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_etherfi_supply_event_local,
     cityHash64(event_block_number, log_index)
 );
 
@@ -150,27 +99,4 @@ CREATE TABLE int_etherfi_exchange_rate ON CLUSTER '{cluster}' AS int_etherfi_exc
     currentDatabase(),
     int_etherfi_exchange_rate_local,
     cityHash64(event_block_number, log_index)
-);
-
-CREATE TABLE int_etherfi_node_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `node_address` String COMMENT 'The EtherFiNode contract address, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'Event that named the node: stake_deposit, node_deployed, validator_created or pubkey_linked',
-    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Timestamp of the execution block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (node_address, event_block_number, log_index)
-COMMENT 'ether.fi EtherFiNode contracts on Ethereum mainnet, one row per StakingManager or EtherFiNodesManager event that names one. ether.fi validators have a withdrawal address that is one of these nodes or an EigenPod a node owns';
-
-CREATE TABLE int_etherfi_node ON CLUSTER '{cluster}' AS int_etherfi_node_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_etherfi_node_local,
-    cityHash64(node_address)
 );
