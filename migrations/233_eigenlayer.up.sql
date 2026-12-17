@@ -80,39 +80,6 @@ CREATE TABLE int_eigenlayer_staker_event ON CLUSTER '{cluster}' AS int_eigenlaye
     cityHash64(`staker`)
 );
 
-CREATE TABLE int_eigenlayer_withdrawal_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'withdrawal_queued, slashing_withdrawal_queued, withdrawal_completed, slashing_withdrawal_completed or withdrawal_migrated',
-    `contract_name` LowCardinality(String) COMMENT 'The contract that emitted the event: strategy_manager (before M2) or delegation_manager',
-    `withdrawal_root` String COMMENT 'The withdrawal root, lowercase 0x-prefixed. For withdrawal_migrated, the new root' CODEC(ZSTD(1)),
-    `old_withdrawal_root` String COMMENT 'The StrategyManager root a withdrawal_migrated event replaces, lowercase 0x-prefixed, otherwise empty' CODEC(ZSTD(1)),
-    `staker` String COMMENT 'The staker whose shares are withdrawn, lowercase 0x-prefixed. Empty for completion and migration events from the DelegationManager' CODEC(ZSTD(1)),
-    `delegated_to` String COMMENT 'The operator the staker was delegated to when queueing, lowercase 0x-prefixed, empty when not delegated or not in the event' CODEC(ZSTD(1)),
-    `withdrawer` String COMMENT 'The address allowed to complete the withdrawal, lowercase 0x-prefixed, empty when not in the event' CODEC(ZSTD(1)),
-    `nonce` UInt64 COMMENT 'The withdrawal nonce of the staker, 0 when not in the event' CODEC(ZSTD(1)),
-    `start_block` Nullable(UInt32) COMMENT 'The block the withdrawal delay counts from, for DelegationManager queued withdrawals' CODEC(ZSTD(1)),
-    `strategies` Array(String) COMMENT 'Strategies being withdrawn, for queued withdrawals' CODEC(ZSTD(1)),
-    `shares` Array(UInt256) COMMENT 'Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares: the payout is the scaled shares times the slashing factor at completion' CODEC(ZSTD(1)),
-    `shares_to_withdraw` Array(UInt256) COMMENT 'Shares per strategy the staker withdraws at queue time, for slashing_withdrawal_queued only' CODEC(ZSTD(1)),
-    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Timestamp of the block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (`withdrawal_root`, `event_block_number`, `log_index`)
-COMMENT 'EigenLayer withdrawals queued, completed and migrated, from the StrategyManager before M2 and the DelegationManager from M2 on';
-
-CREATE TABLE int_eigenlayer_withdrawal ON CLUSTER '{cluster}' AS int_eigenlayer_withdrawal_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_eigenlayer_withdrawal_local,
-    cityHash64(`withdrawal_root`)
-);
-
 CREATE TABLE int_eigenlayer_operator_event_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `event_name` LowCardinality(String) COMMENT 'operator_registered, operator_details_modified, delegation_approver_updated, operator_metadata_uri_updated, operator_avs_registered, operator_avs_deregistered, avs_metadata_uri_updated, operator_set_created, operator_added_to_operator_set or operator_removed_from_operator_set',
@@ -138,35 +105,6 @@ CREATE TABLE int_eigenlayer_operator_event ON CLUSTER '{cluster}' AS int_eigenla
     '{cluster}',
     currentDatabase(),
     int_eigenlayer_operator_event_local,
-    cityHash64(`operator`)
-);
-
-CREATE TABLE int_eigenlayer_allocation_event_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'allocation_updated, encumbered_magnitude_updated, max_magnitude_updated, allocation_delay_set, strategy_added_to_operator_set or strategy_removed_from_operator_set',
-    `operator` String COMMENT 'The operator, lowercase 0x-prefixed, empty for operator set strategy events' CODEC(ZSTD(1)),
-    `avs` String COMMENT 'The AVS of the operator set, lowercase 0x-prefixed, empty when the event has no operator set' CODEC(ZSTD(1)),
-    `operator_set_id` Nullable(UInt32) COMMENT 'The operator set id within the AVS' CODEC(ZSTD(1)),
-    `strategy` String COMMENT 'The strategy, lowercase 0x-prefixed, empty for allocation_delay_set' CODEC(ZSTD(1)),
-    `magnitude` Nullable(UInt64) COMMENT 'The new allocated, encumbered or maximum magnitude, where 1e18 is the whole stake of the operator in the strategy' CODEC(ZSTD(1)),
-    `effect_block` Nullable(UInt32) COMMENT 'The block from which an allocation or allocation delay takes effect' CODEC(ZSTD(1)),
-    `allocation_delay_blocks` Nullable(UInt32) COMMENT 'The new allocation delay of the operator in blocks, for allocation_delay_set' CODEC(ZSTD(1)),
-    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Timestamp of the block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (`operator`, `event_block_number`, `log_index`)
-COMMENT 'EigenLayer AllocationManager events: operator allocations to operator sets, magnitude changes, allocation delays and operator set strategies';
-
-CREATE TABLE int_eigenlayer_allocation_event ON CLUSTER '{cluster}' AS int_eigenlayer_allocation_event_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_eigenlayer_allocation_event_local,
     cityHash64(`operator`)
 );
 
@@ -231,41 +169,6 @@ CREATE TABLE fct_eigenlayer_validator ON CLUSTER '{cluster}' AS fct_eigenlayer_v
     currentDatabase(),
     fct_eigenlayer_validator_local,
     cityHash64(`validator_index`)
-);
-
-CREATE TABLE fct_eigenlayer_withdrawal_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `withdrawal_root` String COMMENT 'The withdrawal root, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `contract_name` LowCardinality(String) COMMENT 'The contract that queued the withdrawal: strategy_manager (before M2) or delegation_manager',
-    `staker` String COMMENT 'The staker whose shares are withdrawn, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `delegated_to` String COMMENT 'The operator the staker was delegated to when queueing, lowercase 0x-prefixed, empty when not delegated' CODEC(ZSTD(1)),
-    `withdrawer` String COMMENT 'The address allowed to complete the withdrawal, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `nonce` UInt64 COMMENT 'The withdrawal nonce of the staker' CODEC(ZSTD(1)),
-    `start_block` Nullable(UInt32) COMMENT 'The block the withdrawal delay counts from, for DelegationManager withdrawals' CODEC(ZSTD(1)),
-    `strategies` Array(String) COMMENT 'Strategies being withdrawn' CODEC(ZSTD(1)),
-    `shares` Array(UInt256) COMMENT 'Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares: the payout is the scaled shares times the slashing factor at completion' CODEC(ZSTD(1)),
-    `shares_to_withdraw` Array(UInt256) COMMENT 'Shares per strategy the staker withdraws at queue time, for withdrawals queued after the slashing upgrade only' CODEC(ZSTD(1)),
-    `queued_block_number` UInt64 COMMENT 'Execution block number the withdrawal was queued in' CODEC(ZSTD(1)),
-    `queued_date_time` DateTime COMMENT 'Timestamp of the block the withdrawal was queued in' CODEC(ZSTD(1)),
-    `queued_transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that queued the withdrawal' CODEC(ZSTD(1)),
-    `status` LowCardinality(String) COMMENT 'queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager, where migrated_to_withdrawal_root has its own row)',
-    `completed_block_number` Nullable(UInt64) COMMENT 'Execution block number the withdrawal was completed in, null while queued' CODEC(ZSTD(1)),
-    `completed_date_time` Nullable(DateTime) COMMENT 'Timestamp of the block the withdrawal was completed in, null while queued' CODEC(ZSTD(1)),
-    `completed_transaction_hash` Nullable(FixedString(66)) COMMENT 'Execution transaction hash that completed the withdrawal, null while queued' CODEC(ZSTD(1)),
-    `migrated_to_withdrawal_root` String COMMENT 'The DelegationManager root a migrated withdrawal moved to, lowercase 0x-prefixed, otherwise empty' CODEC(ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(queued_date_time)
-ORDER BY (`withdrawal_root`)
-COMMENT 'EigenLayer queued withdrawals, one row per withdrawal root, with whether and when each was completed or migrated';
-
-CREATE TABLE fct_eigenlayer_withdrawal ON CLUSTER '{cluster}' AS fct_eigenlayer_withdrawal_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    fct_eigenlayer_withdrawal_local,
-    cityHash64(`withdrawal_root`)
 );
 
 CREATE TABLE dim_eigenlayer_operator_local ON CLUSTER '{cluster}' (
