@@ -1,0 +1,94 @@
+model: fct_layerzero_packet_inbound
+network: mainnet
+dataset: layerzero
+external_data:
+    # The dataset's logs, plus crafted logs in blocks 26,643,000 to 26,643,004
+    # for packets to 0x..aa: one with an outside verifier and an alert
+    # about a made-up message (nonce 1), one with an alert about its committed
+    # message (2), one cleared without execution (3) and one only an outside
+    # account verified (4).
+    canonical_execution_logs:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_crafted_canonical_execution_logs.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every mainnet packet in the window reached its stage
+      sql: |
+        SELECT
+          COUNT(*) AS packets,
+          countIf(status = 'delivered' AND executed) AS delivered,
+          countIf(status = 'committed') AS committed,
+          countIf(status = 'verifying') AS verifying,
+          sum(length(verified_dvns)) AS verified_dvns,
+          sum(length(conflicting_dvns)) AS conflicting_dvns,
+          sum(failed_attempt_count) AS failed_attempts,
+          sum(alert_count) AS alerts
+        FROM fct_layerzero_packet_inbound FINAL
+        WHERE receiver != '0x00000000000000000000000000000000000000aa'
+      assertions:
+        - type: equals
+          column: packets
+          value: 1715
+        - type: equals
+          column: delivered
+          value: 1711
+        - type: equals
+          column: committed
+          value: 1
+        - type: equals
+          column: verifying
+          value: 3
+        - type: equals
+          column: verified_dvns
+          value: 5467
+        - type: equals
+          column: conflicting_dvns
+          value: 0
+        # Every reverted attempt and alert in the window carried the committed
+        # payload, and all those packets were delivered later.
+        - type: equals
+          column: failed_attempts
+          value: 23
+        - type: equals
+          column: alerts
+          value: 9
+    - name: A delivered packet lists the DVNs that verified the committed payload
+      sql: |
+        SELECT countIf(
+            status = 'delivered'
+            AND payload_hash = '0x413984a0f81c36b391b2ed5d3fbe71fe5d25a8d9fa5058b38871b31130815d47'
+            AND verified_dvns = ['0x589dedbd617e0cbcb916a9223f4d1300c294236b', '0xa59ba433ac34d2927232918ef5b2eaafcf130ba5', '0xf9d2c0915cac4c75b7ae359089333c8ac258e12c']
+            AND committed_block_number = 26642001
+            AND delivered_block_number = 26642002
+          ) AS matching
+        FROM fct_layerzero_packet_inbound FINAL
+        WHERE receiver = '0x6d6620efa72948c5f68a3c8646d58c00d3f4a980' AND src_eid = 30111 AND nonce = 74941
+      assertions:
+        - type: equals
+          column: matching
+          value: 1
+    - name: Outside verifiers, made-up alerts, failing attempts and clears do not pass for DVNs or deliveries
+      sql: |
+        SELECT
+          countIf(nonce = 1 AND status = 'committed'
+            AND verified_dvns = ['0x00000000000000000000000000000000000000d1', '0x00000000000000000000000000000000000000d2']
+            AND conflicting_dvns = ['0x00000000000000000000000000000000000000e1']
+            AND alert_count = 0) AS made_up_alert_ignored,
+          countIf(nonce = 2 AND status = 'committed' AND alert_count = 1
+            AND last_alert_executor = '0x00000000000000000000000000000000000000e2') AS real_alert_counted,
+          countIf(nonce = 3 AND status = 'cleared' AND delivered AND NOT executed) AS cleared,
+          countIf(nonce = 4 AND status = 'verifying' AND payload_hash IS NULL AND length(verified_dvns) = 0) AS outside_only
+        FROM fct_layerzero_packet_inbound FINAL
+        WHERE receiver = '0x00000000000000000000000000000000000000aa'
+      assertions:
+        - type: equals
+          column: made_up_alert_ignored
+          value: 1
+        - type: equals
+          column: real_alert_counted
+          value: 1
+        - type: equals
+          column: cleared
+          value: 1
+        - type: equals
+          column: outside_only
+          value: 1

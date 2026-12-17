@@ -1,0 +1,69 @@
+model: int_layerzero_oft_transfer
+network: mainnet
+dataset: layerzero
+external_data:
+    # The dataset's logs, plus a crafted send in block 26,643,005 where OFT 0x..f1
+    # sends a packet and another contract, 0x..f0, emits OFTSent with the same
+    # guid in the same transaction.
+    canonical_execution_logs:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_crafted_canonical_execution_logs.parquet
+        network_column: meta_network_name
+assertions:
+    # USDT0's adapter locked 101 sends and released 303 receives, each by a USDT
+    # transfer of exactly the event's amount.
+    - name: USDT0 locks and releases USDT for the amounts in its events
+      sql: |
+        SELECT
+          countIf(direction = 'sent' AND mechanism = 'lock') AS locks,
+          countIf(direction = 'received' AND mechanism = 'release') AS releases,
+          toInt64(sumIf(token_amount, direction = 'sent')) AS locked,
+          toInt64(sumIf(token_amount, direction = 'received')) AS released,
+          countIf(token != '0xdac17f958d2ee523a2206206994597c13d831ec7'
+            OR token_amount != ifNull(amount_sent_ld, amount_received_ld)
+            OR oapp != oft) AS bad_rows
+        FROM int_layerzero_oft_transfer FINAL
+        WHERE oft = '0x6c96de32cea08842dcc4058c14d3aaad7fa41dee'
+      assertions:
+        - type: equals
+          column: locks
+          value: 101
+        - type: equals
+          column: releases
+          value: 303
+        - type: equals
+          column: locked
+          value: 14639891251197
+        - type: equals
+          column: released
+          value: 20313373124920
+        - type: equals
+          column: bad_rows
+          value: 0
+    - name: Stargate pools are kept through the shared TokenMessaging app
+      sql: |
+        SELECT
+          COUNT(*) AS pool_rows,
+          countIf(oapp != '0x6d6620efa72948c5f68a3c8646d58c00d3f4a980') AS other_app
+        FROM int_layerzero_oft_transfer FINAL
+        WHERE oft IN ('0x77b2043768d28e9c9ab44e1abfc95944bce57931', '0xc026395860db2d07ee33e05fe50ed7bd583189c7', '0x933597a323eb81cae705c5bc29985172fd5a3973')
+      assertions:
+        - type: equals
+          column: pool_rows
+          value: 309
+        - type: equals
+          column: other_app
+          value: 0
+    - name: An OFTSent from a contract the packet was not sent for is left out
+      sql: |
+        SELECT
+          countIf(oft = '0x00000000000000000000000000000000000000f1') AS real_send,
+          countIf(oft = '0x00000000000000000000000000000000000000f0') AS unrelated_send
+        FROM int_layerzero_oft_transfer FINAL
+        WHERE oft IN ('0x00000000000000000000000000000000000000f1', '0x00000000000000000000000000000000000000f0')
+      assertions:
+        - type: equals
+          column: real_send
+          value: 1
+        - type: equals
+          column: unrelated_send
+          value: 0
