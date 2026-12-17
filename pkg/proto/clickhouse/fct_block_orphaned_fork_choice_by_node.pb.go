@@ -44,13 +44,13 @@ type FctBlockOrphanedForkChoiceByNode struct {
 	OrphanedBranchBlockRoot string `protobuf:"bytes,17,opt,name=orphaned_branch_block_root,json=orphanedBranchBlockRoot,proto3" json:"orphaned_branch_block_root,omitempty"`
 	// The slot number of orphaned_branch_block_root
 	OrphanedBranchSlot uint32 `protobuf:"varint,18,opt,name=orphaned_branch_slot,json=orphanedBranchSlot,proto3" json:"orphaned_branch_slot,omitempty"`
-	// Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included
+	// Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. See proposer_boost_included
 	OrphanedWeight uint64 `protobuf:"varint,19,opt,name=orphaned_weight,json=orphanedWeight,proto3" json:"orphaned_weight,omitempty"`
 	// Root of the child of fork_block_root that won: the one on most nodes' heaviest chains in their last dump up to 97 slots after fork_block_root
 	WinningBlockRoot string `protobuf:"bytes,20,opt,name=winning_block_root,json=winningBlockRoot,proto3" json:"winning_block_root,omitempty"`
 	// The slot number of winning_block_root
 	WinningSlot uint32 `protobuf:"varint,21,opt,name=winning_slot,json=winningSlot,proto3" json:"winning_slot,omitempty"`
-	// Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included
+	// Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, so in its own slot this block shows 0 or only its few early votes there, see proposer_boost_included
 	WinningWeight uint64 `protobuf:"varint,22,opt,name=winning_weight,json=winningWeight,proto3" json:"winning_weight,omitempty"`
 	// The slot number of fork_block_root
 	ForkSlot uint32 `protobuf:"varint,23,opt,name=fork_slot,json=forkSlot,proto3" json:"fork_slot,omitempty"`
@@ -62,11 +62,11 @@ type FctBlockOrphanedForkChoiceByNode struct {
 	MetaConsensusImplementation string `protobuf:"bytes,26,opt,name=meta_consensus_implementation,json=metaConsensusImplementation,proto3" json:"meta_consensus_implementation,omitempty"`
 	// Consensus client version of the beacon node in its last dump of the contest, empty when the dump does not name it
 	MetaConsensusVersion string `protobuf:"bytes,27,opt,name=meta_consensus_version,json=metaConsensusVersion,proto3" json:"meta_consensus_version,omitempty"`
-	// Whether the node's client is known to include proposer boost in the fork choice weights it reports, a property of the client rather than of this dump. True for prysm, tysm, nimbus and lodestar. False for lighthouse and grandine, which leave the boost out, for teku, which leaves it out at times even where this dump's weights include it, for other clients and for an empty meta_consensus_implementation. Without the boost, a block in its own slot can show far less weight than the node gives it, down to 0
+	// Whether the node's client is known to include proposer boost in the fork choice weights it reports: true for prysm, tysm, nimbus, lodestar and teku. False for lighthouse and grandine, which leave the boost out, for other clients and for an empty meta_consensus_implementation
 	ProposerBoostIncluded bool `protobuf:"varint,28,opt,name=proposer_boost_included,json=proposerBoostIncluded,proto3" json:"proposer_boost_included,omitempty"`
 	// Whether a chain reorg event of the node within 97 slots of fork_block_root took its head off the losing branch, and the node's heaviest chain 97 slots after fork_block_root ran through winning_block_root
 	Moved bool `protobuf:"varint,29,opt,name=moved,proto3" json:"moved,omitempty"`
-	// Wall clock slot of the dump the weights come from: the last dump in the slot of the newer of orphaned_branch_block_root and winning_block_root that held both, else the first dump after that slot that did
+	// Wall clock slot of the dump the weights come from: the node's first dump that held both orphaned_branch_block_root and winning_block_root, before Lighthouse counts the next slot's votes
 	ForkChoiceSlot uint32 `protobuf:"varint,30,opt,name=fork_choice_slot,json=forkChoiceSlot,proto3" json:"fork_choice_slot,omitempty"`
 	// When the sentry requested the dump of fork_choice_slot from its beacon node
 	ForkChoiceDateTime int64 `protobuf:"varint,31,opt,name=fork_choice_date_time,json=forkChoiceDateTime,proto3" json:"fork_choice_date_time,omitempty"`
@@ -277,13 +277,13 @@ type ListFctBlockOrphanedForkChoiceByNodeRequest struct {
 	OrphanedBranchBlockRoot *StringFilter `protobuf:"bytes,9,opt,name=orphaned_branch_block_root,json=orphanedBranchBlockRoot,proto3" json:"orphaned_branch_block_root,omitempty"`
 	// Filter by orphaned_branch_slot - The slot number of orphaned_branch_block_root (optional)
 	OrphanedBranchSlot *UInt32Filter `protobuf:"bytes,10,opt,name=orphaned_branch_slot,json=orphanedBranchSlot,proto3" json:"orphaned_branch_slot,omitempty"`
-	// Filter by orphaned_weight - Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included (optional)
+	// Filter by orphaned_weight - Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. See proposer_boost_included (optional)
 	OrphanedWeight *UInt64Filter `protobuf:"bytes,11,opt,name=orphaned_weight,json=orphanedWeight,proto3" json:"orphaned_weight,omitempty"`
 	// Filter by winning_block_root - Root of the child of fork_block_root that won: the one on most nodes' heaviest chains in their last dump up to 97 slots after fork_block_root (optional)
 	WinningBlockRoot *StringFilter `protobuf:"bytes,12,opt,name=winning_block_root,json=winningBlockRoot,proto3" json:"winning_block_root,omitempty"`
 	// Filter by winning_slot - The slot number of winning_block_root (optional)
 	WinningSlot *UInt32Filter `protobuf:"bytes,13,opt,name=winning_slot,json=winningSlot,proto3" json:"winning_slot,omitempty"`
-	// Filter by winning_weight - Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included (optional)
+	// Filter by winning_weight - Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, so in its own slot this block shows 0 or only its few early votes there, see proposer_boost_included (optional)
 	WinningWeight *UInt64Filter `protobuf:"bytes,14,opt,name=winning_weight,json=winningWeight,proto3" json:"winning_weight,omitempty"`
 	// Filter by fork_slot - The slot number of fork_block_root (optional)
 	ForkSlot *UInt32Filter `protobuf:"bytes,15,opt,name=fork_slot,json=forkSlot,proto3" json:"fork_slot,omitempty"`
@@ -291,11 +291,11 @@ type ListFctBlockOrphanedForkChoiceByNodeRequest struct {
 	MetaConsensusImplementation *StringFilter `protobuf:"bytes,16,opt,name=meta_consensus_implementation,json=metaConsensusImplementation,proto3" json:"meta_consensus_implementation,omitempty"`
 	// Filter by meta_consensus_version - Consensus client version of the beacon node in its last dump of the contest, empty when the dump does not name it (optional)
 	MetaConsensusVersion *StringFilter `protobuf:"bytes,17,opt,name=meta_consensus_version,json=metaConsensusVersion,proto3" json:"meta_consensus_version,omitempty"`
-	// Filter by proposer_boost_included - Whether the node's client is known to include proposer boost in the fork choice weights it reports, a property of the client rather than of this dump. True for prysm, tysm, nimbus and lodestar. False for lighthouse and grandine, which leave the boost out, for teku, which leaves it out at times even where this dump's weights include it, for other clients and for an empty meta_consensus_implementation. Without the boost, a block in its own slot can show far less weight than the node gives it, down to 0 (optional)
+	// Filter by proposer_boost_included - Whether the node's client is known to include proposer boost in the fork choice weights it reports: true for prysm, tysm, nimbus, lodestar and teku. False for lighthouse and grandine, which leave the boost out, for other clients and for an empty meta_consensus_implementation (optional)
 	ProposerBoostIncluded *BoolFilter `protobuf:"bytes,18,opt,name=proposer_boost_included,json=proposerBoostIncluded,proto3" json:"proposer_boost_included,omitempty"`
 	// Filter by moved - Whether a chain reorg event of the node within 97 slots of fork_block_root took its head off the losing branch, and the node's heaviest chain 97 slots after fork_block_root ran through winning_block_root (optional)
 	Moved *BoolFilter `protobuf:"bytes,19,opt,name=moved,proto3" json:"moved,omitempty"`
-	// Filter by fork_choice_slot - Wall clock slot of the dump the weights come from: the last dump in the slot of the newer of orphaned_branch_block_root and winning_block_root that held both, else the first dump after that slot that did (optional)
+	// Filter by fork_choice_slot - Wall clock slot of the dump the weights come from: the node's first dump that held both orphaned_branch_block_root and winning_block_root, before Lighthouse counts the next slot's votes (optional)
 	ForkChoiceSlot *UInt32Filter `protobuf:"bytes,20,opt,name=fork_choice_slot,json=forkChoiceSlot,proto3" json:"fork_choice_slot,omitempty"`
 	// Filter by fork_choice_date_time - When the sentry requested the dump of fork_choice_slot from its beacon node (optional)
 	ForkChoiceDateTime *Int64Filter `protobuf:"bytes,21,opt,name=fork_choice_date_time,json=forkChoiceDateTime,proto3" json:"fork_choice_date_time,omitempty"`

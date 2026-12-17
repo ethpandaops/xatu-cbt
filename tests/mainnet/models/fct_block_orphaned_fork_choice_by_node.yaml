@@ -4,7 +4,7 @@ external_data:
     # Forky's dumps from the 13 ethpandaops mainnet nodes for wall clock slots 15,885,808 to 15,885,910, summarized as
     # xatu's route does. Block 0x3c62d8 at slot 15,885,810 lost to 0xe75c48 at 15,885,811, which was built on their
     # shared parent at 15,885,809. Every node logged the reorg. Expected weights are the ones Forky shows for each
-    # node's last dump in slot 15,885,811.
+    # node's first dump holding both, 3 s into slot 15,885,811.
     beacon_api_eth_v1_debug_fork_choice_summary:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_orphaned_fork_choice_by_node_beacon_api_eth_v1_debug_fork_choice_summary.parquet
         network_column: meta_network_name
@@ -28,7 +28,8 @@ assertions:
           groupUniqArray(fork_block_root) AS forks,
           groupUniqArray(fork_slot) AS fork_slots,
           countIf(moved) AS moved_nodes,
-          groupUniqArray(fork_choice_slot) AS fork_choice_slots
+          groupUniqArray(fork_choice_slot) AS fork_choice_slots,
+          groupUniqArray(orphaned_weight) AS orphaned_weights
         FROM fct_block_orphaned_fork_choice_by_node FINAL
       expected:
         rows: 13
@@ -42,6 +43,7 @@ assertions:
         fork_slots: [15885809]
         moved_nodes: 13
         fork_choice_slots: [15885811]
+        orphaned_weights: [43488000000000]
     - name: Nodes known to include proposer boost give the winner its boost against the orphan's votes
       sql: |
         SELECT
@@ -52,18 +54,26 @@ assertions:
         FROM fct_block_orphaned_fork_choice_by_node FINAL
         WHERE proposer_boost_included
       expected:
-        rows: 4
+        rows: 9
         orphaned_weights: [43488000000000]
         winning_weights: [553279475000000]
-        clients: ['nimbus', 'prysm', 'tysm']
-    # Grandine reports no boost and leaves the winner at 0 for the rest of its slot.
-    - name: Grandine's weights leave the boost out
+        clients: ['nimbus', 'prysm', 'teku', 'tysm']
+    # Lighthouse and Grandine report no boost, so the winner shows 0 in its own slot.
+    - name: Lighthouse and Grandine weights leave the boost out
       sql: |
-        SELECT orphaned_weight, winning_weight, proposer_boost_included, toString(fork_choice_date_time) AS fork_choice_date_time
+        SELECT
+          count() AS rows,
+          arraySort(groupUniqArray(meta_consensus_implementation)) AS clients,
+          groupUniqArray(orphaned_weight) AS orphaned_weights,
+          groupUniqArray(winning_weight) AS winning_weights,
+          countIf(proposer_boost_included) AS boost_rows,
+          groupUniqArray(toString(fork_choice_date_time)) AS fork_choice_date_times
         FROM fct_block_orphaned_fork_choice_by_node FINAL
-        WHERE meta_consensus_implementation = 'grandine'
+        WHERE meta_consensus_implementation IN ('lighthouse', 'grandine')
       expected:
-        orphaned_weight: 43488000000000
-        winning_weight: 0
-        proposer_boost_included: false
-        fork_choice_date_time: '2026-12-16 20:42:46.000'
+        rows: 4
+        clients: ['grandine', 'lighthouse']
+        orphaned_weights: [43488000000000]
+        winning_weights: [0]
+        boost_rows: 0
+        fork_choice_date_times: ['2026-12-16 20:42:38.000']

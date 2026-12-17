@@ -27,13 +27,13 @@ message FctBlockOrphanedForkChoiceByNode {
   string orphaned_branch_block_root = 17;
   // The slot number of orphaned_branch_block_root
   uint32 orphaned_branch_slot = 18;
-  // Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included
+  // Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. See proposer_boost_included
   uint64 orphaned_weight = 19;
   // Root of the child of fork_block_root that won: the one on most nodes' heaviest chains in their last dump up to 97 slots after fork_block_root
   string winning_block_root = 20;
   // The slot number of winning_block_root
   uint32 winning_slot = 21;
-  // Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included
+  // Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, so in its own slot this block shows 0 or only its few early votes there, see proposer_boost_included
   uint64 winning_weight = 22;
   // The slot number of fork_block_root
   uint32 fork_slot = 23;
@@ -45,11 +45,11 @@ message FctBlockOrphanedForkChoiceByNode {
   string meta_consensus_implementation = 26;
   // Consensus client version of the beacon node in its last dump of the contest, empty when the dump does not name it
   string meta_consensus_version = 27;
-  // Whether the node's client is known to include proposer boost in the fork choice weights it reports, a property of the client rather than of this dump. True for prysm, tysm, nimbus and lodestar. False for lighthouse and grandine, which leave the boost out, for teku, which leaves it out at times even where this dump's weights include it, for other clients and for an empty meta_consensus_implementation. Without the boost, a block in its own slot can show far less weight than the node gives it, down to 0
+  // Whether the node's client is known to include proposer boost in the fork choice weights it reports: true for prysm, tysm, nimbus, lodestar and teku. False for lighthouse and grandine, which leave the boost out, for other clients and for an empty meta_consensus_implementation
   bool proposer_boost_included = 28;
   // Whether a chain reorg event of the node within 97 slots of fork_block_root took its head off the losing branch, and the node's heaviest chain 97 slots after fork_block_root ran through winning_block_root
   bool moved = 29;
-  // Wall clock slot of the dump the weights come from: the last dump in the slot of the newer of orphaned_branch_block_root and winning_block_root that held both, else the first dump after that slot that did
+  // Wall clock slot of the dump the weights come from: the node's first dump that held both orphaned_branch_block_root and winning_block_root, before Lighthouse counts the next slot's votes
   uint32 fork_choice_slot = 30;
   // When the sentry requested the dump of fork_choice_slot from its beacon node
   int64 fork_choice_date_time = 31;
@@ -81,13 +81,13 @@ message ListFctBlockOrphanedForkChoiceByNodeRequest {
   StringFilter orphaned_branch_block_root = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by orphaned_branch_slot - The slot number of orphaned_branch_block_root (optional)
   UInt32Filter orphaned_branch_slot = 10 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by orphaned_weight - Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included (optional)
+  // Filter by orphaned_weight - Fork choice weight of orphaned_branch_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block on the losing branch. See proposer_boost_included (optional)
   UInt64Filter orphaned_weight = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by winning_block_root - Root of the child of fork_block_root that won: the one on most nodes' heaviest chains in their last dump up to 97 slots after fork_block_root (optional)
   StringFilter winning_block_root = 12 [(google.api.field_behavior) = OPTIONAL];
   // Filter by winning_slot - The slot number of winning_block_root (optional)
   UInt32Filter winning_slot = 13 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by winning_weight - Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, and Teku does at times, see proposer_boost_included (optional)
+  // Filter by winning_weight - Fork choice weight of winning_block_root in Gwei as the node reported it in the dump of fork_choice_date_time, which counts the votes for every block after it on its chain. Lighthouse and Grandine leave proposer boost out of the weights they report, so in its own slot this block shows 0 or only its few early votes there, see proposer_boost_included (optional)
   UInt64Filter winning_weight = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by fork_slot - The slot number of fork_block_root (optional)
   UInt32Filter fork_slot = 15 [(google.api.field_behavior) = OPTIONAL];
@@ -95,11 +95,11 @@ message ListFctBlockOrphanedForkChoiceByNodeRequest {
   StringFilter meta_consensus_implementation = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by meta_consensus_version - Consensus client version of the beacon node in its last dump of the contest, empty when the dump does not name it (optional)
   StringFilter meta_consensus_version = 17 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by proposer_boost_included - Whether the node's client is known to include proposer boost in the fork choice weights it reports, a property of the client rather than of this dump. True for prysm, tysm, nimbus and lodestar. False for lighthouse and grandine, which leave the boost out, for teku, which leaves it out at times even where this dump's weights include it, for other clients and for an empty meta_consensus_implementation. Without the boost, a block in its own slot can show far less weight than the node gives it, down to 0 (optional)
+  // Filter by proposer_boost_included - Whether the node's client is known to include proposer boost in the fork choice weights it reports: true for prysm, tysm, nimbus, lodestar and teku. False for lighthouse and grandine, which leave the boost out, for other clients and for an empty meta_consensus_implementation (optional)
   BoolFilter proposer_boost_included = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by moved - Whether a chain reorg event of the node within 97 slots of fork_block_root took its head off the losing branch, and the node's heaviest chain 97 slots after fork_block_root ran through winning_block_root (optional)
   BoolFilter moved = 19 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by fork_choice_slot - Wall clock slot of the dump the weights come from: the last dump in the slot of the newer of orphaned_branch_block_root and winning_block_root that held both, else the first dump after that slot that did (optional)
+  // Filter by fork_choice_slot - Wall clock slot of the dump the weights come from: the node's first dump that held both orphaned_branch_block_root and winning_block_root, before Lighthouse counts the next slot's votes (optional)
   UInt32Filter fork_choice_slot = 20 [(google.api.field_behavior) = OPTIONAL];
   // Filter by fork_choice_date_time - When the sentry requested the dump of fork_choice_slot from its beacon node (optional)
   Int64Filter fork_choice_date_time = 21 [(google.api.field_behavior) = OPTIONAL];

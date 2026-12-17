@@ -8,7 +8,7 @@ fill:
   # A contest is judged from the dumps up to 97 slots after its parent block, so the range stays that far behind them.
   buffer: 1164
 schedules:
-  forwardfill: "@every 1m"
+  forwardfill: "@every 2m"
   backfill: "@every 1m"
 tags:
   - slot
@@ -253,10 +253,9 @@ orphaned_sides AS (
         orphaned_root,
         arrayFirst(s -> s.1 = orphaned_root, seen_sides).2 AS orphaned_slot,
         arrayFirst(s -> s.1 = winning_root, seen_sides).2 AS winning_slot,
-        greatest(orphaned_slot, winning_slot) AS contest_slot,
-        -- The last dump in the newer block's slot that held both, else the first one after it
-        arrayReverseSort(
-            d -> (d.1 <= contest_slot, if(d.1 <= contest_slot, d.2, -d.2), d.3),
+        -- The first dump that held both, before Lighthouse counts the next slot's votes
+        arraySort(
+            d -> (d.2, d.3),
             arrayFilter(d -> has(arrayMap(s -> s.1, d.5), orphaned_root) AND has(arrayMap(s -> s.1, d.5), winning_root), dumps)
         )[1] AS decision,
         has(node_votes, (meta_client_name, winning_root))
@@ -284,7 +283,7 @@ SELECT
     o.meta_client_name AS meta_client_name,
     o.meta_consensus_implementation AS meta_consensus_implementation,
     o.meta_consensus_version AS meta_consensus_version,
-    o.meta_consensus_implementation IN ('prysm', 'tysm', 'nimbus', 'lodestar') AS proposer_boost_included,
+    o.meta_consensus_implementation IN ('prysm', 'tysm', 'nimbus', 'lodestar', 'teku') AS proposer_boost_included,
     o.moved AS moved,
     o.decision.1 AS fork_choice_slot,
     o.decision.4 AS fork_choice_date_time
