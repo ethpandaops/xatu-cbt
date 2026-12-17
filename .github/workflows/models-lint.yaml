@@ -5,6 +5,8 @@ on:
     paths:
       - 'models/transformations/**'
       - 'scripts/lint-model-statements.py'
+      - 'scripts/lint-head-sources.py'
+      - 'scripts/test-execution-head-models.py'
       - 'scripts/test-networking-models.py'
       - 'scripts/test-finality-models.py'
       - 'models/external/canonical_beacon_block*.sql'
@@ -41,6 +43,28 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Check transformations split into whole statements
         run: python3 scripts/lint-model-statements.py models/transformations
+
+  head_sources:
+    name: head sources
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Only _head models read the raw head_execution tables
+        run: python3 scripts/lint-head-sources.py models/transformations
+
+  execution_head:
+    name: execution head model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test competing blocks, collectors and receipts at head
+        run: |
+          python3 scripts/test-execution-head-models.py > "$RUNNER_TEMP/execution-head.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/execution-head.sql"
 
   networking:
     name: networking model fixtures
