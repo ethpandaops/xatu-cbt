@@ -14,7 +14,7 @@ tags:
   - entity
 dependencies:
   - "{{transformation}}.fct_attestation_vote_correctness_by_validator_hourly"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
 ---
 -- Rewrites every hour the bounds touch so partial hours are recounted in full. Keys stored for those hours that
 -- the recount no longer produces are rewritten with zero counts and a NULL average.
@@ -29,6 +29,7 @@ WITH
     validator_hours AS (
         SELECT
             hour_start_date_time,
+            toUInt32(intDiv(toInt64(toUnixTimestamp(hour_start_date_time)) - {{ .env.GENESIS_TIMESTAMP }}, 384)) AS epoch,
             validator_index,
             argMax(total_duties, updated_date_time) AS total_duties,
             argMax(attested_count, updated_date_time) AS attested_count,
@@ -47,15 +48,23 @@ WITH
     mapped AS (
         SELECT
             v.*,
-            if(dn.source IS NULL OR dn.source = '', 'unknown', dn.source) AS entity
+            ifNull(va.organisation, 'unknown') AS organisation,
+            ifNull(va.operator_organisation, 'unknown') AS operator_organisation
         FROM validator_hours AS v
-        GLOBAL LEFT JOIN {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} AS dn FINAL
-            ON v.validator_index = dn.validator_index
+        GLOBAL ASOF LEFT JOIN (
+            SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
+            FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+            -- Fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+            WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0
+        ) AS va
+            ON v.validator_index = va.validator_index
+            AND v.epoch >= va.from_epoch
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     hour_start_date_time,
-    entity,
+    organisation,
+    operator_organisation,
     toUInt32(sum(validator_count)) AS validator_count,
     toUInt64(sum(total_duties)) AS total_duties,
     toUInt64(sum(attested_count)) AS attested_count,
@@ -67,7 +76,8 @@ SELECT
 FROM (
     SELECT
         hour_start_date_time,
-        entity,
+        organisation,
+        operator_organisation,
         uniqExact(validator_index) AS validator_count,
         sum(total_duties) AS total_duties,
         sum(attested_count) AS attested_count,
@@ -77,13 +87,14 @@ FROM (
         sum(source_correct_count) AS source_correct_count,
         sum(inclusion_distance_sum) / nullIf(sum(inclusion_attested_count), 0) AS avg_inclusion_distance
     FROM mapped
-    GROUP BY hour_start_date_time, entity
+    GROUP BY hour_start_date_time, organisation, operator_organisation
 
     UNION ALL
 
     SELECT
         hour_start_date_time,
-        entity,
+        organisation,
+        operator_organisation,
         0 AS validator_count,
         0 AS total_duties,
         0 AS attested_count,
@@ -96,6 +107,6 @@ FROM (
     WHERE hour_start_date_time >= (SELECT min_hour FROM hour_bounds)
       AND hour_start_date_time <= (SELECT max_hour FROM hour_bounds)
 )
-GROUP BY hour_start_date_time, entity
+GROUP BY hour_start_date_time, organisation, operator_organisation
 -- Merge counts across shards before inserting instead of each shard inserting its partial counts.
 SETTINGS parallel_distributed_insert_select = 0, join_use_nulls = 1

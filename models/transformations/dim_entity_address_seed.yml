@@ -1,0 +1,7 @@
+table: dim_entity_address_seed
+type: scheduled
+schedule: "@every 24h"
+tags:
+  - validator
+  - entity
+exec: "python3 ${MODELS_SCRIPTS_PATH:-/models/scripts}/load_static_csv.py"

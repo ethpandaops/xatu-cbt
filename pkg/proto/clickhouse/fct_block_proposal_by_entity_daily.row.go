@@ -16,7 +16,8 @@ import (
 type FctBlockProposalByEntityDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	BlockCount uint32 `ch:"block_count" json:"block_count"`
 	MevBlockCount uint32 `ch:"mev_block_count" json:"mev_block_count"`
 	AvgMevValueEth *float64 `ch:"avg_mev_value_eth" json:"avg_mev_value_eth"`
@@ -35,7 +36,8 @@ func (r *FctBlockProposalByEntityDailyRow) ToProto() *FctBlockProposalByEntityDa
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.BlockCount = r.BlockCount
 	p.MevBlockCount = r.MevBlockCount
 	if r.AvgMevValueEth != nil {

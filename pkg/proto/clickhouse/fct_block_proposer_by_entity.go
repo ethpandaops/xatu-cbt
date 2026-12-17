@@ -10,14 +10,14 @@ import (
 // BuildListFctBlockProposerByEntityQuery constructs a parameterized SQL query from a ListFctBlockProposerByEntityRequest
 //
 // Available projections:
-//   - p_by_entity (primary key: entity)
+//   - p_by_organisation (primary key: organisation)
 //
 // Use WithProjection() option to select a specific projection.
 func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.Entity == nil && req.SlotStartDateTime == nil {
-		return SQLQuery{}, fmt.Errorf("at least one primary key field is required: entity, slot_start_date_time")
+	if req.Organisation == nil && req.SlotStartDateTime == nil {
+		return SQLQuery{}, fmt.Errorf("at least one primary key field is required: organisation, slot_start_date_time")
 	}
 
 	// Build query using QueryBuilder
@@ -197,30 +197,120 @@ func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityReq
 		}
 	}
 
-	// Add filter for column: entity
-	if req.Entity != nil {
-		switch filter := req.Entity.Filter.(type) {
+	// Add filter for column: organisation
+	if req.Organisation != nil {
+		switch filter := req.Organisation.Filter.(type) {
 		case *StringFilter_Eq:
-			qb.AddCondition("entity", "=", filter.Eq)
+			qb.AddCondition("organisation", "=", filter.Eq)
 		case *StringFilter_Ne:
-			qb.AddCondition("entity", "!=", filter.Ne)
+			qb.AddCondition("organisation", "!=", filter.Ne)
 		case *StringFilter_Contains:
-			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+			qb.AddLikeCondition("organisation", "%" + filter.Contains + "%")
 		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+			qb.AddLikeCondition("organisation", filter.StartsWith + "%")
 		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+			qb.AddLikeCondition("organisation", "%" + filter.EndsWith)
 		case *StringFilter_Like:
-			qb.AddLikeCondition("entity", filter.Like)
+			qb.AddLikeCondition("organisation", filter.Like)
 		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("entity", filter.NotLike)
+			qb.AddNotLikeCondition("organisation", filter.NotLike)
 		case *StringFilter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("organisation", StringSliceToInterface(filter.In.Values))
 			}
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: allocator
+	if req.Allocator != nil {
+		switch filter := req.Allocator.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("allocator", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("allocator", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("allocator", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("allocator", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("allocator", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("allocator", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("allocator", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("allocator", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("allocator", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator_organisation
+	if req.OperatorOrganisation != nil {
+		switch filter := req.OperatorOrganisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator_organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator_organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator_organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator_organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator_organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator_organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator_organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator
+	if req.Operator != nil {
+		switch filter := req.Operator.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -346,7 +436,7 @@ func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityReq
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "entity", "proposer_validator_index", "block_root", "status"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "organisation", "allocator", "operator_organisation", "operator", "proposer_validator_index", "block_root", "status"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -358,7 +448,7 @@ func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityReq
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "entity", "proposer_validator_index", "block_root", "status"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "proposer_validator_index", "block_root", "status"}
 
 	return BuildParameterizedQuery("fct_block_proposer_by_entity", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -378,7 +468,7 @@ func BuildGetFctBlockProposerByEntityQuery(req *GetFctBlockProposerByEntityReque
 	orderByClause := " ORDER BY slot_start_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "entity", "proposer_validator_index", "block_root", "status"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "proposer_validator_index", "block_root", "status"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_proposer_by_entity", columns, qb, orderByClause, 1, 0, options...)

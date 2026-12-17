@@ -1,5 +1,9 @@
 model: fct_block_proposal_by_client_pair_daily
 network: mainnet
+skip_wait:
+    # The Rocket Pool registry and the validator snapshot need execution and validator fixtures this test does not load.
+    - fct_rocketpool_validator
+    - dim_validator
 dataset: clients_blocks
 external_data:
     ethseer_validator_entity:

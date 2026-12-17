@@ -92,30 +92,60 @@ func BuildListFctBlockGraffitiClientByEntityHourlyQuery(req *ListFctBlockGraffit
 		}
 	}
 
-	// Add filter for column: entity
-	if req.Entity != nil {
-		switch filter := req.Entity.Filter.(type) {
+	// Add filter for column: organisation
+	if req.Organisation != nil {
+		switch filter := req.Organisation.Filter.(type) {
 		case *StringFilter_Eq:
-			qb.AddCondition("entity", "=", filter.Eq)
+			qb.AddCondition("organisation", "=", filter.Eq)
 		case *StringFilter_Ne:
-			qb.AddCondition("entity", "!=", filter.Ne)
+			qb.AddCondition("organisation", "!=", filter.Ne)
 		case *StringFilter_Contains:
-			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+			qb.AddLikeCondition("organisation", "%" + filter.Contains + "%")
 		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+			qb.AddLikeCondition("organisation", filter.StartsWith + "%")
 		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+			qb.AddLikeCondition("organisation", "%" + filter.EndsWith)
 		case *StringFilter_Like:
-			qb.AddLikeCondition("entity", filter.Like)
+			qb.AddLikeCondition("organisation", filter.Like)
 		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("entity", filter.NotLike)
+			qb.AddNotLikeCondition("organisation", filter.NotLike)
 		case *StringFilter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("organisation", StringSliceToInterface(filter.In.Values))
 			}
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator_organisation
+	if req.OperatorOrganisation != nil {
+		switch filter := req.OperatorOrganisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator_organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator_organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator_organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator_organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator_organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator_organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator_organisation", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -237,7 +267,7 @@ func BuildListFctBlockGraffitiClientByEntityHourlyQuery(req *ListFctBlockGraffit
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "hour_start_date_time", "entity", "consensus_client", "execution_client", "block_count"}
+		validFields := []string{"updated_date_time", "hour_start_date_time", "organisation", "operator_organisation", "consensus_client", "execution_client", "block_count"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -245,11 +275,11 @@ func BuildListFctBlockGraffitiClientByEntityHourlyQuery(req *ListFctBlockGraffit
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY hour_start_date_time" + ", entity" + ", consensus_client" + ", execution_client"
+		orderByClause = " ORDER BY hour_start_date_time" + ", organisation" + ", operator_organisation" + ", consensus_client" + ", execution_client"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "entity", "consensus_client", "execution_client", "block_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "consensus_client", "execution_client", "block_count"}
 
 	return BuildParameterizedQuery("fct_block_graffiti_client_by_entity_hourly", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -266,10 +296,10 @@ func BuildGetFctBlockGraffitiClientByEntityHourlyQuery(req *GetFctBlockGraffitiC
 	qb.AddCondition("hour_start_date_time", "=", req.HourStartDateTime)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY hour_start_date_time, entity, consensus_client, execution_client"
+	orderByClause := " ORDER BY hour_start_date_time, organisation, operator_organisation, consensus_client, execution_client"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "entity", "consensus_client", "execution_client", "block_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "consensus_client", "execution_client", "block_count"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_graffiti_client_by_entity_hourly", columns, qb, orderByClause, 1, 0, options...)

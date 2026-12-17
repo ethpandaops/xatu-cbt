@@ -24,7 +24,10 @@ type FctBlockGraffitiRow struct {
 	ConsensusClientCommit string `ch:"consensus_client_commit" json:"consensus_client_commit"`
 	ExecutionClient string `ch:"execution_client" json:"execution_client"`
 	ExecutionClientCommit string `ch:"execution_client_commit" json:"execution_client_commit"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	Allocator string `ch:"allocator" json:"allocator"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
+	Operator string `ch:"operator" json:"operator"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -50,6 +53,9 @@ func (r *FctBlockGraffitiRow) ToProto() *FctBlockGraffiti {
 	p.ConsensusClientCommit = r.ConsensusClientCommit
 	p.ExecutionClient = r.ExecutionClient
 	p.ExecutionClientCommit = r.ExecutionClientCommit
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.Allocator = r.Allocator
+	p.OperatorOrganisation = r.OperatorOrganisation
+	p.Operator = r.Operator
 	return p
 }

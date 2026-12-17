@@ -12,7 +12,8 @@ package clickhouse
 type FctBlockGraffitiClientVersionByEntityWeeklyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	WeekStartDate string `ch:"week_start_date" json:"week_start_date"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Layer string `ch:"layer" json:"layer"`
 	Client string `ch:"client" json:"client"`
 	Version string `ch:"version" json:"version"`
@@ -32,7 +33,8 @@ func (r *FctBlockGraffitiClientVersionByEntityWeeklyRow) ToProto() *FctBlockGraf
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.WeekStartDate = r.WeekStartDate
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Layer = r.Layer
 	p.Client = r.Client
 	p.Version = r.Version

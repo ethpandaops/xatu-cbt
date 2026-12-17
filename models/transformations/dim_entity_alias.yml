@@ -1,0 +1,6 @@
+table: dim_entity_alias
+type: scheduled
+schedule: "@every 24h"
+tags:
+  - entity
+exec: "python3 ${MODELS_SCRIPTS_PATH:-/models/scripts}/load_static_csv.py"

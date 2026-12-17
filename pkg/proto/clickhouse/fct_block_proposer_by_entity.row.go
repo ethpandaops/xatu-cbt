@@ -19,7 +19,10 @@ type FctBlockProposerByEntityRow struct {
 	SlotStartDateTime uint32 `ch:"slot_start_date_time" json:"slot_start_date_time"`
 	Epoch uint32 `ch:"epoch" json:"epoch"`
 	EpochStartDateTime uint32 `ch:"epoch_start_date_time" json:"epoch_start_date_time"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	Allocator string `ch:"allocator" json:"allocator"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
+	Operator string `ch:"operator" json:"operator"`
 	ProposerValidatorIndex uint32 `ch:"proposer_validator_index" json:"proposer_validator_index"`
 	BlockRoot *string `ch:"block_root" json:"block_root"`
 	Status string `ch:"status" json:"status"`
@@ -39,7 +42,10 @@ func (r *FctBlockProposerByEntityRow) ToProto() *FctBlockProposerByEntity {
 	p.SlotStartDateTime = r.SlotStartDateTime
 	p.Epoch = r.Epoch
 	p.EpochStartDateTime = r.EpochStartDateTime
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.Allocator = r.Allocator
+	p.OperatorOrganisation = r.OperatorOrganisation
+	p.Operator = r.Operator
 	p.ProposerValidatorIndex = r.ProposerValidatorIndex
 	if r.BlockRoot != nil {
 		p.BlockRoot = wrapperspb.String(*r.BlockRoot)

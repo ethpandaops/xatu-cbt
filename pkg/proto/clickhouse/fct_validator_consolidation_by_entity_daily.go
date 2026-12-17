@@ -84,30 +84,60 @@ func BuildListFctValidatorConsolidationByEntityDailyQuery(req *ListFctValidatorC
 		}
 	}
 
-	// Add filter for column: entity
-	if req.Entity != nil {
-		switch filter := req.Entity.Filter.(type) {
+	// Add filter for column: organisation
+	if req.Organisation != nil {
+		switch filter := req.Organisation.Filter.(type) {
 		case *StringFilter_Eq:
-			qb.AddCondition("entity", "=", filter.Eq)
+			qb.AddCondition("organisation", "=", filter.Eq)
 		case *StringFilter_Ne:
-			qb.AddCondition("entity", "!=", filter.Ne)
+			qb.AddCondition("organisation", "!=", filter.Ne)
 		case *StringFilter_Contains:
-			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+			qb.AddLikeCondition("organisation", "%" + filter.Contains + "%")
 		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+			qb.AddLikeCondition("organisation", filter.StartsWith + "%")
 		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+			qb.AddLikeCondition("organisation", "%" + filter.EndsWith)
 		case *StringFilter_Like:
-			qb.AddLikeCondition("entity", filter.Like)
+			qb.AddLikeCondition("organisation", filter.Like)
 		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("entity", filter.NotLike)
+			qb.AddNotLikeCondition("organisation", filter.NotLike)
 		case *StringFilter_In:
 			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+				qb.AddInCondition("organisation", StringSliceToInterface(filter.In.Values))
 			}
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+				qb.AddNotInCondition("organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator_organisation
+	if req.OperatorOrganisation != nil {
+		switch filter := req.OperatorOrganisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator_organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator_organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator_organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator_organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator_organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator_organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator_organisation", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -319,7 +349,7 @@ func BuildListFctValidatorConsolidationByEntityDailyQuery(req *ListFctValidatorC
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "entity", "consolidated_count", "consolidated_effective_balance", "merged_count", "merged_effective_balance", "switched_count", "switched_effective_balance"}
+		validFields := []string{"updated_date_time", "day_start_date", "organisation", "operator_organisation", "consolidated_count", "consolidated_effective_balance", "merged_count", "merged_effective_balance", "switched_count", "switched_effective_balance"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -327,11 +357,11 @@ func BuildListFctValidatorConsolidationByEntityDailyQuery(req *ListFctValidatorC
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY day_start_date" + ", entity"
+		orderByClause = " ORDER BY day_start_date" + ", organisation" + ", operator_organisation"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "entity", "consolidated_count", "consolidated_effective_balance", "merged_count", "merged_effective_balance", "switched_count", "switched_effective_balance"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "organisation", "operator_organisation", "consolidated_count", "consolidated_effective_balance", "merged_count", "merged_effective_balance", "switched_count", "switched_effective_balance"}
 
 	return BuildParameterizedQuery("fct_validator_consolidation_by_entity_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -348,10 +378,10 @@ func BuildGetFctValidatorConsolidationByEntityDailyQuery(req *GetFctValidatorCon
 	qb.AddCondition("day_start_date", "=", req.DayStartDate)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY day_start_date, entity"
+	orderByClause := " ORDER BY day_start_date, organisation, operator_organisation"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "entity", "consolidated_count", "consolidated_effective_balance", "merged_count", "merged_effective_balance", "switched_count", "switched_effective_balance"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "organisation", "operator_organisation", "consolidated_count", "consolidated_effective_balance", "merged_count", "merged_effective_balance", "switched_count", "switched_effective_balance"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_validator_consolidation_by_entity_daily", columns, qb, orderByClause, 1, 0, options...)

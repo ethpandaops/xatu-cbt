@@ -1,5 +1,9 @@
 model: fct_block_graffiti_client_version_hourly
 network: mainnet
+skip_wait:
+    # The Rocket Pool registry and the validator snapshot need execution and validator fixtures this test does not load.
+    - fct_rocketpool_validator
+    - dim_validator
 external_data:
     canonical_beacon_block_graffiti:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/canonical_beacon_block_graffiti_v3.parquet

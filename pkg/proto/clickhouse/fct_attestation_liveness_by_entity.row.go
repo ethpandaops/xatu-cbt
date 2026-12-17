@@ -15,7 +15,8 @@ type FctAttestationLivenessByEntityRow struct {
 	SlotStartDateTime uint32 `ch:"slot_start_date_time" json:"slot_start_date_time"`
 	Epoch uint32 `ch:"epoch" json:"epoch"`
 	EpochStartDateTime uint32 `ch:"epoch_start_date_time" json:"epoch_start_date_time"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	AttestationCount uint32 `ch:"attestation_count" json:"attestation_count"`
 	MissedCount uint32 `ch:"missed_count" json:"missed_count"`
 }
@@ -34,7 +35,8 @@ func (r *FctAttestationLivenessByEntityRow) ToProto() *FctAttestationLivenessByE
 	p.SlotStartDateTime = r.SlotStartDateTime
 	p.Epoch = r.Epoch
 	p.EpochStartDateTime = r.EpochStartDateTime
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.AttestationCount = r.AttestationCount
 	p.MissedCount = r.MissedCount
 	return p

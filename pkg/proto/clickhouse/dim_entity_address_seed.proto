@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Withdrawal addresses whose validators Stakalytics leaves unattributed and the retired MigaLabs labels named one way (at least 90% of their stake), mapped once to organisations through dim_entity_alias
+message DimEntityAddressSeed {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Withdrawal address, lowercase 0x-prefixed
+  string withdrawal_address = 12;
+  // Organisation the address maps to
+  string organisation = 13;
+  // Operator organisation the address maps to, empty when the labels did not say
+  string operator_organisation = 14;
+  // The retired MigaLabs label the address was seeded from
+  string migalabs_name = 15;
+}
+
+// Request for listing dim_entity_address_seed records
+message ListDimEntityAddressSeedRequest {
+  // Filter by withdrawal_address - Withdrawal address, lowercase 0x-prefixed (PRIMARY KEY - required)
+  StringFilter withdrawal_address = 1;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2;
+  // Filter by organisation - Organisation the address maps to (optional)
+  StringFilter organisation = 3;
+  // Filter by operator_organisation - Operator organisation the address maps to, empty when the labels did not say (optional)
+  StringFilter operator_organisation = 4;
+  // Filter by migalabs_name - The retired MigaLabs label the address was seeded from (optional)
+  StringFilter migalabs_name = 5;
+
+  // The maximum number of dim_entity_address_seed to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 6;
+  // A page token, received from a previous `ListDimEntityAddressSeed` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 7;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 8;
+}
+
+// Response for listing dim_entity_address_seed records
+message ListDimEntityAddressSeedResponse {
+  // The list of dim_entity_address_seed.
+  repeated DimEntityAddressSeed dim_entity_address_seed = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single dim_entity_address_seed record by primary key
+message GetDimEntityAddressSeedRequest {
+  // Withdrawal address, lowercase 0x-prefixed
+  string withdrawal_address = 1; // Primary key (required)
+}
+
+// Response for getting a single dim_entity_address_seed record
+message GetDimEntityAddressSeedResponse {
+  DimEntityAddressSeed item = 1;
+}
+
+// Query dim_entity_address_seed data
+service DimEntityAddressSeedService {
+  // List records | Withdrawal addresses whose validators Stakalytics leaves unattributed and the retired MigaLabs labels named one way (at least 90% of their stake), mapped once to organisations through dim_entity_alias
+  rpc List(ListDimEntityAddressSeedRequest) returns (ListDimEntityAddressSeedResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetDimEntityAddressSeedRequest) returns (GetDimEntityAddressSeedResponse);
+}

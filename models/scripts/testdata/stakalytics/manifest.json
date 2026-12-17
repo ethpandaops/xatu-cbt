@@ -1,0 +1,45 @@
+{
+ "format": "stakalytics-treemap-dataset/2",
+ "licence": "CC-BY-4.0",
+ "generated_at": "2026-12-16T21:32:45Z",
+ "through_epoch": 496125,
+ "through_time": "2026-12-15T12:00:23Z",
+ "treemap_format": "stakalytics-treemap/1",
+ "lens": "allocator",
+ "provenance": {
+  "commit": "5c19bb19a1846e7bb4ca6c85f08dea396d6b01d0",
+  "uncommitted_changes": false,
+  "registry_sha256": "afd33c8e007e9f716763ae437facea4b1b2549bddb05ee286c6791cdb5b5c88f"
+ },
+ "measure": "effective_balance_eth",
+ "files": [
+  {
+   "name": "validators.csv.gz",
+   "bytes": 102825,
+   "sha256": "5160afc988223aaeb64d5bef1732b95f9674040396b1ebdf61f032ea77d9a19e",
+   "rows": 7208,
+   "description": "Active validators with their organisation, allocator, operator, principal and custodian"
+  },
+  {
+   "name": "entities.csv",
+   "bytes": 50806,
+   "sha256": "0a1459a8717a2ff2a444ecd5c9936a9a2fcb3cff810a66e1ab512aa45b624bdc",
+   "rows": 530,
+   "description": "The entities named in the files: name, kind, parent and organisation"
+  },
+  {
+   "name": "boxes.csv",
+   "bytes": 79022,
+   "sha256": "3c0cc399e1130627c8a151a22b29ae33217a353951530a4bf92f4ecc15e3e78e",
+   "rows": 659,
+   "description": "The treemap's boxes: what each rests on, and its stake now and at its peak"
+  },
+  {
+   "name": "attributions.parquet",
+   "bytes": 599121,
+   "sha256": "ec5050bf686c4fd40ecaa296528a36a53fd8ca960eb457886d5885285affbac7",
+   "rows": 30335,
+   "description": "Each validator's treemap box over time, with its withdrawal credentials and clusters"
+  }
+ ]
+}

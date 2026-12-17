@@ -16,7 +16,8 @@ import (
 type FctAttestationVoteCorrectnessByEntityDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	ValidatorCount uint32 `ch:"validator_count" json:"validator_count"`
 	TotalDuties uint64 `ch:"total_duties" json:"total_duties"`
 	AttestedCount uint64 `ch:"attested_count" json:"attested_count"`
@@ -38,7 +39,8 @@ func (r *FctAttestationVoteCorrectnessByEntityDailyRow) ToProto() *FctAttestatio
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.ValidatorCount = r.ValidatorCount
 	p.TotalDuties = r.TotalDuties
 	p.AttestedCount = r.AttestedCount

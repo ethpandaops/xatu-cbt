@@ -14,7 +14,8 @@ type FctValidatorStakeByEntityDailyRow struct {
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
 	Epoch uint32 `ch:"epoch" json:"epoch"`
 	EpochStartDateTime uint32 `ch:"epoch_start_date_time" json:"epoch_start_date_time"`
-	Entity string `ch:"entity" json:"entity"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	CredentialType string `ch:"credential_type" json:"credential_type"`
 	ActiveValidatorCount uint32 `ch:"active_validator_count" json:"active_validator_count"`
 	ActiveEffectiveBalance uint64 `ch:"active_effective_balance" json:"active_effective_balance"`
@@ -34,7 +35,8 @@ func (r *FctValidatorStakeByEntityDailyRow) ToProto() *FctValidatorStakeByEntity
 	p.DayStartDate = r.DayStartDate
 	p.Epoch = r.Epoch
 	p.EpochStartDateTime = r.EpochStartDateTime
-	p.Entity = r.Entity
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.CredentialType = r.CredentialType
 	p.ActiveValidatorCount = r.ActiveValidatorCount
 	p.ActiveEffectiveBalance = r.ActiveEffectiveBalance

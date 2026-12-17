@@ -62,7 +62,7 @@ WITH
           AND slot_start_date_time < (SELECT end_hour FROM hour_bounds)
     ),
     proposals_24h AS (
-        SELECT p.entity AS entity, p.`status` AS `status`, m.block_root IS NOT NULL AS is_mev, m.value_eth AS value_eth
+        SELECT p.organisation AS organisation, p.operator_organisation AS operator_organisation, p.`status` AS `status`, m.block_root IS NOT NULL AS is_mev, m.value_eth AS value_eth
         FROM {{ index .dep "{{transformation}}" "fct_block_proposer_by_entity" "helpers" "from" }} AS p FINAL
         GLOBAL LEFT JOIN mev_24h AS m ON p.block_root = m.block_root
         WHERE p.slot_start_date_time >= (SELECT start_hour FROM hour_bounds)
@@ -72,7 +72,8 @@ WITH
     measures AS (
         SELECT
             '24h' AS period,
-            entity,
+            organisation,
+            operator_organisation,
             sum(total_duties) AS total_duties,
             sum(attested_count) AS attested_count,
             sum(missed_count) AS missed_count,
@@ -90,13 +91,14 @@ WITH
         FROM {{ index .dep "{{transformation}}" "fct_attestation_vote_correctness_by_entity_hourly" "helpers" "from" }} AS s FINAL
         WHERE hour_start_date_time >= (SELECT start_hour FROM hour_bounds)
           AND hour_start_date_time < (SELECT end_hour FROM hour_bounds)
-        GROUP BY entity
+        GROUP BY organisation, operator_organisation
 
         UNION ALL
 
         SELECT
             day_period.1 AS period,
-            entity,
+            organisation,
+            operator_organisation,
             sum(total_duties) AS total_duties,
             sum(attested_count) AS attested_count,
             sum(missed_count) AS missed_count,
@@ -119,13 +121,14 @@ WITH
               (SELECT first_day FROM day_bounds),
               greatest((SELECT first_day FROM day_bounds), (SELECT end_day FROM day_bounds) - day_period.2)
           )
-        GROUP BY period, entity
+        GROUP BY period, organisation, operator_organisation
 
         UNION ALL
 
         SELECT
             '24h' AS period,
-            entity,
+            organisation,
+            operator_organisation,
             0 AS total_duties,
             0 AS attested_count,
             0 AS missed_count,
@@ -141,13 +144,14 @@ WITH
             countIf(`status` = 'orphaned') AS orphaned_block_count,
             countIf(`status` = 'missed') AS missed_slot_count
         FROM proposals_24h
-        GROUP BY entity
+        GROUP BY organisation, operator_organisation
 
         UNION ALL
 
         SELECT
             day_period.1 AS period,
-            entity,
+            organisation,
+            operator_organisation,
             0 AS total_duties,
             0 AS attested_count,
             0 AS missed_count,
@@ -170,12 +174,13 @@ WITH
               (SELECT first_day FROM day_bounds),
               greatest((SELECT first_day FROM day_bounds), (SELECT end_day FROM day_bounds) - day_period.2)
           )
-        GROUP BY period, entity
+        GROUP BY period, organisation, operator_organisation
     ),
     merged AS (
         SELECT
             period,
-            entity,
+            organisation,
+            operator_organisation,
             sum(total_duties) AS total_duties,
             sum(attested_count) AS attested_count,
             sum(missed_count) AS missed_count,
@@ -189,12 +194,13 @@ WITH
             sum(orphaned_block_count) AS orphaned_block_count,
             sum(missed_slot_count) AS missed_slot_count
         FROM measures
-        GROUP BY period, entity
+        GROUP BY period, organisation, operator_organisation
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     m.period AS period,
-    m.entity AS entity,
+    m.organisation AS organisation,
+    m.operator_organisation AS operator_organisation,
     p.period_start_date_time AS period_start_date_time,
     p.period_end_date_time AS period_end_date_time,
     toUInt64(m.total_duties) AS total_duties,

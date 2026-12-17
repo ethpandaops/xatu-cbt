@@ -27,7 +27,8 @@ WITH
     entity_hours AS (
         SELECT
             toDate(hour_start_date_time) AS day_start_date,
-            entity,
+            organisation,
+            operator_organisation,
             validator_count,
             total_duties,
             attested_count,
@@ -44,7 +45,8 @@ WITH
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     day_start_date,
-    entity,
+    organisation,
+    operator_organisation,
     toUInt32(max(validator_count)) AS validator_count,
     toUInt64(sum(total_duties)) AS total_duties,
     toUInt64(sum(attested_count)) AS attested_count,
@@ -56,7 +58,8 @@ SELECT
 FROM (
     SELECT
         day_start_date,
-        entity,
+        organisation,
+        operator_organisation,
         max(validator_count) AS validator_count,
         sum(total_duties) AS total_duties,
         sum(attested_count) AS attested_count,
@@ -66,13 +69,14 @@ FROM (
         sum(source_correct_count) AS source_correct_count,
         sum(inclusion_distance_sum) / nullIf(sum(inclusion_attested_count), 0) AS avg_inclusion_distance
     FROM entity_hours
-    GROUP BY day_start_date, entity
+    GROUP BY day_start_date, organisation, operator_organisation
 
     UNION ALL
 
     SELECT
         day_start_date,
-        entity,
+        organisation,
+        operator_organisation,
         0 AS validator_count,
         0 AS total_duties,
         0 AS attested_count,
@@ -85,6 +89,6 @@ FROM (
     WHERE day_start_date >= (SELECT min_day FROM day_bounds)
       AND day_start_date <= (SELECT max_day FROM day_bounds)
 )
-GROUP BY day_start_date, entity
+GROUP BY day_start_date, organisation, operator_organisation
 -- Merge counts across shards before inserting instead of each shard inserting its partial counts.
 SETTINGS parallel_distributed_insert_select = 0

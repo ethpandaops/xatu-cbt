@@ -1,5 +1,9 @@
 model: fct_attestation_liveness_by_entity_head
 network: mainnet
+skip_wait:
+    # The Rocket Pool registry and the validator snapshot need execution and validator fixtures this test does not load.
+    - fct_rocketpool_validator
+    - dim_validator
 external_data:
     beacon_api_eth_v1_beacon_committee:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_attestation_liveness_by_entity_head_beacon_api_eth_v1_beacon_committee.parquet
@@ -33,10 +37,10 @@ assertions:
         - type: greater_than
           column: row_count
           value: 0
-    - name: No null entity values
+    - name: No null organisation values
       sql: |
         SELECT COUNT(*) AS bad_rows FROM fct_attestation_liveness_by_entity_head FINAL
-        WHERE entity IS NULL OR entity = ''
+        WHERE organisation IS NULL OR organisation = '' OR operator_organisation IS NULL OR operator_organisation = ''
       assertions:
         - type: equals
           column: bad_rows
@@ -89,13 +93,13 @@ assertions:
         - type: equals
           column: bad_rows
           value: 0
-    - name: Each slot-entity combination should be unique
+    - name: Each slot, organisation and operator organisation combination should be unique
       sql: |
         SELECT COUNT(*) AS duplicate_count
         FROM (
-          SELECT slot, entity, COUNT(*) AS cnt
+          SELECT slot, organisation, operator_organisation, COUNT(*) AS cnt
           FROM fct_attestation_liveness_by_entity_head FINAL
-          GROUP BY slot, entity
+          GROUP BY slot, organisation, operator_organisation
           HAVING cnt > 1
         )
       assertions:

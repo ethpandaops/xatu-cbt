@@ -1,0 +1,102 @@
+---
+table: dim_validator_label
+type: scheduled
+schedule: "@every 1h"
+tags:
+  - validator
+  - entity
+dependencies:
+  - "{{transformation}}.dim_validator_attribution"
+  - "{{transformation}}.int_validator_attribution_stakalytics"
+  - "{{transformation}}.dim_stakalytics_entity"
+---
+-- One row per label of each attribution role, from the validators' current attribution: its display name and the
+-- evidence behind it. source and basis are the ones most of its validators carry, and method is the Stakalytics
+-- method behind most of them. As in fct_validator_stake_by_label_daily, a validator's principal is its organisation
+-- unless Stakalytics names another, and its custodian is its principal unless Stakalytics names another.
+INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
+WITH
+    current AS (
+        SELECT
+            validator_index,
+            argMax(organisation, from_epoch) AS organisation,
+            argMax(allocator, from_epoch) AS allocator,
+            argMax(operator_organisation, from_epoch) AS operator_organisation,
+            argMax(operator, from_epoch) AS operator,
+            argMax(principal, from_epoch) AS principal,
+            argMax(custodian, from_epoch) AS custodian,
+            argMax(organisation_source, from_epoch) AS organisation_source,
+            argMax(organisation_basis, from_epoch) AS organisation_basis,
+            argMax(operator_source, from_epoch) AS operator_source,
+            argMax(operator_basis, from_epoch) AS operator_basis
+        FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+        GROUP BY validator_index
+    ),
+    methods AS (
+        SELECT
+            validator_index,
+            argMax(allocator_method, from_epoch) AS allocator_method,
+            argMax(operator_method, from_epoch) AS operator_method
+        FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }} FINAL
+        GROUP BY validator_index
+    ),
+    labels AS (
+        SELECT role, label, source, basis, method
+        FROM current AS c
+        GLOBAL LEFT JOIN methods AS m ON m.validator_index = c.validator_index
+        ARRAY JOIN
+            ['organisation', 'allocator', 'operator_organisation', 'operator', 'principal', 'custodian'] AS role,
+            [c.organisation, c.allocator, c.operator_organisation, c.operator,
+                if(c.principal != '', c.principal, c.organisation),
+                multiIf(c.custodian != '', c.custodian, c.principal != '', c.principal, c.organisation)] AS label,
+            [c.organisation_source, c.organisation_source, c.operator_source, c.operator_source,
+                if(c.principal != '', 'stakalytics', c.organisation_source),
+                if(c.custodian != '' OR c.principal != '', 'stakalytics', c.organisation_source)] AS source,
+            [c.organisation_basis, c.organisation_basis, c.operator_basis, c.operator_basis,
+                if(c.principal != '', '', c.organisation_basis),
+                if(c.custodian != '' OR c.principal != '', '', c.organisation_basis)] AS basis,
+            [if(c.organisation_source = 'stakalytics', m.allocator_method, ''), if(c.organisation_source = 'stakalytics', m.allocator_method, ''),
+                if(c.operator_source = 'stakalytics', m.operator_method, ''), if(c.operator_source = 'stakalytics', m.operator_method, ''),
+                '', ''] AS method
+        WHERE label != ''
+        SETTINGS join_use_nulls = 0
+    ),
+    entities AS (
+        SELECT entity, name, kind, url
+        FROM {{ index .dep "{{transformation}}" "dim_stakalytics_entity" "helpers" "from" }} FINAL
+    )
+SELECT
+    fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
+    l.role AS role,
+    l.label AS label,
+    if(e.name != '', e.name, l.label) AS display_name,
+    e.kind AS kind,
+    e.url AS url,
+    l.source AS source,
+    l.basis AS basis,
+    l.method AS method,
+    l.validator_count AS validator_count
+FROM (
+    SELECT
+        role,
+        label,
+        topK(1)(source)[1] AS source,
+        topK(1)(basis)[1] AS basis,
+        topK(1)(method)[1] AS method,
+        toUInt32(count()) AS validator_count
+    FROM labels
+    GROUP BY role, label
+) AS l
+GLOBAL LEFT JOIN entities AS e ON e.entity = l.label
+SETTINGS join_use_nulls = 0;
+
+DELETE FROM
+  `{{ .self.database }}`.`{{ .self.table }}{{ if .clickhouse.cluster }}{{ .clickhouse.local_suffix }}{{ end }}`
+{{ if .clickhouse.cluster }}
+  ON CLUSTER '{{ .clickhouse.cluster }}'
+{{ end }}
+WHERE updated_date_time != fromUnixTimestamp({{ .task.start }})
+{{ if .clickhouse.cluster }}
+-- Finish the ON CLUSTER task without waiting for every replica, so a replica that is down can't leave it stuck in the DDL queue
+SETTINGS lightweight_deletes_sync = 0
+{{ end }};

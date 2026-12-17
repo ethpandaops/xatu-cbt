@@ -1,5 +1,9 @@
 model: fct_block_proposer_by_entity
 network: mainnet
+skip_wait:
+    # The Rocket Pool registry and the validator snapshot need execution and validator fixtures this test does not load.
+    - fct_rocketpool_validator
+    - dim_validator
 dataset: clients_blocks
 external_data:
     ethseer_validator_entity:
@@ -22,16 +26,16 @@ assertions:
         - type: equals
           column: status_mismatch
           value: 0
-    - name: Proposers map to their dim_node entity
+    - name: Proposers map to their dim_validator_attribution organisation
       sql: |
         SELECT
-          countIf(entity != 'unknown') AS named,
-          countIf(entity = '') AS empty_entity
+          countIf(organisation != 'unknown') AS named,
+          countIf(organisation = '' OR operator_organisation = '') AS empty_organisation
         FROM fct_block_proposer_by_entity FINAL
       assertions:
         - type: greater_than
           column: named
           value: 0
         - type: equals
-          column: empty_entity
+          column: empty_organisation
           value: 0
