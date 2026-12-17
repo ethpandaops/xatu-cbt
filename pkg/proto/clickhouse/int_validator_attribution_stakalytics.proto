@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Validator attributions from Stakalytics (pintail.xyz/staking, CC BY 4.0): one row per validator per interval it kept one attribution, per load. Loads stay separate until the loader removes earlier ones. Mainnet only
+message IntValidatorAttributionStakalytics {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The index of the validator
+  uint32 validator_index = 12;
+  // First epoch of the interval the validator kept this attribution
+  uint32 from_epoch = 13;
+  // Epoch the interval ended, NULL while it is open
+  google.protobuf.UInt32Value to_epoch = 14;
+  // Organisation behind the allocator, a Stakalytics entity id such as coinbase or lido, empty when unattributed
+  string organisation = 15;
+  // Staking product or protocol module that chose the operator, such as coinbase/prime or lido/1, empty when unattributed
+  string allocator = 16;
+  // How the allocator is known: derived (read from protocol contracts), asserted (a recorded decision) or inferred (a heuristic)
+  string allocator_basis = 17;
+  // Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute
+  string allocator_method = 18;
+  // Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise
+  string operator = 19;
+  // Organisation running the operator, set as operator is
+  string operator_organisation = 20;
+  // How the operator is known: derived, asserted or inferred
+  string operator_basis = 21;
+  // Stakalytics method behind the operator
+  string operator_method = 22;
+  // Ultimate owner of the operator organisation, where a Stakalytics decision records one
+  string operator_owner = 23;
+  // Whose ETH it is, where that differs from the allocator and a Stakalytics decision establishes it, on the interval holding snapshot_epoch only
+  string principal = 24;
+  // Who holds the withdrawal address for another, where a Stakalytics decision establishes it, on the interval holding snapshot_epoch only
+  string custodian = 25;
+  // Last epoch the loaded Stakalytics dataset covers
+  uint32 snapshot_epoch = 26;
+  // Rows in the load this row came from, so a reader can tell a load every shard has fully received
+  uint32 load_rows = 27;
+}
+
+// Request for listing int_validator_attribution_stakalytics records
+message ListIntValidatorAttributionStakalyticsRequest {
+  // Filter by validator_index - The index of the validator (PRIMARY KEY - required)
+  UInt32Filter validator_index = 1;
+
+  // Filter by from_epoch - First epoch of the interval the validator kept this attribution (ORDER BY column 2 - optional)
+  UInt32Filter from_epoch = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (ORDER BY column 3 - optional)
+  UInt32Filter updated_date_time = 3;
+
+  // Filter by to_epoch - Epoch the interval ended, NULL while it is open (optional)
+  NullableUInt32Filter to_epoch = 4;
+  // Filter by organisation - Organisation behind the allocator, a Stakalytics entity id such as coinbase or lido, empty when unattributed (optional)
+  StringFilter organisation = 5;
+  // Filter by allocator - Staking product or protocol module that chose the operator, such as coinbase/prime or lido/1, empty when unattributed (optional)
+  StringFilter allocator = 6;
+  // Filter by allocator_basis - How the allocator is known: derived (read from protocol contracts), asserted (a recorded decision) or inferred (a heuristic) (optional)
+  StringFilter allocator_basis = 7;
+  // Filter by allocator_method - Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute (optional)
+  StringFilter allocator_method = 8;
+  // Filter by operator - Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise (optional)
+  StringFilter operator = 9;
+  // Filter by operator_organisation - Organisation running the operator, set as operator is (optional)
+  StringFilter operator_organisation = 10;
+  // Filter by operator_basis - How the operator is known: derived, asserted or inferred (optional)
+  StringFilter operator_basis = 11;
+  // Filter by operator_method - Stakalytics method behind the operator (optional)
+  StringFilter operator_method = 12;
+  // Filter by operator_owner - Ultimate owner of the operator organisation, where a Stakalytics decision records one (optional)
+  StringFilter operator_owner = 13;
+  // Filter by principal - Whose ETH it is, where that differs from the allocator and a Stakalytics decision establishes it, on the interval holding snapshot_epoch only (optional)
+  StringFilter principal = 14;
+  // Filter by custodian - Who holds the withdrawal address for another, where a Stakalytics decision establishes it, on the interval holding snapshot_epoch only (optional)
+  StringFilter custodian = 15;
+  // Filter by snapshot_epoch - Last epoch the loaded Stakalytics dataset covers (optional)
+  UInt32Filter snapshot_epoch = 16;
+  // Filter by load_rows - Rows in the load this row came from, so a reader can tell a load every shard has fully received (optional)
+  UInt32Filter load_rows = 17;
+
+  // The maximum number of int_validator_attribution_stakalytics to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 18;
+  // A page token, received from a previous `ListIntValidatorAttributionStakalytics` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 19;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 20;
+}
+
+// Response for listing int_validator_attribution_stakalytics records
+message ListIntValidatorAttributionStakalyticsResponse {
+  // The list of int_validator_attribution_stakalytics.
+  repeated IntValidatorAttributionStakalytics int_validator_attribution_stakalytics = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_validator_attribution_stakalytics record by primary key
+message GetIntValidatorAttributionStakalyticsRequest {
+  // The index of the validator
+  uint32 validator_index = 1; // Primary key (required)
+}
+
+// Response for getting a single int_validator_attribution_stakalytics record
+message GetIntValidatorAttributionStakalyticsResponse {
+  IntValidatorAttributionStakalytics item = 1;
+}
+
+// Query int_validator_attribution_stakalytics data
+service IntValidatorAttributionStakalyticsService {
+  // List records | Validator attributions from Stakalytics (pintail.xyz/staking, CC BY 4.0): one row per validator per interval it kept one attribution, per load. Loads stay separate until the loader removes earlier ones. Mainnet only
+  rpc List(ListIntValidatorAttributionStakalyticsRequest) returns (ListIntValidatorAttributionStakalyticsResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntValidatorAttributionStakalyticsRequest) returns (GetIntValidatorAttributionStakalyticsResponse);
+}

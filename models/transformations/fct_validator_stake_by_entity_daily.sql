@@ -17,14 +17,18 @@ dependencies:
   - "{{external}}.canonical_beacon_validators_withdrawal_credentials"
   - "{{external}}.canonical_beacon_block_bls_to_execution_change"
   - "{{external}}.canonical_beacon_block_execution_request_consolidation"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
 ---
--- Active validators and stake by entity and withdrawal credential type, from one
--- snapshot per day (the last epoch of the day, or the latest epoch for today).
--- Entities come from dim_node (cartographoor and ethseer labels) as they are
--- today, and validators without a label are 'unknown'. Each run rewrites every
--- day it touches. Keys stored for those days that the rewrite no longer produces
--- are written as zero.
+-- Active validators and stake by organisation, operator organisation and
+-- withdrawal credential type, from one snapshot per day (the last epoch of the
+-- day, or the latest epoch for today). Attribution comes from
+-- dim_validator_attribution as of the snapshot epoch, and validators without one
+-- are 'unknown'. Each run rewrites every day it touches. Keys stored for those
+-- days that the rewrite no longer produces are written as zero.
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     -- One snapshot per day: the last epoch of the day, or the latest epoch so far
@@ -188,17 +192,14 @@ WITH
         GLOBAL LEFT JOIN credential_changes AS t ON t.validator_index = v.`index`
         WHERE v.meta_network_name = '{{ .env.NETWORK }}'
           AND v.epoch_start_date_time GLOBAL IN (SELECT snapshot_time FROM snapshots)
-    ),
-    entities AS (
-        SELECT validator_index, source
-        FROM {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} FINAL
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     day_start_date,
     max(epoch) AS epoch,
     max(epoch_start_date_time) AS epoch_start_date_time,
-    entity,
+    organisation,
+    operator_organisation,
     credential_type,
     toUInt32(sum(validators)) AS active_validator_count,
     toUInt64(sum(effective_balance)) AS active_effective_balance,
@@ -208,15 +209,21 @@ FROM (
         v.day_start_date AS day_start_date,
         v.epoch AS epoch,
         v.epoch_start_date_time AS epoch_start_date_time,
-        if(e.source IS NULL OR e.source = '', 'unknown', e.source) AS entity,
+        ifNull(va.organisation, 'unknown') AS organisation,
+        ifNull(va.operator_organisation, 'unknown') AS operator_organisation,
         v.credential_type AS credential_type,
         count() AS validators,
         sum(ifNull(v.effective_balance, 0)) AS effective_balance,
         sum(ifNull(v.balance, 0)) AS balance
     FROM validator_states AS v
-    GLOBAL LEFT JOIN entities AS e ON e.validator_index = v.validator_index
+    GLOBAL ASOF LEFT JOIN (
+        SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
+        FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+    ) AS va
+        ON v.validator_index = va.validator_index
+        AND v.epoch >= va.from_epoch
     WHERE v.status IN ('active_ongoing', 'active_exiting', 'active_slashed')
-    GROUP BY day_start_date, epoch, epoch_start_date_time, entity, credential_type
+    GROUP BY day_start_date, epoch, epoch_start_date_time, organisation, operator_organisation, credential_type
 
     UNION ALL
 
@@ -224,7 +231,8 @@ FROM (
         s.day_start_date AS day_start_date,
         s.snapshot_epoch AS epoch,
         s.snapshot_time AS epoch_start_date_time,
-        o.entity AS entity,
+        o.organisation AS organisation,
+        o.operator_organisation AS operator_organisation,
         o.credential_type AS credential_type,
         0 AS validators,
         0 AS effective_balance,
@@ -232,5 +240,5 @@ FROM (
     FROM `{{ .self.database }}`.`{{ .self.table }}` AS o FINAL
     GLOBAL INNER JOIN snapshots AS s ON s.day_start_date = o.day_start_date
 )
-GROUP BY day_start_date, entity, credential_type
+GROUP BY day_start_date, organisation, operator_organisation, credential_type
 SETTINGS join_use_nulls = 1, parallel_distributed_insert_select = 0

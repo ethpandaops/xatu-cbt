@@ -16,6 +16,8 @@ import (
 type FctValidatorPerformanceByEntityRollingRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	Period string `ch:"period" json:"period"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Entity string `ch:"entity" json:"entity"`
 	PeriodStartDateTime uint32 `ch:"period_start_date_time" json:"period_start_date_time"`
 	PeriodEndDateTime uint32 `ch:"period_end_date_time" json:"period_end_date_time"`
@@ -44,6 +46,8 @@ func (r *FctValidatorPerformanceByEntityRollingRow) ToProto() *FctValidatorPerfo
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.Period = r.Period
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Entity = r.Entity
 	p.PeriodStartDateTime = r.PeriodStartDateTime
 	p.PeriodEndDateTime = r.PeriodEndDateTime

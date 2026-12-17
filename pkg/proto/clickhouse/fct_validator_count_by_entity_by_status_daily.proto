@@ -8,14 +8,14 @@ import "google/api/field_behavior.proto";
 import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// Daily validator count by entity and status, derived from canonical_beacon_validators joined with dim_node
 
+// Daily validator count by organisation and status, from canonical_beacon_validators and dim_validator_attribution. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctValidatorCountByEntityByStatusDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
   // Start of the day period
   string day_start_date = 12;
-  // Entity name from dim_node mapping
+  // Organisation from dim_validator_attribution as of the day, unknown when not attributed
   string entity = 13;
   // Validator status (active_ongoing, pending_queued, etc)
   string status = 14;
@@ -28,7 +28,7 @@ message ListFctValidatorCountByEntityByStatusDailyRequest {
   // Filter by day_start_date - Start of the day period (PRIMARY KEY - required)
   StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
 
-  // Filter by entity - Entity name from dim_node mapping (ORDER BY column 2 - optional)
+  // Filter by entity - Organisation from dim_validator_attribution as of the day, unknown when not attributed (ORDER BY column 2 - optional)
   StringFilter entity = 2 [(google.api.field_behavior) = OPTIONAL];
 
   // Filter by status - Validator status (active_ongoing, pending_queued, etc) (ORDER BY column 3 - optional)
@@ -74,7 +74,7 @@ message GetFctValidatorCountByEntityByStatusDailyResponse {
 
 // Query fct_validator_count_by_entity_by_status_daily data
 service FctValidatorCountByEntityByStatusDailyService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Daily validator count by organisation and status, from canonical_beacon_validators and dim_validator_attribution. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctValidatorCountByEntityByStatusDailyRequest) returns (ListFctValidatorCountByEntityByStatusDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_validator_count_by_entity_by_status_daily"

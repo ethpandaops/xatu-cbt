@@ -317,6 +317,8 @@ func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models, s
 		"DATA_COLUMN_AVAILABILITY_LOOKBACK_DAYS": "3650", // 10 years for tests.
 		"EXTERNAL_DATABASE":                      externalDB,
 		"GENESIS_TIMESTAMP":                      genesisTimestampForNetwork(network),
+		"STAKALYTICS_URL":                        "file:///models/scripts/testdata/stakalytics/",
+		"STAKALYTICS_MAX_AGE_HOURS":              "0",
 	}
 
 	// Configure for fast test execution

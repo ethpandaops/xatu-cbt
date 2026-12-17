@@ -14,21 +14,30 @@ tags:
   - entity
 dependencies:
   - "{{transformation}}.fct_attestation_correctness_by_validator_head"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
 ---
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
-WITH attestations_with_entity AS (
+WITH attestations_with_attribution AS (
     SELECT
         acv.slot,
         acv.slot_start_date_time,
         acv.epoch,
         acv.epoch_start_date_time,
-        COALESCE(dn.source, 'unknown') AS entity,
+        ifNull(va.organisation, 'unknown') AS organisation,
+        ifNull(va.operator_organisation, 'unknown') AS operator_organisation,
         acv.block_root
     FROM {{ index .dep "{{transformation}}" "fct_attestation_correctness_by_validator_head" "helpers" "from" }} AS acv FINAL
-    GLOBAL LEFT JOIN {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} AS dn FINAL
-        ON acv.attesting_validator_index = dn.validator_index
+    GLOBAL ASOF LEFT JOIN (
+        SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
+        FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+    ) AS va
+        ON acv.attesting_validator_index = va.validator_index
+        AND acv.epoch >= va.from_epoch
     WHERE acv.slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
 )
 
@@ -38,9 +47,10 @@ SELECT
     slot_start_date_time,
     epoch,
     epoch_start_date_time,
-    entity,
+    organisation,
+    operator_organisation,
     countIf(block_root IS NOT NULL) as attestation_count,
     countIf(block_root IS NULL) as missed_count
-FROM attestations_with_entity
-GROUP BY slot, slot_start_date_time, epoch, epoch_start_date_time, entity
+FROM attestations_with_attribution
+GROUP BY slot, slot_start_date_time, epoch, epoch_start_date_time, organisation, operator_organisation
 SETTINGS join_use_nulls = 1

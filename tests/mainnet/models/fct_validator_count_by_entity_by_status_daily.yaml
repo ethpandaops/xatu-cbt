@@ -1,5 +1,8 @@
 model: fct_validator_count_by_entity_by_status_daily
 network: mainnet
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
 external_data:
     canonical_beacon_validators:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_validator_count_by_entity_by_status_daily_canonical_beacon_validators.parquet
