@@ -66,8 +66,8 @@ message FctArbitrumAssertion {
 
 // Request for listing fct_arbitrum_assertion records
 message ListFctArbitrumAssertionRequest {
-  // Filter by chain - Arbitrum chain of the rollup, such as arbitrum_one (PRIMARY KEY - required)
-  StringFilter chain = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by chain - Arbitrum chain of the rollup, such as arbitrum_one (PRIMARY KEY - required unless using alternatives: block_date_time)
+  StringFilter chain = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
 
   // Filter by assertion_hash - Assertion hash, or the node hash before BoLD (ORDER BY column 2 - optional)
   StringFilter assertion_hash = 2 [(google.api.field_behavior) = OPTIONAL];
@@ -82,8 +82,8 @@ message ListFctArbitrumAssertionRequest {
   StringFilter parent_assertion_hash = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_number - Block the assertion was made in (optional)
   UInt32Filter block_number = 7 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by block_date_time - Timestamp of that block (optional)
-  UInt32Filter block_date_time = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_date_time - Timestamp of that block (PROJECTION: p_by_block_date_time - alternative to chain)
+  UInt32Filter block_date_time = 8 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_block_date_time", (clickhouse.v1.projection_alternative_for) = "chain", (clickhouse.v1.required_group) = "primary_key"];
   // Filter by transaction_hash - Transaction that made the assertion (optional)
   StringFilter transaction_hash = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by l2_block_hash - L2 block hash the assertion claims (optional)

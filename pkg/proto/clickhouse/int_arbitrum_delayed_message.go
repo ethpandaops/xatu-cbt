@@ -604,6 +604,36 @@ func BuildListIntArbitrumDelayedMessageQuery(req *ListIntArbitrumDelayedMessageR
 		}
 	}
 
+	// Add filter for column: deposit_type
+	if req.DepositType != nil {
+		switch filter := req.DepositType.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("deposit_type", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("deposit_type", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("deposit_type", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("deposit_type", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("deposit_type", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("deposit_type", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("deposit_type", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("deposit_type", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("deposit_type", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: eth_value
 	if req.EthValue != nil {
 		switch filter := req.EthValue.Filter.(type) {
@@ -1083,7 +1113,7 @@ func BuildListIntArbitrumDelayedMessageQuery(req *ListIntArbitrumDelayedMessageR
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "chain", "message_index", "block_number", "block_date_time", "transaction_index", "transaction_hash", "log_index", "bridge", "inbox", "inbox_registered", "kind", "kind_name", "sender", "l1_sender", "message_data_hash", "before_inbox_acc", "base_fee_l1", "data_length", "data_hash_matches", "eth_value", "l2_to", "l2_call_value", "max_submission_cost", "excess_fee_refund_address", "call_value_refund_address", "gas_limit", "max_fee_per_gas", "gateway", "gateway_registered", "token_address", "token_amount", "token_from", "token_to"}
+		validFields := []string{"updated_date_time", "chain", "message_index", "block_number", "block_date_time", "transaction_index", "transaction_hash", "log_index", "bridge", "inbox", "inbox_registered", "kind", "kind_name", "sender", "l1_sender", "message_data_hash", "before_inbox_acc", "base_fee_l1", "data_length", "data_hash_matches", "deposit_type", "eth_value", "l2_to", "l2_call_value", "max_submission_cost", "excess_fee_refund_address", "call_value_refund_address", "gas_limit", "max_fee_per_gas", "gateway", "gateway_registered", "token_address", "token_amount", "token_from", "token_to"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -1095,7 +1125,7 @@ func BuildListIntArbitrumDelayedMessageQuery(req *ListIntArbitrumDelayedMessageR
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "message_index", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "inbox", "inbox_registered", "toUInt32(`kind`) AS `kind`", "kind_name", "sender", "l1_sender", "NULLIF(`message_data_hash`, repeat('\x00', 66)) AS `message_data_hash`", "NULLIF(`before_inbox_acc`, repeat('\x00', 66)) AS `before_inbox_acc`", "toString(`base_fee_l1`) AS `base_fee_l1`", "data_length", "data_hash_matches", "toString(`eth_value`) AS `eth_value`", "l2_to", "toString(`l2_call_value`) AS `l2_call_value`", "toString(`max_submission_cost`) AS `max_submission_cost`", "excess_fee_refund_address", "call_value_refund_address", "toString(`gas_limit`) AS `gas_limit`", "toString(`max_fee_per_gas`) AS `max_fee_per_gas`", "gateway", "gateway_registered", "token_address", "toString(`token_amount`) AS `token_amount`", "token_from", "token_to"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "message_index", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "inbox", "inbox_registered", "toUInt32(`kind`) AS `kind`", "kind_name", "sender", "l1_sender", "NULLIF(`message_data_hash`, repeat('\x00', 66)) AS `message_data_hash`", "NULLIF(`before_inbox_acc`, repeat('\x00', 66)) AS `before_inbox_acc`", "toString(`base_fee_l1`) AS `base_fee_l1`", "data_length", "data_hash_matches", "deposit_type", "toString(`eth_value`) AS `eth_value`", "l2_to", "toString(`l2_call_value`) AS `l2_call_value`", "toString(`max_submission_cost`) AS `max_submission_cost`", "excess_fee_refund_address", "call_value_refund_address", "toString(`gas_limit`) AS `gas_limit`", "toString(`max_fee_per_gas`) AS `max_fee_per_gas`", "gateway", "gateway_registered", "token_address", "toString(`token_amount`) AS `token_amount`", "token_from", "token_to"}
 
 	return BuildParameterizedQuery("int_arbitrum_delayed_message", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -1115,7 +1145,7 @@ func BuildGetIntArbitrumDelayedMessageQuery(req *GetIntArbitrumDelayedMessageReq
 	orderByClause := " ORDER BY chain, message_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "message_index", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "inbox", "inbox_registered", "toUInt32(`kind`) AS `kind`", "kind_name", "sender", "l1_sender", "NULLIF(`message_data_hash`, repeat('\x00', 66)) AS `message_data_hash`", "NULLIF(`before_inbox_acc`, repeat('\x00', 66)) AS `before_inbox_acc`", "toString(`base_fee_l1`) AS `base_fee_l1`", "data_length", "data_hash_matches", "toString(`eth_value`) AS `eth_value`", "l2_to", "toString(`l2_call_value`) AS `l2_call_value`", "toString(`max_submission_cost`) AS `max_submission_cost`", "excess_fee_refund_address", "call_value_refund_address", "toString(`gas_limit`) AS `gas_limit`", "toString(`max_fee_per_gas`) AS `max_fee_per_gas`", "gateway", "gateway_registered", "token_address", "toString(`token_amount`) AS `token_amount`", "token_from", "token_to"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "message_index", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "inbox", "inbox_registered", "toUInt32(`kind`) AS `kind`", "kind_name", "sender", "l1_sender", "NULLIF(`message_data_hash`, repeat('\x00', 66)) AS `message_data_hash`", "NULLIF(`before_inbox_acc`, repeat('\x00', 66)) AS `before_inbox_acc`", "toString(`base_fee_l1`) AS `base_fee_l1`", "data_length", "data_hash_matches", "deposit_type", "toString(`eth_value`) AS `eth_value`", "l2_to", "toString(`l2_call_value`) AS `l2_call_value`", "toString(`max_submission_cost`) AS `max_submission_cost`", "excess_fee_refund_address", "call_value_refund_address", "toString(`gas_limit`) AS `gas_limit`", "toString(`max_fee_per_gas`) AS `max_fee_per_gas`", "gateway", "gateway_registered", "token_address", "toString(`token_amount`) AS `token_amount`", "token_from", "token_to"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_arbitrum_delayed_message", columns, qb, orderByClause, 1, 0, options...)

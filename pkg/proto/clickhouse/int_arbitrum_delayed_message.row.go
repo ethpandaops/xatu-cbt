@@ -34,6 +34,7 @@ type IntArbitrumDelayedMessageRow struct {
 	BaseFeeL1 string `ch:"base_fee_l1" json:"base_fee_l1"`
 	DataLength *uint32 `ch:"data_length" json:"data_length"`
 	DataHashMatches *bool `ch:"data_hash_matches" json:"data_hash_matches"`
+	DepositType string `ch:"deposit_type" json:"deposit_type"`
 	EthValue string `ch:"eth_value" json:"eth_value"`
 	L2To *string `ch:"l2_to" json:"l2_to"`
 	L2CallValue *string `ch:"l2_call_value" json:"l2_call_value"`
@@ -89,6 +90,7 @@ func (r *IntArbitrumDelayedMessageRow) ToProto() *IntArbitrumDelayedMessage {
 	if r.DataHashMatches != nil {
 		p.DataHashMatches = wrapperspb.Bool(*r.DataHashMatches)
 	}
+	p.DepositType = r.DepositType
 	p.EthValue = r.EthValue
 	if r.L2To != nil {
 		p.L2To = wrapperspb.String(*r.L2To)

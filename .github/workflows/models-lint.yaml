@@ -54,6 +54,8 @@ jobs:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Test messages, deposits, withdrawals and assertions on mainnet rows
+        # GitHub only adds pipefail when the shell is named, and the tee below must not hide a failure.
+        shell: bash
         run: |
           python3 scripts/test-arbitrum-models.py > "$RUNNER_TEMP/arbitrum.sql"
           docker run --rm -i --entrypoint clickhouse \

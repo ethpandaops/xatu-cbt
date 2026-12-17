@@ -1,7 +1,5 @@
 DROP TABLE IF EXISTS fct_arbitrum_withdrawal ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_arbitrum_withdrawal_local ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS fct_arbitrum_deposit ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS fct_arbitrum_deposit_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_arbitrum_message ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_arbitrum_message_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_arbitrum_assertion ON CLUSTER '{cluster}';
