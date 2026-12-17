@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS fct_lido_validator_exit_order_by_exit_time ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_lido_validator_exit_order_by_exit_time_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_exit_request_daily ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_exit_request_daily_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_validator_exit ON CLUSTER '{cluster}';
