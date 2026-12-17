@@ -53,7 +53,7 @@ jobs:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Only _head models read the raw head_execution tables
-        run: python3 scripts/lint-head-sources.py models/transformations
+        run: python3 scripts/lint-head-sources.py models/transformations models/scripts
 
   execution_head:
     name: execution head model fixtures
@@ -61,12 +61,16 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - name: Test competing blocks, collectors and receipts at head
+      - name: Test competing blocks, collectors, receipts, block status and reorg depth
+        # GitHub only adds pipefail when the shell is named, and the tee below must not hide a failure.
+        shell: bash
         run: |
           python3 scripts/test-execution-head-models.py > "$RUNNER_TEMP/execution-head.sql"
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
-            local --multiquery < "$RUNNER_TEMP/execution-head.sql"
+            local --multiquery < "$RUNNER_TEMP/execution-head.sql" 2>&1 | tee "$RUNNER_TEMP/execution-head.out"
+          # clickhouse local only reports, on stderr and with exit 0, a statement that did not raise its expected error.
+          ! grep -F "was expected" "$RUNNER_TEMP/execution-head.out"
 
   networking:
     name: networking model fixtures
