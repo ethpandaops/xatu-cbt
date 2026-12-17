@@ -28,7 +28,7 @@ message FctBridgeWithdrawalDaily {
   google.protobuf.UInt32Value open_count = 17;
   // Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count
   google.protobuf.UInt32Value open_past_window_count = 18;
-  // Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type
+  // Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired or blacklisted
   google.protobuf.UInt32Value reproving_count = 19;
   // Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only
   google.protobuf.UInt32Value not_sent_count = 20;
@@ -64,7 +64,7 @@ message ListFctBridgeWithdrawalDailyRequest {
   NullableUInt32Filter open_count = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by open_past_window_count - Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count (optional)
   NullableUInt32Filter open_past_window_count = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by reproving_count - Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type (optional)
+  // Filter by reproving_count - Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired or blacklisted (optional)
   NullableUInt32Filter reproving_count = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by not_sent_count - Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only (optional)
   NullableUInt32Filter not_sent_count = 10 [(google.api.field_behavior) = OPTIONAL];
