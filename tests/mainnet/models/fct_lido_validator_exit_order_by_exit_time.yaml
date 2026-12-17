@@ -1,0 +1,14 @@
+model: fct_lido_validator_exit_order_by_exit_time
+network: mainnet
+dataset: lido
+# fct_validator_event resolves execution layer requests through dim_validator_pubkey.
+extra_models: [dim_validator_pubkey]
+assertions:
+  - name: The two requested exits, keyed by exit time, without the exit Lido never requested
+    sql: |
+      SELECT groupArray((toString(exit_slot_start_date_time), staking_module_id, node_operator_id, validator_index, status,
+                         exit_type, assumeNotNull(request_to_exit_seconds))) AS exits
+      FROM (SELECT * FROM fct_lido_validator_exit_order_by_exit_time FINAL ORDER BY validator_index)
+    expected:
+      exits: [["2026-11-23 12:37:23", 1, 36, 2354883, "exited_after_request", "voluntary_exit", 18192],
+              ["2026-11-23 12:37:23", 1, 36, 2354884, "exited_after_request", "voluntary_exit", 18192]]

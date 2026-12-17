@@ -1,0 +1,20 @@
+model: int_lido_exit_request
+network: mainnet
+dataset: lido
+assertions:
+  - name: The exit bus requests for 2354883 and 2354884
+    sql: |
+      SELECT count() AS n,
+             countIf(staking_module_id = 1 AND node_operator_id = 36 AND event_block_number = 26476368
+                     AND toString(event_date_time) = '2026-11-23 07:34:11') AS decoded,
+             groupArray(validator_index) AS validators
+      FROM (SELECT * FROM int_lido_exit_request FINAL ORDER BY validator_index)
+    expected:
+      n: 2
+      decoded: 2
+      validators: [2354883, 2354884]
+  - name: Pubkey matches the validator
+    sql: |
+      SELECT pubkey FROM int_lido_exit_request FINAL WHERE validator_index = 2354884
+    expected:
+      pubkey: "0x92c43918302330067818de11df588e38e6404ac6ef8ebfcb40e0161e14943d37d7aeeb689eb228a06b5e3bc3ea391e60"
