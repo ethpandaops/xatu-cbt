@@ -10,7 +10,6 @@ ankr,ankr,,stakalytics_name
 anyblockanalytics_lido,lido,,lido_operator
 arthapala,arthapala,,own
 attestantlimited_lido,lido,attestant,lido_operator
-avado,avado,allnodes,own
 bake.io,bake.io,,own
 bifrost,bifrost,,own
 binance,binance,binance,stakalytics_majority
@@ -637,8 +636,6 @@ csm_operator97_lido,lido,,lido_operator
 csm_operator98_lido,lido,,lido_operator
 csm_operator99_lido,lido,,lido_operator
 csm_operator9_lido,lido,,lido_operator
-danielwang.eth,danielwang.eth,,own
-dappnode,dappnode,,stakalytics_name
 darma_capital,attestant,attestant,stakalytics_majority
 develpgmbh_lido,lido,develp,lido_operator
 dinero_protocol,dinero-protocol,,own
@@ -657,7 +654,6 @@ galaxy_digital,galaxy-digital,,own
 gate.io,gate,,stakalytics_majority
 gateway.fmas_lido,lido,gateway-fm,lido_operator
 gemini,gemini,,stakalytics_name
-ghash.eth,ghash.eth,,own
 harbor,harbor,,own
 hashhub,hashhub,,stakalytics_name
 hashquark_lido,lido,hashkey-cloud,lido_operator
@@ -763,7 +759,6 @@ mantle,mantle,,stakalytics_majority
 mercado_bitcoin,mercado-bitcoin,,own
 mertest,mertest,,own
 myetherwallet,staked,staked,stakalytics_majority
-nemorino.eth,nemorino.eth,,own
 nethermind_lido,lido,,lido_operator
 nimbusteam,nimbusteam,,own
 nodeset,stakewise,,stakalytics_majority
@@ -778,7 +773,6 @@ pendle,pendle,,own
 piedao,piedao,,own
 piertwo,pier-two,,stakalytics_name
 piz_42,piz-42,,own
-pogiboy.eth,pogiboy.eth,,own
 poloniex,poloniex,,own
 prysmaticlabs_lido,lido,prysmatic-labs,lido_operator
 prysmteam,prysmatic-labs,prysmatic-labs,stakalytics_majority
@@ -808,12 +802,8 @@ stakin_lido,lido,stakin,lido_operator
 stakingfacilities_lido,lido,staking-facilities,lido_operator
 swell,swell,,stakalytics_majority
 tekuteam,tekuteam,,own
-tgerring.eth,tgerring.eth,,own
 token_pocket,token-pocket,,own
 twinstake,twinstake,twinstake,stakalytics_majority
 upbit,upbit,upbit,stakalytics_majority
-vitalik_buterin,vitalik-buterin,,own
-was.eth,was.eth,,own
 wexexchange,wex,,stakalytics_majority
-wolverine.eth,wolverine.eth,,own
 xhash,xhash,xhash,stakalytics_majority

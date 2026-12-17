@@ -317,6 +317,36 @@ func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityReq
 		}
 	}
 
+	// Add filter for column: entity
+	if req.Entity != nil {
+		switch filter := req.Entity.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("entity", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("entity", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("entity", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("entity", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: proposer_validator_index
 	if req.ProposerValidatorIndex != nil {
 		switch filter := req.ProposerValidatorIndex.Filter.(type) {
@@ -436,7 +466,7 @@ func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityReq
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "organisation", "allocator", "operator_organisation", "operator", "proposer_validator_index", "block_root", "status"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "organisation", "allocator", "operator_organisation", "operator", "entity", "proposer_validator_index", "block_root", "status"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -448,7 +478,7 @@ func BuildListFctBlockProposerByEntityQuery(req *ListFctBlockProposerByEntityReq
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "proposer_validator_index", "block_root", "status"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "entity", "proposer_validator_index", "block_root", "status"}
 
 	return BuildParameterizedQuery("fct_block_proposer_by_entity", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -468,7 +498,7 @@ func BuildGetFctBlockProposerByEntityQuery(req *GetFctBlockProposerByEntityReque
 	orderByClause := " ORDER BY slot_start_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "proposer_validator_index", "block_root", "status"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "entity", "proposer_validator_index", "block_root", "status"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_proposer_by_entity", columns, qb, orderByClause, 1, 0, options...)

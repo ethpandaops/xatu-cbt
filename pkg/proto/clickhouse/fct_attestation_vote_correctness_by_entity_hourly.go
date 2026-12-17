@@ -159,6 +159,36 @@ func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttes
 		}
 	}
 
+	// Add filter for column: entity
+	if req.Entity != nil {
+		switch filter := req.Entity.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("entity", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("entity", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("entity", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("entity", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: validator_count
 	if req.ValidatorCount != nil {
 		switch filter := req.ValidatorCount.Filter.(type) {
@@ -396,7 +426,7 @@ func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttes
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "hour_start_date_time", "organisation", "operator_organisation", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
+		validFields := []string{"updated_date_time", "hour_start_date_time", "organisation", "operator_organisation", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -408,7 +438,7 @@ func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttes
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
 
 	return BuildParameterizedQuery("fct_attestation_vote_correctness_by_entity_hourly", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -428,7 +458,7 @@ func BuildGetFctAttestationVoteCorrectnessByEntityHourlyQuery(req *GetFctAttesta
 	orderByClause := " ORDER BY hour_start_date_time, organisation, operator_organisation"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_attestation_vote_correctness_by_entity_hourly", columns, qb, orderByClause, 1, 0, options...)

@@ -13,8 +13,7 @@ dependencies:
 ---
 -- One row per label of each attribution role, from the validators' current attribution: its display name and the
 -- evidence behind it. source and basis are the ones most of its validators carry, and method is the Stakalytics
--- method behind most of them. As in fct_validator_stake_by_label_daily, a validator's principal is its organisation
--- unless Stakalytics names another, and its custodian is its principal unless Stakalytics names another.
+-- method behind most of them.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     current AS (
@@ -52,15 +51,9 @@ WITH
         GLOBAL LEFT JOIN statuses AS s ON s.validator_index = c.validator_index
         ARRAY JOIN
             ['organisation', 'allocator', 'operator_organisation', 'operator', 'principal', 'custodian'] AS role,
-            [c.organisation, c.allocator, c.operator_organisation, c.operator,
-                if(c.principal != '', c.principal, c.organisation),
-                multiIf(c.custodian != '', c.custodian, c.principal != '', c.principal, c.organisation)] AS label,
-            [c.organisation_source, c.organisation_source, c.operator_source, c.operator_source,
-                if(c.principal != '', 'stakalytics', c.organisation_source),
-                if(c.custodian != '' OR c.principal != '', 'stakalytics', c.organisation_source)] AS source,
-            [c.organisation_basis, c.organisation_basis, c.operator_basis, c.operator_basis,
-                if(c.principal != '', '', c.organisation_basis),
-                if(c.custodian != '' OR c.principal != '', '', c.organisation_basis)] AS basis,
+            [c.organisation, c.allocator, c.operator_organisation, c.operator, c.principal, c.custodian] AS label,
+            [c.organisation_source, c.organisation_source, c.operator_source, c.operator_source, 'stakalytics', 'stakalytics'] AS source,
+            [c.organisation_basis, c.organisation_basis, c.operator_basis, c.operator_basis, '', ''] AS basis,
             [if(c.organisation_source = 'stakalytics', m.allocator_method, ''), if(c.organisation_source = 'stakalytics', m.allocator_method, ''),
                 if(c.operator_source = 'stakalytics', m.operator_method, ''), if(c.operator_source = 'stakalytics', m.operator_method, ''),
                 '', ''] AS method

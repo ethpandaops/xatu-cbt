@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Hourly canonical block counts per proposer organisation and operator organisation and consensus and execution client pair named by block graffiti
+// Hourly canonical block counts per proposer organisation and operator organisation and consensus and execution client pair named by block graffiti. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctBlockGraffitiClientByEntityHourly {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -19,12 +19,14 @@ message FctBlockGraffitiClientByEntityHourly {
   string organisation = 13;
   // Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, unknown when not attributed
   string operator_organisation = 14;
+  // The organisation, under the column name readers used before the attribution roles
+  string entity = 15;
   // Consensus client named by the block graffiti, or unknown
-  string consensus_client = 15;
+  string consensus_client = 16;
   // Execution client named by the block graffiti, or unknown
-  string execution_client = 16;
+  string execution_client = 17;
   // Number of canonical blocks in the hour from this entity with this consensus and execution client pair
-  uint32 block_count = 17;
+  uint32 block_count = 18;
 }
 
 // Request for listing fct_block_graffiti_client_by_entity_hourly records
@@ -46,20 +48,22 @@ message ListFctBlockGraffitiClientByEntityHourlyRequest {
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  StringFilter entity = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_count - Number of canonical blocks in the hour from this entity with this consensus and execution client pair (optional)
-  UInt32Filter block_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter block_count = 8 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_block_graffiti_client_by_entity_hourly to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 8 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 9 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctBlockGraffitiClientByEntityHourly` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 9 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 10 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 10 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 11 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_block_graffiti_client_by_entity_hourly records
@@ -84,7 +88,7 @@ message GetFctBlockGraffitiClientByEntityHourlyResponse {
 
 // Query fct_block_graffiti_client_by_entity_hourly data
 service FctBlockGraffitiClientByEntityHourlyService {
-  // List records | Hourly canonical block counts per proposer organisation and operator organisation and consensus and execution client pair named by block graffiti
+  // List records | Hourly canonical block counts per proposer organisation and operator organisation and consensus and execution client pair named by block graffiti. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctBlockGraffitiClientByEntityHourlyRequest) returns (ListFctBlockGraffitiClientByEntityHourlyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_block_graffiti_client_by_entity_hourly"

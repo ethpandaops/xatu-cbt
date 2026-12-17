@@ -35,9 +35,11 @@ WITH
                 validator_index, from_epoch AS interval_from_epoch, organisation, allocator, allocator_basis,
                 operator, operator_organisation, operator_basis, principal, custodian
             FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }} FINAL
+            -- The loader deletes the previous dataset asynchronously, so only its latest load counts.
+            WHERE updated_date_time = (SELECT max(updated_date_time) FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }})
             {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
             -- Fail until Stakalytics has loaded, so a fresh deployment never publishes attribution from the fallbacks alone.
-            WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}) = 0, 'int_validator_attribution_stakalytics is empty') = 0
+                AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}) = 0, 'int_validator_attribution_stakalytics is empty') = 0
             {{ end }}
         )
     ),
@@ -86,15 +88,15 @@ WITH
         WHERE s.organisation != '' AND v.withdrawal_address != ''
         GROUP BY withdrawal_address, organisation, operator_organisation
     ),
-    -- An address matches when at least two of its Stakalytics-attributed validators exist and 90% of them share the
-    -- organisation, and the same for the operator organisation among those that have one.
+    -- An address matches when at least two of its Stakalytics-attributed validators share the organisation and they are
+    -- at least 90% of them, and the same for the operator organisation among those that have one.
     address_match AS (
         SELECT
             withdrawal_address,
             argMax(organisation, organisation_n) AS match_organisation,
             max(organisation_n) >= 2 AND max(organisation_n) >= 0.9 * any(address_n) AS organisation_match,
             argMaxIf(operator_organisation, operator_n, operator_organisation != '') AS match_operator_organisation,
-            sumIf(n, operator_organisation != '') > 0
+            maxIf(operator_n, operator_organisation != '') >= 2
                 AND maxIf(operator_n, operator_organisation != '') >= 0.9 * sumIf(n, operator_organisation != '') AS operator_match
         FROM (
             SELECT
@@ -169,13 +171,14 @@ WITH
             ifNull(s.from_epoch, 0) AS from_epoch,
             if(s.organisation != '', s.organisation, ifNull(f.organisation, '')) AS organisation,
             if(s.organisation != '', s.allocator, ifNull(f.allocator, '')) AS allocator,
-            if(s.operator != '', s.operator, ifNull(f.operator, '')) AS operator,
+            -- The Rocket Pool registry knows each validator's node, where Stakalytics may only infer an operator from graffiti.
+            multiIf(f.operator_source = 'rocketpool', f.operator, s.operator != '', s.operator, ifNull(f.operator, '')) AS operator,
             if(s.operator_organisation != '', s.operator_organisation, ifNull(f.operator_organisation, '')) AS operator_organisation,
             ifNull(s.principal, '') AS principal,
             ifNull(s.custodian, '') AS custodian,
             if(s.organisation != '', 'stakalytics', ifNull(f.organisation_source, '')) AS organisation_source,
             if(s.organisation != '', s.allocator_basis, '') AS stakalytics_organisation_basis,
-            if(s.operator != '' OR s.operator_organisation != '', 'stakalytics', ifNull(f.operator_source, '')) AS operator_source,
+            multiIf(f.operator_source = 'rocketpool', 'rocketpool', s.operator != '' OR s.operator_organisation != '', 'stakalytics', ifNull(f.operator_source, '')) AS operator_source,
             if(s.operator != '' OR s.operator_organisation != '', s.operator_basis, '') AS stakalytics_operator_basis
         FROM stakalytics AS s
         GLOBAL FULL OUTER JOIN fallback AS f ON f.validator_index = s.validator_index

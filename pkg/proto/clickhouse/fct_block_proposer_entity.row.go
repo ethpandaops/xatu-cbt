@@ -23,6 +23,7 @@ type FctBlockProposerEntityRow struct {
 	Allocator *string `ch:"allocator" json:"allocator"`
 	OperatorOrganisation *string `ch:"operator_organisation" json:"operator_organisation"`
 	Operator *string `ch:"operator" json:"operator"`
+	Entity *string `ch:"entity" json:"entity"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -50,6 +51,9 @@ func (r *FctBlockProposerEntityRow) ToProto() *FctBlockProposerEntity {
 	}
 	if r.Operator != nil {
 		p.Operator = wrapperspb.String(*r.Operator)
+	}
+	if r.Entity != nil {
+		p.Entity = wrapperspb.String(*r.Entity)
 	}
 	return p
 }

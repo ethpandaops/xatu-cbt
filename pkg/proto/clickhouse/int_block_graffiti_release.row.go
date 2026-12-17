@@ -21,6 +21,7 @@ type IntBlockGraffitiReleaseRow struct {
 	Allocator string `ch:"allocator" json:"allocator"`
 	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Operator string `ch:"operator" json:"operator"`
+	Entity string `ch:"entity" json:"entity"`
 	GraffitiFormat string `ch:"graffiti_format" json:"graffiti_format"`
 	ConsensusClient string `ch:"consensus_client" json:"consensus_client"`
 	ConsensusClientVersion string `ch:"consensus_client_version" json:"consensus_client_version"`
@@ -52,6 +53,7 @@ func (r *IntBlockGraffitiReleaseRow) ToProto() *IntBlockGraffitiRelease {
 	p.Allocator = r.Allocator
 	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Operator = r.Operator
+	p.Entity = r.Entity
 	p.GraffitiFormat = r.GraffitiFormat
 	p.ConsensusClient = r.ConsensusClient
 	p.ConsensusClientVersion = r.ConsensusClientVersion

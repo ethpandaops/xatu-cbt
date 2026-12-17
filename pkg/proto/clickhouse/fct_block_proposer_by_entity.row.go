@@ -23,6 +23,7 @@ type FctBlockProposerByEntityRow struct {
 	Allocator string `ch:"allocator" json:"allocator"`
 	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Operator string `ch:"operator" json:"operator"`
+	Entity string `ch:"entity" json:"entity"`
 	ProposerValidatorIndex uint32 `ch:"proposer_validator_index" json:"proposer_validator_index"`
 	BlockRoot *string `ch:"block_root" json:"block_root"`
 	Status string `ch:"status" json:"status"`
@@ -46,6 +47,7 @@ func (r *FctBlockProposerByEntityRow) ToProto() *FctBlockProposerByEntity {
 	p.Allocator = r.Allocator
 	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Operator = r.Operator
+	p.Entity = r.Entity
 	p.ProposerValidatorIndex = r.ProposerValidatorIndex
 	if r.BlockRoot != nil {
 		p.BlockRoot = wrapperspb.String(*r.BlockRoot)

@@ -18,8 +18,8 @@ dependencies:
 ---
 -- Active validators and stake per label of each attribution role, from the same daily snapshot as
 -- fct_validator_stake_by_entity_daily, so every role's rows of a day sum to that table's day. A validator without a
--- label for a role counts as 'unknown'. A validator's principal is its organisation unless Stakalytics names another,
--- and its custodian is its principal unless Stakalytics names another. Each run rewrites every day it touches, and keys
+-- label for a role counts as 'unknown', including the principal and custodian Stakalytics names only for some
+-- validators. Each run rewrites every day it touches, and keys
 -- stored for those days that the rewrite no longer produces are written as zero. Days the entity table wrote after
 -- this table's interval passed them are picked up later, up to 7 per run.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
@@ -61,8 +61,8 @@ WITH
                 ifNull(va.allocator, 'unknown'),
                 ifNull(va.operator_organisation, 'unknown'),
                 ifNull(va.operator, 'unknown'),
-                coalesce(va.principal, va.organisation, 'unknown'),
-                coalesce(va.custodian, va.principal, va.organisation, 'unknown')
+                ifNull(va.principal, 'unknown'),
+                ifNull(va.custodian, 'unknown')
             ] AS labels
         FROM validators AS v
         GLOBAL ASOF LEFT JOIN (
@@ -71,8 +71,8 @@ WITH
                 nullIf(operator_organisation, '') AS operator_organisation, nullIf(operator, '') AS operator,
                 nullIf(principal, '') AS principal, nullIf(custodian, '') AS custodian
             FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
-            -- Fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
-            WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0
+            -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+            {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0{{ end }}
         ) AS va
             ON v.validator_index = va.validator_index
             AND v.epoch >= va.from_epoch

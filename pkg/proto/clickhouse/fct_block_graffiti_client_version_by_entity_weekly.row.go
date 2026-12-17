@@ -14,6 +14,7 @@ type FctBlockGraffitiClientVersionByEntityWeeklyRow struct {
 	WeekStartDate string `ch:"week_start_date" json:"week_start_date"`
 	Organisation string `ch:"organisation" json:"organisation"`
 	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
+	Entity string `ch:"entity" json:"entity"`
 	Layer string `ch:"layer" json:"layer"`
 	Client string `ch:"client" json:"client"`
 	Version string `ch:"version" json:"version"`
@@ -35,6 +36,7 @@ func (r *FctBlockGraffitiClientVersionByEntityWeeklyRow) ToProto() *FctBlockGraf
 	p.WeekStartDate = r.WeekStartDate
 	p.Organisation = r.Organisation
 	p.OperatorOrganisation = r.OperatorOrganisation
+	p.Entity = r.Entity
 	p.Layer = r.Layer
 	p.Client = r.Client
 	p.Version = r.Version

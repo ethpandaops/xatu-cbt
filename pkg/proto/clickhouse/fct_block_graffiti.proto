@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Canonical beacon block graffiti with the consensus and execution clients it names, parsed from the engine API client version codes or client default graffiti
+// Canonical beacon block graffiti with the consensus and execution clients it names, parsed from the engine API client version codes or client default graffiti. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctBlockGraffiti {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -47,6 +47,8 @@ message FctBlockGraffiti {
   string operator_organisation = 27;
   // The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, empty when not attributed
   string operator = 28;
+  // The organisation, under the column name readers used before the attribution roles
+  string entity = 29;
 }
 
 // Request for listing fct_block_graffiti records
@@ -89,18 +91,20 @@ message ListFctBlockGraffitiRequest {
   StringFilter operator_organisation = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by operator - The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, empty when not attributed (optional)
   StringFilter operator = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  StringFilter entity = 19 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_block_graffiti to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 19 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 20 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctBlockGraffiti` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 20 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 21 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 21 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 22 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_block_graffiti records
@@ -125,7 +129,7 @@ message GetFctBlockGraffitiResponse {
 
 // Query fct_block_graffiti data
 service FctBlockGraffitiService {
-  // List records | Canonical beacon block graffiti with the consensus and execution clients it names, parsed from the engine API client version codes or client default graffiti
+  // List records | Canonical beacon block graffiti with the consensus and execution clients it names, parsed from the engine API client version codes or client default graffiti. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctBlockGraffitiRequest) returns (ListFctBlockGraffitiResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_block_graffiti"

@@ -144,6 +144,36 @@ func BuildListFctValidatorPerformanceByEntityRollingQuery(req *ListFctValidatorP
 		}
 	}
 
+	// Add filter for column: entity
+	if req.Entity != nil {
+		switch filter := req.Entity.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("entity", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("entity", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("entity", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("entity", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: period_start_date_time
 	if req.PeriodStartDateTime != nil {
 		switch filter := req.PeriodStartDateTime.Filter.(type) {
@@ -549,7 +579,7 @@ func BuildListFctValidatorPerformanceByEntityRollingQuery(req *ListFctValidatorP
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "period", "organisation", "operator_organisation", "period_start_date_time", "period_end_date_time", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance", "block_count", "mev_block_count", "avg_mev_value_eth", "orphaned_block_count", "missed_slot_count"}
+		validFields := []string{"updated_date_time", "period", "organisation", "operator_organisation", "entity", "period_start_date_time", "period_end_date_time", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance", "block_count", "mev_block_count", "avg_mev_value_eth", "orphaned_block_count", "missed_slot_count"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -561,7 +591,7 @@ func BuildListFctValidatorPerformanceByEntityRollingQuery(req *ListFctValidatorP
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "period", "organisation", "operator_organisation", "toUnixTimestamp(`period_start_date_time`) AS `period_start_date_time`", "toUnixTimestamp(`period_end_date_time`) AS `period_end_date_time`", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance", "block_count", "mev_block_count", "avg_mev_value_eth", "orphaned_block_count", "missed_slot_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "period", "organisation", "operator_organisation", "entity", "toUnixTimestamp(`period_start_date_time`) AS `period_start_date_time`", "toUnixTimestamp(`period_end_date_time`) AS `period_end_date_time`", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance", "block_count", "mev_block_count", "avg_mev_value_eth", "orphaned_block_count", "missed_slot_count"}
 
 	return BuildParameterizedQuery("fct_validator_performance_by_entity_rolling", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -581,7 +611,7 @@ func BuildGetFctValidatorPerformanceByEntityRollingQuery(req *GetFctValidatorPer
 	orderByClause := " ORDER BY period, organisation, operator_organisation"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "period", "organisation", "operator_organisation", "toUnixTimestamp(`period_start_date_time`) AS `period_start_date_time`", "toUnixTimestamp(`period_end_date_time`) AS `period_end_date_time`", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance", "block_count", "mev_block_count", "avg_mev_value_eth", "orphaned_block_count", "missed_slot_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "period", "organisation", "operator_organisation", "entity", "toUnixTimestamp(`period_start_date_time`) AS `period_start_date_time`", "toUnixTimestamp(`period_end_date_time`) AS `period_end_date_time`", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance", "block_count", "mev_block_count", "avg_mev_value_eth", "orphaned_block_count", "missed_slot_count"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_validator_performance_by_entity_rolling", columns, qb, orderByClause, 1, 0, options...)

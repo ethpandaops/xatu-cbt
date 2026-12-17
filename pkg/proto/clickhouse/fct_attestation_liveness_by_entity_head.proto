@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Attestation liveness aggregated by organisation and operator organisation for the head chain. One row per (slot, organisation, operator_organisation) with counts for both attested and missed attestations.
+// Attestation liveness aggregated by organisation and operator organisation for the head chain. One row per (slot, organisation, operator_organisation) with counts for both attested and missed attestations. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctAttestationLivenessByEntityHead {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -25,10 +25,12 @@ message FctAttestationLivenessByEntityHead {
   string organisation = 16;
   // Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, unknown when not attributed
   string operator_organisation = 17;
+  // The organisation, under the column name readers used before the attribution roles
+  string entity = 18;
   // Number of attestations for this entity
-  uint32 attestation_count = 18;
+  uint32 attestation_count = 19;
   // Number of missed attestations for this entity
-  uint32 missed_count = 19;
+  uint32 missed_count = 20;
 }
 
 // Request for listing fct_attestation_liveness_by_entity_head records
@@ -50,22 +52,24 @@ message ListFctAttestationLivenessByEntityHeadRequest {
   UInt32Filter epoch = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by epoch_start_date_time - The wall clock time when the epoch started (optional)
   UInt32Filter epoch_start_date_time = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  StringFilter entity = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by attestation_count - Number of attestations for this entity (optional)
-  UInt32Filter attestation_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter attestation_count = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by missed_count - Number of missed attestations for this entity (optional)
-  UInt32Filter missed_count = 9 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter missed_count = 10 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_attestation_liveness_by_entity_head to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 10 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 11 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctAttestationLivenessByEntityHead` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 11 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 12 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 12 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 13 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_attestation_liveness_by_entity_head records
@@ -90,7 +94,7 @@ message GetFctAttestationLivenessByEntityHeadResponse {
 
 // Query fct_attestation_liveness_by_entity_head data
 service FctAttestationLivenessByEntityHeadService {
-  // List records | Attestation liveness aggregated by organisation and operator organisation for the head chain. One row per (slot, organisation, operator_organisation) with counts for both attested and missed attestations.
+  // List records | Attestation liveness aggregated by organisation and operator organisation for the head chain. One row per (slot, organisation, operator_organisation) with counts for both attested and missed attestations. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctAttestationLivenessByEntityHeadRequest) returns (ListFctAttestationLivenessByEntityHeadResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_attestation_liveness_by_entity_head"
