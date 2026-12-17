@@ -5,7 +5,7 @@ cache:
   full_scan_interval: 24h
 interval:
   type: block
-lag: 384
+lag: 100
 ---
 SELECT
     {{ if .cache.is_incremental_scan }}
