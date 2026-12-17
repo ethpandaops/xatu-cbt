@@ -25,6 +25,15 @@ dependencies:
 --
 -- Tail fill keeps every asset registered before a block in the table once the block is covered, which
 -- the deposit and withdrawal models rely on to price amounts.
+--
+-- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its first run has loaded
+-- Lighter's contracts, this first statement fails the interval, and CBT retries it instead of recording
+-- it with no rows.
+SELECT throwIf(
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
+    'dim_bridge_contract has no Lighter contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -45,8 +54,6 @@ FROM (
             SELECT address
             FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
             WHERE chain = 'lighter' AND role = 'rollup'
-                -- An empty registry fails the interval, which CBT retries, instead of marking it done with no rows.
-                AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0, 'dim_bridge_contract has no Lighter rows') = 0
         )
         AND topic0 = '0xf1b24e81016b9f39e2290cf2a9303264a07534a569df7e6200a39573d7f26b0c'
         AND length(data) = 2 + 64 * 7

@@ -33,14 +33,21 @@ dependencies:
 -- is the third uint64 from the low end of the rollup's storage slot 8, and null when the transaction left
 -- it unchanged. A priority request is still open while its serial id is at least the latest count, and
 -- the oldest open one decides when desert mode can start.
+--
+-- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its first run has loaded
+-- Lighter's contracts, this first statement fails the interval, and CBT retries it instead of recording
+-- it with no rows.
+SELECT throwIf(
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
+    'dim_bridge_contract has no Lighter contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 rollups AS (
     SELECT DISTINCT address
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE chain = 'lighter' AND role = 'rollup'
-        -- An empty registry fails the interval, which CBT retries, instead of marking it done with no rows.
-        AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0, 'dim_bridge_contract has no Lighter rows') = 0
 ),
 events AS (
     SELECT

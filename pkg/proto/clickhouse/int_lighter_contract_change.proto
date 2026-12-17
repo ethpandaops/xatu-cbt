@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every change to the code, verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
+message IntLighterContractChange {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Chain of the contract: lighter
+  string chain = 12;
+  // Block of the change
+  uint32 block_number = 13;
+  // Timestamp of the block
+  uint32 block_date_time = 14;
+  // Position of its transaction in the block
+  uint32 transaction_index = 15;
+  // Transaction that made the change
+  string transaction_hash = 16;
+  // Contract changed, lowercase 0x-prefixed
+  string contract = 17;
+  // Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper
+  string contract_role = 18;
+  // implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period
+  string change = 19;
+  // Address before a storage or guardian change, false for desert_mode, empty otherwise
+  string previous_value = 20;
+  // Address after a storage, guardian, governor or validator change, true for desert_mode, the pause tier and expiry, the announced targets with version and notice, the cancelled version, or the notice period in seconds
+  string new_value = 21;
+}
+
+// Request for listing int_lighter_contract_change records
+message ListIntLighterContractChangeRequest {
+  // Filter by chain - Chain of the contract: lighter (PRIMARY KEY - required)
+  StringFilter chain = 1;
+
+  // Filter by block_number - Block of the change (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by transaction_hash - Transaction that made the change (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by contract - Contract changed, lowercase 0x-prefixed (ORDER BY column 4 - optional)
+  StringFilter contract = 4;
+
+  // Filter by change - implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period (ORDER BY column 5 - optional)
+  StringFilter change = 5;
+
+  // Filter by new_value - Address after a storage, guardian, governor or validator change, true for desert_mode, the pause tier and expiry, the announced targets with version and notice, the cancelled version, or the notice period in seconds (ORDER BY column 6 - optional)
+  StringFilter new_value = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 8;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 9;
+  // Filter by contract_role - Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper (optional)
+  StringFilter contract_role = 10;
+  // Filter by previous_value - Address before a storage or guardian change, false for desert_mode, empty otherwise (optional)
+  StringFilter previous_value = 11;
+
+  // The maximum number of int_lighter_contract_change to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLighterContractChange` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_lighter_contract_change records
+message ListIntLighterContractChangeResponse {
+  // The list of int_lighter_contract_change.
+  repeated IntLighterContractChange int_lighter_contract_change = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_lighter_contract_change record by primary key
+message GetIntLighterContractChangeRequest {
+  // Chain of the contract: lighter
+  string chain = 1; // Primary key (required)
+}
+
+// Response for getting a single int_lighter_contract_change record
+message GetIntLighterContractChangeResponse {
+  IntLighterContractChange item = 1;
+}
+
+// Query int_lighter_contract_change data
+service IntLighterContractChangeService {
+  // List records | Every change to the code, verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
+  rpc List(ListIntLighterContractChangeRequest) returns (ListIntLighterContractChangeResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLighterContractChangeRequest) returns (GetIntLighterContractChangeResponse);
+}

@@ -27,14 +27,21 @@ dependencies:
 -- ticks of an asset in int_lighter_asset_config, which holds every asset registered before the interval.
 -- The first event predates asset registration and carries raw USDC: Lighter's governance contract was
 -- deployed with mainnet USDC, which became asset 3 with a tick size of 1, as legacy balances still pay.
+--
+-- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its first run has loaded
+-- Lighter's contracts, this first statement fails the interval, and CBT retries it instead of recording
+-- it with no rows.
+SELECT throwIf(
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
+    'dim_bridge_contract has no Lighter contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 rollups AS (
     SELECT DISTINCT address
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE chain = 'lighter' AND role = 'rollup'
-        -- An empty registry fails the interval, which CBT retries, instead of marking it done with no rows.
-        AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0, 'dim_bridge_contract has no Lighter rows') = 0
 ),
 withdrawals AS (
     SELECT

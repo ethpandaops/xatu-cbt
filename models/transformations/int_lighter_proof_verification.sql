@@ -32,14 +32,21 @@ dependencies:
 --
 -- Purposes come from joins rather than IN conditions: ClickHouse pushes a filter on a column of a
 -- reused CTE into it, where a GLOBAL IN on another CTE no longer matches.
+--
+-- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its first run has loaded
+-- Lighter's contracts, this first statement fails the interval, and CBT retries it instead of recording
+-- it with no rows.
+SELECT throwIf(
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
+    'dim_bridge_contract has no Lighter contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 rollups AS (
     SELECT DISTINCT address
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE chain = 'lighter' AND role = 'rollup'
-        -- An empty registry fails the interval, which CBT retries, instead of marking it done with no rows.
-        AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0, 'dim_bridge_contract has no Lighter rows') = 0
 ),
 verify_calls AS (
     SELECT block_number, transaction_index, transaction_hash, internal_index, action_from AS rollup,

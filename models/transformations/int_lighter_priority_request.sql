@@ -23,14 +23,21 @@ dependencies:
 -- Deposits and every request an L1 account makes of the exchange queue one. The operator must execute
 -- each request before it expires, or anyone can switch the contract to desert mode. pubdataType codes
 -- differ between contract versions, so the type is kept as emitted.
+--
+-- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its first run has loaded
+-- Lighter's contracts, this first statement fails the interval, and CBT retries it instead of recording
+-- it with no rows.
+SELECT throwIf(
+    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
+    'dim_bridge_contract has no Lighter contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 rollups AS (
     SELECT DISTINCT address
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE chain = 'lighter' AND role = 'rollup'
-        -- An empty registry fails the interval, which CBT retries, instead of marking it done with no rows.
-        AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0, 'dim_bridge_contract has no Lighter rows') = 0
 ),
 requests AS (
     SELECT
