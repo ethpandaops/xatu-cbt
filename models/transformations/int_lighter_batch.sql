@@ -35,10 +35,11 @@ dependencies:
 -- the oldest open one decides when desert mode can start.
 --
 -- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its first run has loaded
--- Lighter's contracts, this first statement fails the interval, and CBT retries it instead of recording
--- it with no rows.
+-- Lighter's contracts, this first statement fails the interval on mainnet, and CBT retries it instead of
+-- recording it with no rows. Other networks have no Lighter contracts and run with none.
 SELECT throwIf(
-    (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
+    '{{ .env.NETWORK }}' = 'mainnet'
+    AND (SELECT count() FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL WHERE chain = 'lighter') = 0,
     'dim_bridge_contract has no Lighter contracts yet'
 );
 

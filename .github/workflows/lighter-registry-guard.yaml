@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - name: Models fail on an empty registry and run on a loaded one
+      - name: Models fail on an empty mainnet registry, run on a loaded one and run empty elsewhere
         run: |
           python3 scripts/test-lighter-registry-guard.py docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" local
