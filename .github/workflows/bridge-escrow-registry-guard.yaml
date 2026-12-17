@@ -1,0 +1,34 @@
+name: Bridge escrow registry guard
+
+on:
+  pull_request:
+    paths:
+      - 'models/transformations/fct_bridge_escrow_balance_daily.sql'
+      - 'models/transformations/int_op_contract_change.sql'
+      - 'models/transformations/int_bridge_contract_implementation.sql'
+      - 'models/transformations/dim_bridge_contract.sql'
+      - 'migrations/228_bridge_op_stack.up.sql'
+      - 'scripts/test-bridge-escrow-registry-guard.py'
+      - '.github/workflows/bridge-escrow-registry-guard.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Bridge escrow and contract change models wait for the registry
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Guards fail on an empty registry and pass on a loaded one
+        run: |
+          python3 scripts/test-bridge-escrow-registry-guard.py > "$RUNNER_TEMP/guard.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/guard.sql"
