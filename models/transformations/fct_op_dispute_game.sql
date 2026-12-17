@@ -54,7 +54,7 @@ SELECT
     f.chain AS chain,
     f.shared_with AS shared_with,
     g.factory,
-    toUInt64(row_number() OVER (PARTITION BY g.factory ORDER BY g.block_number, g.log_index) - 1) AS game_index,
+    g.game_index,
     g.game_address,
     g.game_type,
     g.root_claim,
@@ -73,7 +73,12 @@ SELECT
     ) AS status,
     if(ifNull(e.resolutions, 0) > 0, e.resolved_block_number, NULL) AS resolved_block_number,
     if(ifNull(e.resolutions, 0) > 0, e.resolved_date_time, NULL) AS resolved_date_time
-FROM {{ index .dep "{{transformation}}" "int_op_dispute_game" "helpers" "from" }} AS g FINAL
+FROM (
+    -- Numbered before the joins: a window function in the same SELECT as these
+    -- GLOBAL joins with join_use_nulls shifts the joined columns by one.
+    SELECT *, toUInt64(row_number() OVER (PARTITION BY factory ORDER BY block_number, log_index) - 1) AS game_index
+    FROM {{ index .dep "{{transformation}}" "int_op_dispute_game" "helpers" "from" }} FINAL
+) AS g
 GLOBAL INNER JOIN factories AS f ON f.address = g.factory
 GLOBAL LEFT JOIN events AS e ON e.game_address = g.game_address
 SETTINGS join_use_nulls = 1;
