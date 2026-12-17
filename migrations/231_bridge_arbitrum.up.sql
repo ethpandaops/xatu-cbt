@@ -153,6 +153,7 @@ CREATE TABLE fct_arbitrum_assertion_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) ORDER BY (chain, assertion_hash)
+SETTINGS deduplicate_merge_projection_mode = 'rebuild'
 COMMENT 'The current state of every Arbitrum rollup assertion, before and after BoLD';
 
 CREATE TABLE fct_arbitrum_assertion ON CLUSTER '{cluster}' AS fct_arbitrum_assertion_local ENGINE = Distributed(
@@ -160,6 +161,13 @@ CREATE TABLE fct_arbitrum_assertion ON CLUSTER '{cluster}' AS fct_arbitrum_asser
     currentDatabase(),
     fct_arbitrum_assertion_local,
     cityHash64(chain, assertion_hash)
+);
+
+ALTER TABLE fct_arbitrum_assertion_local ON CLUSTER '{cluster}'
+ADD PROJECTION p_by_block_date_time
+(
+    SELECT *
+    ORDER BY (`block_date_time`)
 );
 
 CREATE TABLE fct_arbitrum_message_local ON CLUSTER '{cluster}' (
