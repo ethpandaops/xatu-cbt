@@ -1,0 +1,17 @@
+model: int_eigenlayer_pod
+network: mainnet
+dataset: eigenlayer_index_era
+assertions:
+    - name: Every PodDeployed log in the fixture is a pod
+      sql: SELECT count() AS c, uniqExact(pod_address) AS pods FROM int_eigenlayer_pod FINAL
+      assertions:
+        - {type: equals, column: c, value: 62}
+        - {type: equals, column: pods, value: 62}
+    - name: A pod maps to the owner in its PodDeployed log
+      sql: |
+        SELECT count() AS c FROM int_eigenlayer_pod FINAL
+        WHERE pod_address = '0xfb6dfcc64ba1df1b9cce987c899512674bc07e58'
+          AND pod_owner = '0x10dec30b4b8b3bb9757d0d0251f724e2aa8272cc'
+          AND event_block_number = 20723381
+      assertions:
+        - {type: equals, column: c, value: 1}
