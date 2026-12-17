@@ -38,7 +38,7 @@ type FctLidoValidatorExit struct {
 	StakingModuleId *wrapperspb.UInt32Value `protobuf:"bytes,14,opt,name=staking_module_id,json=stakingModuleId,proto3" json:"staking_module_id,omitempty"`
 	// Node operator ID within the module
 	NodeOperatorId *wrapperspb.UInt64Value `protobuf:"bytes,15,opt,name=node_operator_id,json=nodeOperatorId,proto3" json:"node_operator_id,omitempty"`
-	// exited_after_request; exited_before_request (the exit started before Lido first requested it); consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido); triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered); exited_without_request (any other exit or slashing Lido never requested); or requested_not_exited
+	// One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited
 	Status string `protobuf:"bytes,16,opt,name=status,proto3" json:"status,omitempty"`
 	// Exit requests Lido made for the validator
 	RequestCount uint32 `protobuf:"varint,17,opt,name=request_count,json=requestCount,proto3" json:"request_count,omitempty"`
@@ -204,7 +204,7 @@ type ListFctLidoValidatorExitRequest struct {
 	StakingModuleId *NullableUInt32Filter `protobuf:"bytes,4,opt,name=staking_module_id,json=stakingModuleId,proto3" json:"staking_module_id,omitempty"`
 	// Filter by node_operator_id - Node operator ID within the module (optional)
 	NodeOperatorId *NullableUInt64Filter `protobuf:"bytes,5,opt,name=node_operator_id,json=nodeOperatorId,proto3" json:"node_operator_id,omitempty"`
-	// Filter by status - exited_after_request; exited_before_request (the exit started before Lido first requested it); consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido); triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered); exited_without_request (any other exit or slashing Lido never requested); or requested_not_exited (optional)
+	// Filter by status - One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited (optional)
 	Status *StringFilter `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
 	// Filter by request_count - Exit requests Lido made for the validator (optional)
 	RequestCount *UInt32Filter `protobuf:"bytes,7,opt,name=request_count,json=requestCount,proto3" json:"request_count,omitempty"`

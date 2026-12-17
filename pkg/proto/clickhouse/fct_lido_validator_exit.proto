@@ -22,7 +22,7 @@ message FctLidoValidatorExit {
   google.protobuf.UInt32Value staking_module_id = 14;
   // Node operator ID within the module
   google.protobuf.UInt64Value node_operator_id = 15;
-  // exited_after_request; exited_before_request (the exit started before Lido first requested it); consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido); triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered); exited_without_request (any other exit or slashing Lido never requested); or requested_not_exited
+  // One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited
   string status = 16;
   // Exit requests Lido made for the validator
   uint32 request_count = 17;
@@ -55,7 +55,7 @@ message ListFctLidoValidatorExitRequest {
   NullableUInt32Filter staking_module_id = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by node_operator_id - Node operator ID within the module (optional)
   NullableUInt64Filter node_operator_id = 5 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by status - exited_after_request; exited_before_request (the exit started before Lido first requested it); consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido); triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered); exited_without_request (any other exit or slashing Lido never requested); or requested_not_exited (optional)
+  // Filter by status - One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited (optional)
   StringFilter status = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by request_count - Exit requests Lido made for the validator (optional)
   UInt32Filter request_count = 7 [(google.api.field_behavior) = OPTIONAL];

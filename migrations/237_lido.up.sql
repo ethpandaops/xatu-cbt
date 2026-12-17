@@ -196,7 +196,7 @@ CREATE TABLE fct_lido_validator_exit_local ON CLUSTER '{cluster}' (
     `pubkey` String COMMENT 'Validator public key, lowercase 0x-prefixed' CODEC(ZSTD(1)),
     `staking_module_id` Nullable(UInt32) COMMENT 'Lido staking module of the validator' CODEC(ZSTD(1)),
     `node_operator_id` Nullable(UInt64) COMMENT 'Node operator ID within the module' CODEC(ZSTD(1)),
-    `status` LowCardinality(String) COMMENT 'exited_after_request; exited_before_request (the exit started before Lido first requested it); consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido); triggered_by_module (an execution layer exit Lido never requested, such as one a module''s ejector triggered); exited_without_request (any other exit or slashing Lido never requested); or requested_not_exited',
+    `status` LowCardinality(String) COMMENT 'One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module''s ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited',
     `request_count` UInt32 COMMENT 'Exit requests Lido made for the validator' CODEC(ZSTD(1)),
     `first_request_date_time` Nullable(DateTime) COMMENT 'Wall clock time of the block of the first exit request. NULL without a request' CODEC(ZSTD(1)),
     `first_request_block_number` Nullable(UInt64) COMMENT 'Execution block number of the first exit request. NULL without a request' CODEC(ZSTD(1)),
