@@ -23,8 +23,17 @@ dependencies:
 -- written from epoch 0 to cover the validator while it is pending.
 -- Join with ASOF LEFT JOIN on validator_index and epoch >= from_epoch.
 {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
--- Fail until Stakalytics has loaded, so a fresh deployment never publishes attribution from the fallbacks alone.
-SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}) = 0, 'int_validator_attribution_stakalytics is empty');
+-- Fail until a Stakalytics load is complete on every shard, so a fresh deployment never publishes attribution from
+-- the fallbacks alone or from part of a load.
+SELECT throwIf((
+    SELECT count()
+    FROM (
+        SELECT count() AS rows, any(load_rows) AS expected
+        FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
+        GROUP BY updated_date_time
+    )
+    WHERE rows = expected
+) = 0, 'int_validator_attribution_stakalytics has no complete load');
 {{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
@@ -38,9 +47,19 @@ WITH
             SELECT
                 validator_index, from_epoch AS interval_from_epoch, organisation, allocator, allocator_basis,
                 operator, operator_organisation, operator_basis, principal, custodian
-            FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }} FINAL
-            -- The loader deletes the previous dataset asynchronously, so only its latest load counts.
-            WHERE updated_date_time = (SELECT max(updated_date_time) FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }})
+            FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
+            -- Only the latest load every shard has fully received counts: a load reaches the shards one at a time, and
+            -- the loader deletes the previous one asynchronously. A load holds each key once, so it is read without
+            -- FINAL, which would pick a newer, incomplete load's rows.
+            WHERE updated_date_time = (
+                SELECT max(updated_date_time)
+                FROM (
+                    SELECT updated_date_time, count() AS rows, any(load_rows) AS expected
+                    FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
+                    GROUP BY updated_date_time
+                )
+                WHERE rows = expected
+            )
         )
     ),
     stakalytics_latest AS (

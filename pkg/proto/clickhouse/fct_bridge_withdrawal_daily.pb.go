@@ -45,7 +45,7 @@ type FctBridgeWithdrawalDaily struct {
 	OpenCount *wrapperspb.UInt32Value `protobuf:"bytes,17,opt,name=open_count,json=openCount,proto3" json:"open_count,omitempty"`
 	// Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count
 	OpenPastWindowCount *wrapperspb.UInt32Value `protobuf:"bytes,18,opt,name=open_past_window_count,json=openPastWindowCount,proto3" json:"open_past_window_count,omitempty"`
-	// Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type
+	// Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired or blacklisted
 	ReprovingCount *wrapperspb.UInt32Value `protobuf:"bytes,19,opt,name=reproving_count,json=reprovingCount,proto3" json:"reproving_count,omitempty"`
 	// Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only
 	NotSentCount *wrapperspb.UInt32Value `protobuf:"bytes,20,opt,name=not_sent_count,json=notSentCount,proto3" json:"not_sent_count,omitempty"`
@@ -220,7 +220,7 @@ type ListFctBridgeWithdrawalDailyRequest struct {
 	OpenCount *NullableUInt32Filter `protobuf:"bytes,7,opt,name=open_count,json=openCount,proto3" json:"open_count,omitempty"`
 	// Filter by open_past_window_count - Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count (optional)
 	OpenPastWindowCount *NullableUInt32Filter `protobuf:"bytes,8,opt,name=open_past_window_count,json=openPastWindowCount,proto3" json:"open_past_window_count,omitempty"`
-	// Filter by reproving_count - Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type (optional)
+	// Filter by reproving_count - Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired or blacklisted (optional)
 	ReprovingCount *NullableUInt32Filter `protobuf:"bytes,9,opt,name=reproving_count,json=reprovingCount,proto3" json:"reproving_count,omitempty"`
 	// Filter by not_sent_count - Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only (optional)
 	NotSentCount *NullableUInt32Filter `protobuf:"bytes,10,opt,name=not_sent_count,json=notSentCount,proto3" json:"not_sent_count,omitempty"`

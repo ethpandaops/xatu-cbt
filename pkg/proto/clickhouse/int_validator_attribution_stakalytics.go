@@ -508,6 +508,36 @@ func BuildListIntValidatorAttributionStakalyticsQuery(req *ListIntValidatorAttri
 		}
 	}
 
+	// Add filter for column: load_rows
+	if req.LoadRows != nil {
+		switch filter := req.LoadRows.Filter.(type) {
+		case *UInt32Filter_Eq:
+			qb.AddCondition("load_rows", "=", filter.Eq)
+		case *UInt32Filter_Ne:
+			qb.AddCondition("load_rows", "!=", filter.Ne)
+		case *UInt32Filter_Lt:
+			qb.AddCondition("load_rows", "<", filter.Lt)
+		case *UInt32Filter_Lte:
+			qb.AddCondition("load_rows", "<=", filter.Lte)
+		case *UInt32Filter_Gt:
+			qb.AddCondition("load_rows", ">", filter.Gt)
+		case *UInt32Filter_Gte:
+			qb.AddCondition("load_rows", ">=", filter.Gte)
+		case *UInt32Filter_Between:
+			qb.AddBetweenCondition("load_rows", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt32Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("load_rows", UInt32SliceToInterface(filter.In.Values))
+			}
+		case *UInt32Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("load_rows", UInt32SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -533,7 +563,7 @@ func BuildListIntValidatorAttributionStakalyticsQuery(req *ListIntValidatorAttri
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch"}
+		validFields := []string{"updated_date_time", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch", "load_rows"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -545,7 +575,7 @@ func BuildListIntValidatorAttributionStakalyticsQuery(req *ListIntValidatorAttri
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch", "load_rows"}
 
 	return BuildParameterizedQuery("int_validator_attribution_stakalytics", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -565,7 +595,7 @@ func BuildGetIntValidatorAttributionStakalyticsQuery(req *GetIntValidatorAttribu
 	orderByClause := " ORDER BY validator_index, from_epoch"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch", "load_rows"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_validator_attribution_stakalytics", columns, qb, orderByClause, 1, 0, options...)

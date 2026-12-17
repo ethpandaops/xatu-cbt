@@ -13,7 +13,8 @@ SELF_TABLE picks what is loaded:
   an earlier interval takes the operator its box's current validators all share, else the validator's current
   operator when the allocator is the same. Exited validators in boxes with several operators have none.
   Operators carried back to earlier intervals are marked inferred. A dataset older than the one loaded is
-  skipped, one far smaller than it is refused, and everything is written in one request.
+  skipped, one far smaller than it is refused, and everything is written in one request. Each row carries the
+  number of rows in its load, so readers can tell a load every shard has fully received.
 - dim_stakalytics_entity: entities.csv, with the owner of each operator organisation from validators.csv.gz.
 
 Only STAKALYTICS_NETWORK (mainnet) has data; other networks load nothing. STAKALYTICS_URL may be a file:// URL,
@@ -175,7 +176,7 @@ def load_attribution(dataset, table, task_start):
     clickhouse(
         f"""INSERT INTO {target(table)} (updated_date_time, validator_index, from_epoch, to_epoch, organisation,
             allocator, allocator_basis, allocator_method, operator, operator_organisation, operator_basis,
-            operator_method, operator_owner, principal, custodian, snapshot_epoch)
+            operator_method, operator_owner, principal, custodian, snapshot_epoch, load_rows)
         SELECT
             fromUnixTimestamp({task_start}),
             toUInt32(a.validator_index),
@@ -192,7 +193,8 @@ def load_attribution(dataset, table, task_start):
             {operator("operator_owner")},
             if({current}, v.principal, ''),
             if({current}, v.custodian, ''),
-            {dataset.through_epoch}
+            {dataset.through_epoch},
+            toUInt32(count() OVER ())
         FROM attributions AS a
         LEFT JOIN validators AS v ON v.validator_index = toUInt32(a.validator_index)
         SETTINGS join_use_nulls = 0""",
@@ -208,7 +210,7 @@ def load_attribution(dataset, table, task_start):
             "box_operator_method": box_field("operator_method"),
             "box_operator_owner": box_field("operator_owner"),
         },
-        settings={"input_format_skip_unknown_fields": "1"},
+        settings={"input_format_skip_unknown_fields": "1", "distributed_foreground_insert": "1"},
         tables={
             "attributions": (
                 "Parquet",
