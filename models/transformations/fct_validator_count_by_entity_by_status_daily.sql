@@ -14,8 +14,14 @@ tags:
   - status
 dependencies:
   - "{{external}}.canonical_beacon_validators"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
 ---
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
+-- entity is the validator's organisation in dim_validator_attribution as of the day's epoch, the id the re-keyed
+-- entity tables expose under the same name, and unknown without one.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     day_epochs AS (
@@ -32,6 +38,7 @@ WITH
     validators_at_epochs AS (
         SELECT
             epoch_start_date_time,
+            epoch,
             `index` AS validator_index,
             status
         FROM {{ index .dep "{{external}}" "canonical_beacon_validators" "helpers" "from" }} FINAL
@@ -41,6 +48,7 @@ WITH
     validators_with_day AS (
         SELECT
             de.day,
+            va.epoch,
             va.validator_index,
             va.status
         FROM validators_at_epochs AS va
@@ -49,11 +57,16 @@ WITH
     validators_with_entity AS (
         SELECT
             vd.day,
-            if(dn.source = '', 'unknown', dn.source) AS entity,
+            ifNull(va.organisation, 'unknown') AS entity,
             vd.status
         FROM validators_with_day AS vd
-        GLOBAL LEFT JOIN {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} AS dn FINAL
-            ON vd.validator_index = dn.validator_index
+        GLOBAL ASOF LEFT JOIN (
+            SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation
+            FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+        ) AS va
+            ON vd.validator_index = va.validator_index
+            AND vd.epoch >= va.from_epoch
+        SETTINGS join_use_nulls = 1
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,

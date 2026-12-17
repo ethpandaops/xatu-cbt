@@ -554,6 +554,11 @@ CREATE TABLE fct_block_graffiti_client_version_by_entity_weekly ON CLUSTER '{clu
 )
 COMMENT 'Weekly (Monday to Sunday, UTC) canonical block counts per staking entity, per consensus and execution client release resolved from block graffiti. Each block counts once per layer. release_status: commit_match (the commit is a release tag commit agreeing with any version the graffiti states), commit_untagged (a default or release branch commit between tags, version is the release it builds on, else the stated version, empty for a development build with no recent tag), commit_mismatch (the commit resolves to another release than the stated version, which some clients leave stale, version is the commit release), commit_ambiguous (the prefix matches several commits), commit_unmatched (no release or branch commit, a custom or fork build), commit_short (a 2 character commit), commit_zero (an all-zero commit), version_match or version_unmatched (a version string with no commit, matched to a release tag or not), codes_min (client codes without commits), no_commit (no version information) or none (unknown client). Rows whose commit does not resolve keep the version the graffiti states. Rows with neither have an empty version';
 
+ALTER TABLE fct_validator_count_by_entity_by_status_daily_local ON CLUSTER '{cluster}' COMMENT COLUMN entity 'Entity name from dim_node mapping';
+ALTER TABLE fct_validator_count_by_entity_by_status_daily_local ON CLUSTER '{cluster}' MODIFY COMMENT 'Daily validator count by entity and status, derived from canonical_beacon_validators joined with dim_node';
+ALTER TABLE fct_validator_count_by_entity_by_status_daily ON CLUSTER '{cluster}' COMMENT COLUMN entity 'Entity name from dim_node mapping';
+ALTER TABLE fct_validator_count_by_entity_by_status_daily ON CLUSTER '{cluster}' MODIFY COMMENT 'Daily validator count by entity and status, derived from canonical_beacon_validators joined with dim_node';
+
 ALTER TABLE admin_cbt_incremental_local ON CLUSTER '{cluster}'
 DELETE WHERE `table` IN (
     'fct_block_proposer_entity',

@@ -34,7 +34,7 @@ type DimEntityAlias struct {
 	Organisation string `protobuf:"bytes,13,opt,name=organisation,proto3" json:"organisation,omitempty"`
 	// Operator organisation the label maps to, empty when it does not name one
 	OperatorOrganisation string `protobuf:"bytes,14,opt,name=operator_organisation,json=operatorOrganisation,proto3" json:"operator_organisation,omitempty"`
-	// How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand or own
+	// How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand, own, whale_majority (an old whale_<prefix> name whose stake Stakalytics mostly attributes to one organisation) or whale_address (the whale cluster of its largest unattributed withdrawal address)
 	Method string `protobuf:"bytes,15,opt,name=method,proto3" json:"method,omitempty"`
 }
 
@@ -119,7 +119,7 @@ type ListDimEntityAliasRequest struct {
 	Organisation *StringFilter `protobuf:"bytes,3,opt,name=organisation,proto3" json:"organisation,omitempty"`
 	// Filter by operator_organisation - Operator organisation the label maps to, empty when it does not name one (optional)
 	OperatorOrganisation *StringFilter `protobuf:"bytes,4,opt,name=operator_organisation,json=operatorOrganisation,proto3" json:"operator_organisation,omitempty"`
-	// Filter by method - How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand or own (optional)
+	// Filter by method - How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand, own, whale_majority (an old whale_<prefix> name whose stake Stakalytics mostly attributes to one organisation) or whale_address (the whale cluster of its largest unattributed withdrawal address) (optional)
 	Method *StringFilter `protobuf:"bytes,5,opt,name=method,proto3" json:"method,omitempty"`
 	// The maximum number of dim_entity_alias to return.
 	// If unspecified, at most 100 items will be returned.

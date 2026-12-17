@@ -84,7 +84,7 @@ CREATE TABLE dim_entity_alias_local ON CLUSTER '{cluster}' (
     `name` String COMMENT 'A retired MigaLabs entity label' CODEC(ZSTD(1)),
     `organisation` String COMMENT 'Organisation the label maps to: a Stakalytics entity id, or our own id where Stakalytics names none' CODEC(ZSTD(1)),
     `operator_organisation` String COMMENT 'Operator organisation the label maps to, empty when it does not name one' CODEC(ZSTD(1)),
-    `method` LowCardinality(String) COMMENT 'How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand or own'
+    `method` LowCardinality(String) COMMENT 'How the label was mapped: stakalytics_majority (at least 90% of its stake), stakalytics_name (same name), lido_operator (a Lido node operator label), hand, own, whale_majority (an old whale_<prefix> name whose stake Stakalytics mostly attributes to one organisation) or whale_address (the whale cluster of its largest unattributed withdrawal address)'
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
@@ -738,6 +738,11 @@ CREATE TABLE dim_validator_label ON CLUSTER '{cluster}' AS dim_validator_label_l
     dim_validator_label_local,
     cityHash64(`role`, `label`)
 );
+
+ALTER TABLE fct_validator_count_by_entity_by_status_daily_local ON CLUSTER '{cluster}' COMMENT COLUMN entity 'Organisation from dim_validator_attribution as of the day, unknown when not attributed';
+ALTER TABLE fct_validator_count_by_entity_by_status_daily_local ON CLUSTER '{cluster}' MODIFY COMMENT 'Daily validator count by organisation and status, from canonical_beacon_validators and dim_validator_attribution. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)';
+ALTER TABLE fct_validator_count_by_entity_by_status_daily ON CLUSTER '{cluster}' COMMENT COLUMN entity 'Organisation from dim_validator_attribution as of the day, unknown when not attributed';
+ALTER TABLE fct_validator_count_by_entity_by_status_daily ON CLUSTER '{cluster}' MODIFY COMMENT 'Daily validator count by organisation and status, from canonical_beacon_validators and dim_validator_attribution. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)';
 
 ALTER TABLE admin_cbt_incremental_local ON CLUSTER '{cluster}'
 DELETE WHERE `table` IN (
