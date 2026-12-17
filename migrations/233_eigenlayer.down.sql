@@ -4,6 +4,9 @@ DROP TABLE IF EXISTS dim_eigenlayer_operator_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_eigenlayer_validator ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_eigenlayer_validator_local ON CLUSTER '{cluster}';
 
+DROP TABLE IF EXISTS fct_eigenlayer_daily ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS fct_eigenlayer_daily_local ON CLUSTER '{cluster}';
+
 DROP TABLE IF EXISTS int_eigenlayer_slashing_event ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_eigenlayer_slashing_event_local ON CLUSTER '{cluster}';
 

@@ -11,36 +11,44 @@ import (
 func BuildListIntEigenlayerSlashingEventQuery(req *ListIntEigenlayerSlashingEventRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.EventBlockNumber == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field event_block_number is required")
+	if req.EventDateTime == nil {
+		return SQLQuery{}, fmt.Errorf("primary key field event_date_time is required")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.EventBlockNumber.Filter.(type) {
-	case *UInt64Filter_Eq:
-		qb.AddCondition("event_block_number", "=", filter.Eq)
-	case *UInt64Filter_Ne:
-		qb.AddCondition("event_block_number", "!=", filter.Ne)
-	case *UInt64Filter_Lt:
-		qb.AddCondition("event_block_number", "<", filter.Lt)
-	case *UInt64Filter_Lte:
-		qb.AddCondition("event_block_number", "<=", filter.Lte)
-	case *UInt64Filter_Gt:
-		qb.AddCondition("event_block_number", ">", filter.Gt)
-	case *UInt64Filter_Gte:
-		qb.AddCondition("event_block_number", ">=", filter.Gte)
-	case *UInt64Filter_Between:
-		qb.AddBetweenCondition("event_block_number", filter.Between.Min, filter.Between.Max.GetValue())
-	case *UInt64Filter_In:
+	switch filter := req.EventDateTime.Filter.(type) {
+	case *UInt32Filter_Eq:
+		qb.AddCondition("event_date_time", "=", DateTimeValue{filter.Eq})
+	case *UInt32Filter_Ne:
+		qb.AddCondition("event_date_time", "!=", DateTimeValue{filter.Ne})
+	case *UInt32Filter_Lt:
+		qb.AddCondition("event_date_time", "<", DateTimeValue{filter.Lt})
+	case *UInt32Filter_Lte:
+		qb.AddCondition("event_date_time", "<=", DateTimeValue{filter.Lte})
+	case *UInt32Filter_Gt:
+		qb.AddCondition("event_date_time", ">", DateTimeValue{filter.Gt})
+	case *UInt32Filter_Gte:
+		qb.AddCondition("event_date_time", ">=", DateTimeValue{filter.Gte})
+	case *UInt32Filter_Between:
+		qb.AddBetweenCondition("event_date_time", DateTimeValue{filter.Between.Min}, DateTimeValue{filter.Between.Max.GetValue()})
+	case *UInt32Filter_In:
 		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("event_block_number", UInt64SliceToInterface(filter.In.Values))
+			converted := make([]interface{}, len(filter.In.Values))
+			for i, v := range filter.In.Values {
+				converted[i] = DateTimeValue{v}
+			}
+			qb.AddInCondition("event_date_time", converted)
 		}
-	case *UInt64Filter_NotIn:
+	case *UInt32Filter_NotIn:
 		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("event_block_number", UInt64SliceToInterface(filter.NotIn.Values))
+			converted := make([]interface{}, len(filter.NotIn.Values))
+			for i, v := range filter.NotIn.Values {
+				converted[i] = DateTimeValue{v}
+			}
+			qb.AddNotInCondition("event_date_time", converted)
 		}
 	default:
 		// Unsupported filter type
@@ -468,38 +476,30 @@ func BuildListIntEigenlayerSlashingEventQuery(req *ListIntEigenlayerSlashingEven
 		}
 	}
 
-	// Add filter for column: event_date_time
-	if req.EventDateTime != nil {
-		switch filter := req.EventDateTime.Filter.(type) {
-		case *UInt32Filter_Eq:
-			qb.AddCondition("event_date_time", "=", DateTimeValue{filter.Eq})
-		case *UInt32Filter_Ne:
-			qb.AddCondition("event_date_time", "!=", DateTimeValue{filter.Ne})
-		case *UInt32Filter_Lt:
-			qb.AddCondition("event_date_time", "<", DateTimeValue{filter.Lt})
-		case *UInt32Filter_Lte:
-			qb.AddCondition("event_date_time", "<=", DateTimeValue{filter.Lte})
-		case *UInt32Filter_Gt:
-			qb.AddCondition("event_date_time", ">", DateTimeValue{filter.Gt})
-		case *UInt32Filter_Gte:
-			qb.AddCondition("event_date_time", ">=", DateTimeValue{filter.Gte})
-		case *UInt32Filter_Between:
-			qb.AddBetweenCondition("event_date_time", DateTimeValue{filter.Between.Min}, DateTimeValue{filter.Between.Max.GetValue()})
-		case *UInt32Filter_In:
+	// Add filter for column: event_block_number
+	if req.EventBlockNumber != nil {
+		switch filter := req.EventBlockNumber.Filter.(type) {
+		case *UInt64Filter_Eq:
+			qb.AddCondition("event_block_number", "=", filter.Eq)
+		case *UInt64Filter_Ne:
+			qb.AddCondition("event_block_number", "!=", filter.Ne)
+		case *UInt64Filter_Lt:
+			qb.AddCondition("event_block_number", "<", filter.Lt)
+		case *UInt64Filter_Lte:
+			qb.AddCondition("event_block_number", "<=", filter.Lte)
+		case *UInt64Filter_Gt:
+			qb.AddCondition("event_block_number", ">", filter.Gt)
+		case *UInt64Filter_Gte:
+			qb.AddCondition("event_block_number", ">=", filter.Gte)
+		case *UInt64Filter_Between:
+			qb.AddBetweenCondition("event_block_number", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
-				converted := make([]interface{}, len(filter.In.Values))
-				for i, v := range filter.In.Values {
-					converted[i] = DateTimeValue{v}
-				}
-				qb.AddInCondition("event_date_time", converted)
+				qb.AddInCondition("event_block_number", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt32Filter_NotIn:
+		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
-				converted := make([]interface{}, len(filter.NotIn.Values))
-				for i, v := range filter.NotIn.Values {
-					converted[i] = DateTimeValue{v}
-				}
-				qb.AddNotInCondition("event_date_time", converted)
+				qb.AddNotInCondition("event_block_number", UInt64SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -599,7 +599,7 @@ func BuildListIntEigenlayerSlashingEventQuery(req *ListIntEigenlayerSlashingEven
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.event_block_number" + ", _t.log_index" + ", _t.strategy"
+		orderByClause = " ORDER BY _t.event_date_time" + ", _t.event_block_number" + ", _t.log_index" + ", _t.strategy"
 	}
 
 	// Build column list
@@ -611,16 +611,16 @@ func BuildListIntEigenlayerSlashingEventQuery(req *ListIntEigenlayerSlashingEven
 // BuildGetIntEigenlayerSlashingEventQuery constructs a parameterized SQL query from a GetIntEigenlayerSlashingEventRequest
 func BuildGetIntEigenlayerSlashingEventQuery(req *GetIntEigenlayerSlashingEventRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate primary key is provided
-	if req.EventBlockNumber == 0 {
-		return SQLQuery{}, fmt.Errorf("primary key field event_block_number is required")
+	if req.EventDateTime == 0 {
+		return SQLQuery{}, fmt.Errorf("primary key field event_date_time is required")
 	}
 
 	// Build query with primary key condition
 	qb := NewQueryBuilder()
-	qb.AddCondition("event_block_number", "=", req.EventBlockNumber)
+	qb.AddCondition("event_date_time", "=", req.EventDateTime)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.event_block_number, _t.log_index, _t.strategy"
+	orderByClause := " ORDER BY _t.event_date_time, _t.event_block_number, _t.log_index, _t.strategy"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "event_name", "operator", "staker", "avs", "operator_set_id", "slash_id", "strategy", "toString(`wad_slashed`) AS `wad_slashed`", "toString(`shares`) AS `shares`", "slashing_factor_before", "slashing_factor_after", "description", "event_block_number", "toUnixTimestamp(`event_date_time`) AS `event_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}

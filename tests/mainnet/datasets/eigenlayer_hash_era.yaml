@@ -3,14 +3,14 @@
 # log, and the credentials and pubkeys of 20 of their validators.
 external_data:
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_hash_era_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_execution_block.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_hash_era_canonical_execution_block.parquet
         network_column: meta_network_name
     canonical_beacon_validators_withdrawal_credentials:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_beacon_validators_withdrawal_credentials.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_hash_era_canonical_beacon_validators_withdrawal_credentials.parquet
         network_column: meta_network_name
     canonical_beacon_validators_pubkeys:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/refs/heads/eigenlayer-test-fixtures/eigenlayer_hash_era_canonical_beacon_validators_pubkeys.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_hash_era_canonical_beacon_validators_pubkeys.parquet
         network_column: meta_network_name

@@ -131,7 +131,7 @@ CREATE TABLE int_eigenlayer_slashing_event_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (`event_block_number`, `log_index`, `strategy`)
+ORDER BY (`event_date_time`, `event_block_number`, `log_index`, `strategy`)
 COMMENT 'EigenLayer slashing events: operators slashed by AVS operator sets (one row per strategy), slashed operator shares, beacon chain slashing factor decreases and burn or redistribution of slashed shares';
 
 CREATE TABLE int_eigenlayer_slashing_event ON CLUSTER '{cluster}' AS int_eigenlayer_slashing_event_local ENGINE = Distributed(
@@ -139,6 +139,30 @@ CREATE TABLE int_eigenlayer_slashing_event ON CLUSTER '{cluster}' AS int_eigenla
     currentDatabase(),
     int_eigenlayer_slashing_event_local,
     cityHash64(`event_block_number`, `log_index`)
+);
+
+CREATE TABLE fct_eigenlayer_daily_local ON CLUSTER '{cluster}' (
+    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
+    `day_start_date` Date COMMENT 'The UTC day' CODEC(DoubleDelta, ZSTD(1)),
+    `restaked_validator_count` UInt32 COMMENT 'Validators a pod has proved and not proved fully withdrawn, at the end of the day' CODEC(ZSTD(1)),
+    `restaked_balance_gwei` UInt64 COMMENT 'Sum of the latest balance each pod proved for its restaked validators, in gwei. Capped at 32 ETH per validator before checkpoints, and checkpoints emit a balance only when it changed' CODEC(ZSTD(1)),
+    `pod_count` UInt32 COMMENT 'EigenPods deployed by the end of the day' CODEC(ZSTD(1)),
+    `delegated_staker_count` UInt32 COMMENT 'Stakers delegated to an operator at the end of the day, not counting operators delegated to themselves' CODEC(ZSTD(1)),
+    `operator_count` UInt32 COMMENT 'Operators registered by the end of the day' CODEC(ZSTD(1)),
+    `slashing_count` UInt32 COMMENT 'OperatorSlashed events during the day' CODEC(ZSTD(1))
+) ENGINE = ReplicatedReplacingMergeTree(
+    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
+    '{replica}',
+    `updated_date_time`
+) PARTITION BY toStartOfYear(day_start_date)
+ORDER BY (`day_start_date`)
+COMMENT 'EigenLayer totals at the end of each UTC day: restaked validators and their proven balance, pods, delegated stakers and operators, with the slashings of the day';
+
+CREATE TABLE fct_eigenlayer_daily ON CLUSTER '{cluster}' AS fct_eigenlayer_daily_local ENGINE = Distributed(
+    '{cluster}',
+    currentDatabase(),
+    fct_eigenlayer_daily_local,
+    cityHash64(`day_start_date`)
 );
 
 CREATE TABLE fct_eigenlayer_validator_local ON CLUSTER '{cluster}' (
