@@ -14,6 +14,18 @@ dependencies:
 -- dim_bridge_contract: its creation, how many moves were posted against it and
 -- how it resolved. Each run rewrites every game and deletes the rows of earlier
 -- runs, so later moves and resolutions, and registry changes, are picked up.
+-- dim_bridge_contract is scheduled, so it gives this model no ordering. Until its
+-- first run has loaded the OP Stack contracts, this first statement fails the
+-- run, and the DELETE below never clears the table against an empty registry.
+SELECT throwIf(
+    (
+        SELECT count()
+        FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+        WHERE role = 'dispute_game_factory' AND protocol = 'op_stack'
+    ) = 0,
+    'dim_bridge_contract has no OP Stack contracts yet'
+);
+
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 factories AS (
