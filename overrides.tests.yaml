@@ -42,6 +42,13 @@ models:
         schedules:
           forwardfill: "@every 5s"
           backfill: "@every 5s"
+    # fct_validator_event reads dim_validator_pubkey, which it can't declare as a dependency,
+    # so it starts after that table's first run.
+    fct_validator_event:
+      config:
+        schedules:
+          forwardfill: "@every 20s"
+          backfill: "@every 20s"
     # Stagger transformation schedules to ensure deps initialize first
     # int_ models (intermediate) should run before fct_ models (final)
     int_attestation_first_seen:
