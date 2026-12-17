@@ -11,36 +11,36 @@ import (
 func BuildListFctBridgeEscrowBalanceDailyQuery(req *ListFctBridgeEscrowBalanceDailyRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.Address == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field address is required")
+	if req.DayStartDate == nil {
+		return SQLQuery{}, fmt.Errorf("primary key field day_start_date is required")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.Address.Filter.(type) {
+	switch filter := req.DayStartDate.Filter.(type) {
 	case *StringFilter_Eq:
-		qb.AddCondition("address", "=", filter.Eq)
+		qb.AddCondition("day_start_date", "=", filter.Eq)
 	case *StringFilter_Ne:
-		qb.AddCondition("address", "!=", filter.Ne)
+		qb.AddCondition("day_start_date", "!=", filter.Ne)
 	case *StringFilter_Contains:
-		qb.AddLikeCondition("address", "%" + filter.Contains + "%")
+		qb.AddLikeCondition("day_start_date", "%" + filter.Contains + "%")
 	case *StringFilter_StartsWith:
-		qb.AddLikeCondition("address", filter.StartsWith + "%")
+		qb.AddLikeCondition("day_start_date", filter.StartsWith + "%")
 	case *StringFilter_EndsWith:
-		qb.AddLikeCondition("address", "%" + filter.EndsWith)
+		qb.AddLikeCondition("day_start_date", "%" + filter.EndsWith)
 	case *StringFilter_Like:
-		qb.AddLikeCondition("address", filter.Like)
+		qb.AddLikeCondition("day_start_date", filter.Like)
 	case *StringFilter_NotLike:
-		qb.AddNotLikeCondition("address", filter.NotLike)
+		qb.AddNotLikeCondition("day_start_date", filter.NotLike)
 	case *StringFilter_In:
 		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("address", StringSliceToInterface(filter.In.Values))
+			qb.AddInCondition("day_start_date", StringSliceToInterface(filter.In.Values))
 		}
 	case *StringFilter_NotIn:
 		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("address", StringSliceToInterface(filter.NotIn.Values))
+			qb.AddNotInCondition("day_start_date", StringSliceToInterface(filter.NotIn.Values))
 		}
 	default:
 		// Unsupported filter type
@@ -78,36 +78,6 @@ func BuildListFctBridgeEscrowBalanceDailyQuery(req *ListFctBridgeEscrowBalanceDa
 					converted[i] = DateTimeValue{v}
 				}
 				qb.AddNotInCondition("updated_date_time", converted)
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: day_start_date
-	if req.DayStartDate != nil {
-		switch filter := req.DayStartDate.Filter.(type) {
-		case *StringFilter_Eq:
-			qb.AddCondition("day_start_date", "=", filter.Eq)
-		case *StringFilter_Ne:
-			qb.AddCondition("day_start_date", "!=", filter.Ne)
-		case *StringFilter_Contains:
-			qb.AddLikeCondition("day_start_date", "%" + filter.Contains + "%")
-		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("day_start_date", filter.StartsWith + "%")
-		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("day_start_date", "%" + filter.EndsWith)
-		case *StringFilter_Like:
-			qb.AddLikeCondition("day_start_date", filter.Like)
-		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("day_start_date", filter.NotLike)
-		case *StringFilter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("day_start_date", StringSliceToInterface(filter.In.Values))
-			}
-		case *StringFilter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("day_start_date", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -168,6 +138,36 @@ func BuildListFctBridgeEscrowBalanceDailyQuery(req *ListFctBridgeEscrowBalanceDa
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("role", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: address
+	if req.Address != nil {
+		switch filter := req.Address.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("address", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("address", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("address", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("address", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("address", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("address", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("address", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("address", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("address", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -401,7 +401,7 @@ func BuildListFctBridgeEscrowBalanceDailyQuery(req *ListFctBridgeEscrowBalanceDa
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.address" + ", _t.token_address" + ", _t.day_start_date"
+		orderByClause = " ORDER BY _t.day_start_date" + ", _t.chain" + ", _t.address" + ", _t.token_address"
 	}
 
 	// Build column list
@@ -413,16 +413,16 @@ func BuildListFctBridgeEscrowBalanceDailyQuery(req *ListFctBridgeEscrowBalanceDa
 // BuildGetFctBridgeEscrowBalanceDailyQuery constructs a parameterized SQL query from a GetFctBridgeEscrowBalanceDailyRequest
 func BuildGetFctBridgeEscrowBalanceDailyQuery(req *GetFctBridgeEscrowBalanceDailyRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate primary key is provided
-	if req.Address == "" {
-		return SQLQuery{}, fmt.Errorf("primary key field address is required")
+	if req.DayStartDate == "" {
+		return SQLQuery{}, fmt.Errorf("primary key field day_start_date is required")
 	}
 
 	// Build query with primary key condition
 	qb := NewQueryBuilder()
-	qb.AddCondition("address", "=", req.Address)
+	qb.AddCondition("day_start_date", "=", req.DayStartDate)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.address, _t.token_address, _t.day_start_date"
+	orderByClause := " ORDER BY _t.day_start_date, _t.chain, _t.address, _t.token_address"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "chain", "role", "address", "token_address", "toString(`balance`) AS `balance`", "toString(`inflow`) AS `inflow`", "toString(`outflow`) AS `outflow`", "transfer_count", "is_custody", "shared_with"}

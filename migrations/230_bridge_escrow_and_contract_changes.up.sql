@@ -16,7 +16,7 @@ CREATE TABLE fct_bridge_escrow_balance_daily_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY toStartOfYear(day_start_date)
-ORDER BY (address, token_address, day_start_date)
+ORDER BY (day_start_date, chain, address, token_address)
 COMMENT 'ETH and ERC-20 balances of the contracts in dim_bridge_contract that hold bridged funds: one row per contract, asset and day while the balance is not zero or moved that day. Filter on is_custody for bridged totals';
 
 CREATE TABLE fct_bridge_escrow_balance_daily ON CLUSTER '{cluster}' AS fct_bridge_escrow_balance_daily_local ENGINE = Distributed(
