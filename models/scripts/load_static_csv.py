@@ -56,9 +56,13 @@ def main():
 
     cluster = os.environ.get("CLICKHOUSE_CLUSTER", "")
     local = f"`{database}`.`{table}{os.environ.get('CLICKHOUSE_LOCAL_SUFFIX', '') if cluster else ''}`"
-    on_cluster = f" ON CLUSTER '{cluster}'" if cluster else ""
-    settings = " SETTINGS lightweight_deletes_sync = 0" if cluster else ""
-    clickhouse(f"DELETE FROM {local}{on_cluster} WHERE updated_date_time != fromUnixTimestamp({task_start}){settings}")
+    if cluster:
+        clickhouse(
+            f"DELETE FROM {local} ON CLUSTER '{cluster}' WHERE updated_date_time < fromUnixTimestamp({task_start}) "
+            "SETTINGS lightweight_deletes_sync = 0"
+        )
+    else:
+        clickhouse(f"DELETE FROM {local} WHERE updated_date_time < fromUnixTimestamp({task_start})")
 
 
 if __name__ == "__main__":

@@ -123,12 +123,16 @@ def target(table):
     return f"`{os.environ['SELF_DATABASE']}`.`{table}`"
 
 
-def cleanup(table, before):
+def cleanup(table, task_start):
     cluster = os.environ.get("CLICKHOUSE_CLUSTER", "")
     local = f"`{os.environ['SELF_DATABASE']}`.`{table}{os.environ.get('CLICKHOUSE_LOCAL_SUFFIX', '') if cluster else ''}`"
-    on_cluster = f" ON CLUSTER '{cluster}'" if cluster else ""
-    settings = " SETTINGS lightweight_deletes_sync = 0" if cluster else ""
-    clickhouse(f"DELETE FROM {local}{on_cluster} WHERE updated_date_time < fromUnixTimestamp({before}){settings}")
+    if cluster:
+        clickhouse(
+            f"DELETE FROM {local} ON CLUSTER '{cluster}' WHERE updated_date_time < fromUnixTimestamp({task_start}) "
+            "SETTINGS lightweight_deletes_sync = 0"
+        )
+    else:
+        clickhouse(f"DELETE FROM {local} WHERE updated_date_time < fromUnixTimestamp({task_start})")
 
 
 def box_operators(validators):
