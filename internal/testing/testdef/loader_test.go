@@ -99,3 +99,36 @@ assertions:
 		})
 	}
 }
+
+func TestLoadAll_SnapshotsReplaceOtherTestsTransformations(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "mainnet", "snapshots.yaml"), `
+snapshots:
+  dim_client_release:
+    url: https://example.com/dim_client_release.parquet
+`)
+
+	for _, model := range []string{"dim_client_release", "int_block_graffiti_release"} {
+		writeFile(t, filepath.Join(dir, "mainnet", "models", model+".yaml"), `
+model: `+model+`
+network: mainnet
+assertions:
+  - name: rows
+    sql: SELECT 1 AS n
+    expected: {n: 1}
+`)
+	}
+
+	definitions, err := NewLoader(logrus.New(), dir).LoadAll("mainnet")
+	require.NoError(t, err)
+
+	require.Equal(t, "https://example.com/dim_client_release.parquet", definitions["int_block_graffiti_release"].Snapshots["dim_client_release"].URL)
+	require.Empty(t, definitions["dim_client_release"].Snapshots, "a test runs its own model")
+
+	writeFile(t, filepath.Join(dir, "mainnet", "snapshots.yaml"), "snapshots:\n  dim_client_release: {}\n")
+
+	_, err = NewLoader(logrus.New(), dir).LoadForModel("mainnet", "int_block_graffiti_release")
+	require.ErrorIs(t, err, errSnapshotMissingURL)
+}

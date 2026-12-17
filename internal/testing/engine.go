@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -186,6 +187,8 @@ func (e *CBTEngine) flushRedisDB(ctx context.Context, dbNum int) error {
 }
 
 // RunTransformations executes CBT transformations for specified models.
+// Models in snapshotModels already have their tables loaded, so CBT runs a
+// no-op in their place and the harness does not wait for them.
 func (e *CBTEngine) RunTransformations(
 	ctx context.Context,
 	network,
@@ -193,7 +196,8 @@ func (e *CBTEngine) RunTransformations(
 	externalDB string,
 	allModels,
 	transformationModels,
-	skipWait []string,
+	skipWait,
+	snapshotModels []string,
 ) error {
 	// Acquire a Redis DB number from the pool for isolation.
 	// This ensures each concurrent CBT container uses a separate Redis database.
@@ -231,12 +235,12 @@ func (e *CBTEngine) RunTransformations(
 	// Use local variable for config path to avoid race condition.
 	// Multiple concurrent tests share the same CBTEngine instance.
 	configPath := filepath.Join(tmpDir, "config.yml")
-	if err := e.generateConfig(network, dbName, externalDB, allModels, redisDB, configPath); err != nil {
+	if err := e.generateConfig(network, dbName, externalDB, allModels, snapshotModels, redisDB, configPath); err != nil {
 		return fmt.Errorf("generating CBT config: %w", err)
 	}
 
 	// Execute CBT via docker, but only wait for test models
-	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, skipWait, configPath); err != nil {
+	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, slices.Concat(skipWait, snapshotModels), configPath); err != nil {
 		return fmt.Errorf("running CBT docker: %w", err)
 	}
 
@@ -247,12 +251,26 @@ func (e *CBTEngine) RunTransformations(
 	return nil
 }
 
-// generateConfig generates a CBT config file for specific models.
-func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models []string, redisDB int, outputPath string) error {
+// generateConfig generates a CBT config file for specific models, and a no-op
+// model next to it for each snapshot model.
+func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models, snapshotModels []string, redisDB int, outputPath string) error {
 	// Build model paths separated by type.
-	externalPaths, transformationPaths, err := e.buildModelPaths(models)
+	externalPaths, transformationPaths, err := e.buildModelPaths(slices.DeleteFunc(slices.Clone(models), func(model string) bool {
+		return slices.Contains(snapshotModels, model)
+	}))
 	if err != nil {
 		return fmt.Errorf("building model paths: %w", err)
+	}
+
+	for _, model := range snapshotModels {
+		noop := fmt.Sprintf("table: %s\ntype: scheduled\nschedule: \"@every 1h\"\nexec: \"true\"\n", model)
+
+		err = os.WriteFile(filepath.Join(filepath.Dir(outputPath), model+".yml"), []byte(noop), 0o644) //nolint:gosec // G306: Model file with standard permissions
+		if err != nil {
+			return fmt.Errorf("writing no-op model for snapshot %s: %w", model, err)
+		}
+
+		transformationPaths = append(transformationPaths, path.Join("/config", model+".yml"))
 	}
 
 	cfg := &cbtConfig{}
@@ -486,7 +504,7 @@ func (e *CBTEngine) runDockerCBT(
 		"--network", e.config.DockerNetwork,
 		"-e", fmt.Sprintf("NETWORK=%s", network),
 		"-e", fmt.Sprintf("EXTERNAL_DATABASE=%s", externalDB),
-		"-v", fmt.Sprintf("%s:/config/config.yml", absConfigPath),
+		"-v", fmt.Sprintf("%s:/config", filepath.Dir(absConfigPath)),
 		"-v", fmt.Sprintf("%s:/models", absModelsDir),
 		e.config.DockerImage,
 		"--config", "/config/config.yml",
