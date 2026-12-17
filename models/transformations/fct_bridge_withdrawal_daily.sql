@@ -130,9 +130,24 @@ game_rule_events AS (
 chain_retirements AS (
     -- A retirement makes unusable every game created at or before its timestamp,
     -- so every proof made by then, whether or not the game itself is known here.
-    SELECT served_chain, groupArray(event_date_time) AS retired_times, groupArray(assumeNotNull(retire_created_until)) AS retired_untils
-    FROM game_rule_events
-    WHERE retire_created_until IS NOT NULL
+    -- An AnchorStateRegistry's first initialization sets its retirement timestamp
+    -- to that block's time without emitting RetirementTimestampSet.
+    SELECT served_chain, groupArray(retired_at) AS retired_times, groupArray(retired_until) AS retired_untils
+    FROM (
+        SELECT served_chain, event_date_time AS retired_at, assumeNotNull(retire_created_until) AS retired_until
+        FROM game_rule_events
+        WHERE retire_created_until IS NOT NULL
+        UNION ALL
+        SELECT r.served_chain AS served_chain, min(c.block_date_time) AS retired_at, min(c.block_date_time) AS retired_until
+        FROM {{ index .dep "{{transformation}}" "int_bridge_contract_change" "helpers" "from" }} AS c FINAL
+        GLOBAL INNER JOIN (
+            SELECT DISTINCT address, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
+            FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+            WHERE role = 'anchor_state_registry' AND protocol = 'op_stack'
+        ) AS r ON r.address = c.address
+        WHERE c.event_name = 'initialized'
+        GROUP BY r.served_chain, c.address
+    )
     GROUP BY served_chain
 ),
 game_validity AS (
@@ -193,12 +208,12 @@ open_days AS (
             false) AS reproving,
         NOT reproving AND s.source IS NOT NULL AND ifNull(
             s.proven_date_time + toIntervalSecond(
-                if(s.game_address IS NULL OR s.chain != 'base' OR day_end <= toDateTime('2026-05-26 19:59:59'), 604800, 86400)
+                if(s.game_address IS NULL OR s.chain != 'base' OR day_end <= toDateTime('2026-05-26 19:59:59', 'UTC'), 604800, 86400)
             ) < day_end
             AND (
                 s.game_address IS NULL
                 OR (g.status = 'defender_wins'
-                    AND g.resolved_date_time + toIntervalSecond(if(s.chain = 'base' AND day_end > toDateTime('2026-05-26 19:59:59'), 0, 302400)) < day_end)
+                    AND g.resolved_date_time + toIntervalSecond(if(s.chain = 'base' AND day_end > toDateTime('2026-05-26 19:59:59', 'UTC'), 0, 302400)) < day_end)
             ),
             false) AS past_window
     FROM proof_spans AS s
