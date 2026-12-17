@@ -30,7 +30,7 @@ SELECT throwIf(
     'dim_bridge_contract has no contracts holding bridged funds yet, waiting for it to run'
 );
 
--- Each run carries balances forward from the day before its first day. Some bridge contract has held ETH every
+-- Each run carries balances forward from the day before its first day. Some bridge contract has held funds every
 -- day since the first one, so once this table has rows, that day must have rows too. Reading it short would
 -- restart token balances from zero and drop unchanged ones for good, so this statement fails the task, and CBT
 -- retries it, until the day is readable.

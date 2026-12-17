@@ -26,7 +26,7 @@ CREATE TABLE fct_bridge_escrow_balance_daily ON CLUSTER '{cluster}' AS fct_bridg
     cityHash64(address, token_address)
 );
 
-CREATE TABLE int_op_contract_change_local ON CLUSTER '{cluster}' (
+CREATE TABLE int_bridge_contract_change_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `block_number` UInt32 COMMENT 'Block of the event' CODEC(DoubleDelta, ZSTD(1)),
     `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
@@ -36,9 +36,9 @@ CREATE TABLE int_op_contract_change_local ON CLUSTER '{cluster}' (
     `chain` LowCardinality(String) COMMENT 'Chain the contract bridges to, from dim_bridge_contract' CODEC(ZSTD(1)),
     `role` LowCardinality(String) COMMENT 'Role of the contract, from dim_bridge_contract' CODEC(ZSTD(1)),
     `address` String COMMENT 'Contract that emitted the event, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'Event name in snake case, such as upgraded, ownership_transferred, paused or config_update' CODEC(ZSTD(1)),
+    `event_name` LowCardinality(String) COMMENT 'Event name in snake case, such as ownership_transferred, role_granted, paused or config_update' CODEC(ZSTD(1)),
     `change_type` LowCardinality(String) COMMENT 'upgrade, admin, role, pause, initialize, config or custody' CODEC(ZSTD(1)),
-    `new_address` String COMMENT 'Address the event sets or names, such as the new implementation, owner, account, inbox, gateway or lockbox, or empty' CODEC(ZSTD(1)),
+    `new_address` String COMMENT 'Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty' CODEC(ZSTD(1)),
     `previous_address` String COMMENT 'Address the event replaces or removes, or empty' CODEC(ZSTD(1)),
     `topic0` String COMMENT 'Event signature hash' CODEC(ZSTD(1)),
     `topic1` String COMMENT 'First indexed argument, or empty' CODEC(ZSTD(1)),
@@ -51,12 +51,12 @@ CREATE TABLE int_op_contract_change_local ON CLUSTER '{cluster}' (
     `updated_date_time`
 ) PARTITION BY intDiv(block_number, 5000000)
 ORDER BY (chain, block_number, transaction_hash, log_index)
-COMMENT 'Upgrade, admin, role, pause, configuration and custody migration events of the OP Stack contracts in dim_bridge_contract, one row per event. int_bridge_contract_implementation has one row per proxy implementation or admin change, without the intermediate steps of an upgrade';
+COMMENT 'Ownership, role, pause, Safe, initialization, configuration and custody migration events of the contracts in dim_bridge_contract, one row per event. EIP-1967 proxy upgrades and admin changes are in int_bridge_contract_implementation';
 
-CREATE TABLE int_op_contract_change ON CLUSTER '{cluster}' AS int_op_contract_change_local ENGINE = Distributed(
+CREATE TABLE int_bridge_contract_change ON CLUSTER '{cluster}' AS int_bridge_contract_change_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
-    int_op_contract_change_local,
+    int_bridge_contract_change_local,
     cityHash64(chain, block_number)
 );
 

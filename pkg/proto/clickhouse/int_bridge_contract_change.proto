@@ -6,8 +6,8 @@ import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Upgrade, admin, role, pause, configuration and custody migration events of the OP Stack contracts in dim_bridge_contract, one row per event. int_bridge_contract_implementation has one row per proxy implementation or admin change, without the intermediate steps of an upgrade
-message IntOpContractChange {
+// Ownership, role, pause, Safe, initialization, configuration and custody migration events of the contracts in dim_bridge_contract, one row per event. EIP-1967 proxy upgrades and admin changes are in int_bridge_contract_implementation
+message IntBridgeContractChange {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
   // Block of the event
@@ -26,11 +26,11 @@ message IntOpContractChange {
   string role = 18;
   // Contract that emitted the event, lowercase 0x-prefixed
   string address = 19;
-  // Event name in snake case, such as upgraded, ownership_transferred, paused or config_update
+  // Event name in snake case, such as ownership_transferred, role_granted, paused or config_update
   string event_name = 20;
   // upgrade, admin, role, pause, initialize, config or custody
   string change_type = 21;
-  // Address the event sets or names, such as the new implementation, owner, account, inbox, gateway or lockbox, or empty
+  // Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty
   string new_address = 22;
   // Address the event replaces or removes, or empty
   string previous_address = 23;
@@ -46,8 +46,8 @@ message IntOpContractChange {
   string data = 28;
 }
 
-// Request for listing int_op_contract_change records
-message ListIntOpContractChangeRequest {
+// Request for listing int_bridge_contract_change records
+message ListIntBridgeContractChangeRequest {
   // Filter by chain - Chain the contract bridges to, from dim_bridge_contract (PRIMARY KEY - required)
   StringFilter chain = 1;
 
@@ -70,11 +70,11 @@ message ListIntOpContractChangeRequest {
   StringFilter role = 8;
   // Filter by address - Contract that emitted the event, lowercase 0x-prefixed (optional)
   StringFilter address = 9;
-  // Filter by event_name - Event name in snake case, such as upgraded, ownership_transferred, paused or config_update (optional)
+  // Filter by event_name - Event name in snake case, such as ownership_transferred, role_granted, paused or config_update (optional)
   StringFilter event_name = 10;
   // Filter by change_type - upgrade, admin, role, pause, initialize, config or custody (optional)
   StringFilter change_type = 11;
-  // Filter by new_address - Address the event sets or names, such as the new implementation, owner, account, inbox, gateway or lockbox, or empty (optional)
+  // Filter by new_address - Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty (optional)
   StringFilter new_address = 12;
   // Filter by previous_address - Address the event replaces or removes, or empty (optional)
   StringFilter previous_address = 13;
@@ -89,11 +89,11 @@ message ListIntOpContractChangeRequest {
   // Filter by data - ABI-encoded non-indexed arguments (optional)
   StringFilter data = 18;
 
-  // The maximum number of int_op_contract_change to return.
+  // The maximum number of int_bridge_contract_change to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
   int32 page_size = 300001;
-  // A page token, received from a previous `ListIntOpContractChange` call.
+  // A page token, received from a previous `ListIntBridgeContractChange` call.
   // Provide this to retrieve the subsequent page.
   string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
@@ -102,30 +102,30 @@ message ListIntOpContractChangeRequest {
   string order_by = 300003;
 }
 
-// Response for listing int_op_contract_change records
-message ListIntOpContractChangeResponse {
-  // The list of int_op_contract_change.
-  repeated IntOpContractChange int_op_contract_change = 1;
+// Response for listing int_bridge_contract_change records
+message ListIntBridgeContractChangeResponse {
+  // The list of int_bridge_contract_change.
+  repeated IntBridgeContractChange int_bridge_contract_change = 1;
   // A token, which can be sent as `page_token` to retrieve the next page.
   // If this field is omitted, there are no subsequent pages.
   string next_page_token = 2;
 }
 
-// Request for getting a single int_op_contract_change record by primary key
-message GetIntOpContractChangeRequest {
+// Request for getting a single int_bridge_contract_change record by primary key
+message GetIntBridgeContractChangeRequest {
   // Chain the contract bridges to, from dim_bridge_contract
   string chain = 1; // Primary key (required)
 }
 
-// Response for getting a single int_op_contract_change record
-message GetIntOpContractChangeResponse {
-  IntOpContractChange item = 1;
+// Response for getting a single int_bridge_contract_change record
+message GetIntBridgeContractChangeResponse {
+  IntBridgeContractChange item = 1;
 }
 
-// Query int_op_contract_change data
-service IntOpContractChangeService {
-  // List records | Upgrade, admin, role, pause, configuration and custody migration events of the OP Stack contracts in dim_bridge_contract, one row per event. int_bridge_contract_implementation has one row per proxy implementation or admin change, without the intermediate steps of an upgrade
-  rpc List(ListIntOpContractChangeRequest) returns (ListIntOpContractChangeResponse);
+// Query int_bridge_contract_change data
+service IntBridgeContractChangeService {
+  // List records | Ownership, role, pause, Safe, initialization, configuration and custody migration events of the contracts in dim_bridge_contract, one row per event. EIP-1967 proxy upgrades and admin changes are in int_bridge_contract_implementation
+  rpc List(ListIntBridgeContractChangeRequest) returns (ListIntBridgeContractChangeResponse);
   // Get record | Retrieve a single record by primary key
-  rpc Get(GetIntOpContractChangeRequest) returns (GetIntOpContractChangeResponse);
+  rpc Get(GetIntBridgeContractChangeRequest) returns (GetIntBridgeContractChangeResponse);
 }

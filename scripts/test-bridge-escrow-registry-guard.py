@@ -7,7 +7,7 @@ python3 scripts/test-bridge-escrow-registry-guard.py | clickhouse local --multiq
 import re
 from pathlib import Path
 
-MODELS = ["fct_bridge_escrow_balance_daily", "int_op_contract_change", "int_bridge_contract_implementation"]
+MODELS = ["fct_bridge_escrow_balance_daily", "int_bridge_contract_change", "int_bridge_contract_implementation"]
 
 
 def guard(name):

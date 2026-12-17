@@ -1,5 +1,5 @@
 ---
-table: int_op_contract_change
+table: int_bridge_contract_change
 type: incremental
 interval:
   type: block
@@ -18,8 +18,9 @@ dependencies:
   - "{{external}}.canonical_execution_block"
   - "{{transformation}}.dim_bridge_contract"
 ---
--- Upgrade, admin, role, pause, configuration and custody-migration events of every OP Stack contract in
--- dim_bridge_contract. Each event names where its main address argument sits: topic1 to topic3, the first or
+-- Ownership, role, pause, Safe, initialization, configuration and custody-migration events of every contract in
+-- dim_bridge_contract. int_bridge_contract_implementation follows EIP-1967 proxy upgrades and admin changes, so
+-- Upgraded and AdminChanged are left to it. Each event names where its main address argument sits: topic1 to topic3, the first or
 -- second data word, or arg0 for an event whose first argument is indexed in some contract versions and not in
 -- others (OpenZeppelin Paused and Unpaused, Safe 1.3 owner and module events). Everything else stays in the
 -- raw topics and data.
@@ -38,20 +39,20 @@ WITH
             argMax(chain, start_block) AS chain,
             argMax(role, start_block) AS role
         FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
-        WHERE protocol = 'op_stack'
         GROUP BY address
     ),
     events AS (
         SELECT *
         FROM values(
             'topic0 String, event_name String, change_type String, new_address_from String, previous_address_from String',
-            ('0xbc7cd75a20ee27fd9adebab32041f755214dbc6bffa90cc0225b39da2e5c2d3b', 'upgraded', 'upgrade', 'topic1', ''),
             ('0xff513d80e2c7fa487608f70a618dfbc0cf415699dc69588c747e8c71566c88de', 'implementation_set', 'upgrade', 'topic1', ''),
             ('0x9416a153a346f93d95f94b064ae3f148b6460473c6e82b3f9fc2521b873fcd6c', 'address_set', 'upgrade', 'data0', 'data1'),
-            ('0x7e644d79422f17c01e4894b5f4f588d331ebfa28653d42ae832dc59e38c9798f', 'admin_changed', 'admin', 'data1', 'data0'),
             ('0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0', 'ownership_transferred', 'admin', 'topic2', 'topic1'),
             ('0x9465fa0c962cc76958e6373a993326400c1c94f8be2fe3a952adfa7f60b2ea26', 'added_owner', 'admin', 'arg0', ''),
             ('0xf8d49fc529812e9a7c5c50e69c20f0dccc0db8fa95c98bc58cc9a4f1c1299eaf', 'removed_owner', 'admin', '', 'arg0'),
+            ('0x38d16b8cac22d99fc7c124b9cd0de2d3fa1faef420bfe791d8c362d765e22700', 'ownership_transfer_started', 'admin', 'topic2', 'topic1'),
+            ('0x5ac6c46c93c8d0e53714ba3b53db3e7c046da994313d7ed0d192028bc7c228b0', 'changed_fallback_handler', 'admin', 'arg0', ''),
+            ('0x75e41bc35ff1bf14d81d1d2f649c0084a0f974f9289c803ec9898eeec4c8d0b8', 'changed_master_copy', 'upgrade', 'arg0', ''),
             ('0x610f7ff2b304ae8903c3de74c60c6ab1f7d6226b3f52c5161905bb5ad4039c93', 'changed_threshold', 'admin', '', ''),
             ('0x1151116914515bc0891ff9047a6cb32cf902546f83066499bcf8ba33d2353fa2', 'changed_guard', 'admin', 'arg0', ''),
             ('0xecdf3a3effea5783a3c4c2140e677577666428d44ed9d474a0b3a4c9943f8440', 'enabled_module', 'admin', 'arg0', ''),
