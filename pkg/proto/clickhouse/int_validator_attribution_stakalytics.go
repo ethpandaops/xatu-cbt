@@ -571,7 +571,7 @@ func BuildListIntValidatorAttributionStakalyticsQuery(req *ListIntValidatorAttri
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY validator_index" + ", from_epoch"
+		orderByClause = " ORDER BY validator_index" + ", from_epoch" + ", updated_date_time"
 	}
 
 	// Build column list
@@ -592,7 +592,7 @@ func BuildGetIntValidatorAttributionStakalyticsQuery(req *GetIntValidatorAttribu
 	qb.AddCondition("validator_index", "=", req.ValidatorIndex)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY validator_index, from_epoch"
+	orderByClause := " ORDER BY validator_index, from_epoch, updated_date_time"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "validator_index", "from_epoch", "to_epoch", "organisation", "allocator", "allocator_basis", "allocator_method", "operator", "operator_organisation", "operator_basis", "operator_method", "operator_owner", "principal", "custodian", "snapshot_epoch", "load_rows"}

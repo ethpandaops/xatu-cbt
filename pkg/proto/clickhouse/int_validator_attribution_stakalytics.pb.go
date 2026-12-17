@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Validator attributions from Stakalytics (pintail.xyz/staking, CC BY 4.0): one row per validator per interval it kept one attribution. Mainnet only
+// Validator attributions from Stakalytics (pintail.xyz/staking, CC BY 4.0): one row per validator per interval it kept one attribution, per load. Loads stay separate until the loader removes earlier ones. Mainnet only
 type IntValidatorAttributionStakalytics struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -224,7 +224,7 @@ type ListIntValidatorAttributionStakalyticsRequest struct {
 	ValidatorIndex *UInt32Filter `protobuf:"bytes,1,opt,name=validator_index,json=validatorIndex,proto3" json:"validator_index,omitempty"`
 	// Filter by from_epoch - First epoch of the interval the validator kept this attribution (ORDER BY column 2 - optional)
 	FromEpoch *UInt32Filter `protobuf:"bytes,2,opt,name=from_epoch,json=fromEpoch,proto3" json:"from_epoch,omitempty"`
-	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
+	// Filter by updated_date_time - Timestamp when the record was last updated (ORDER BY column 3 - optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,3,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by to_epoch - Epoch the interval ended, NULL while it is open (optional)
 	ToEpoch *NullableUInt32Filter `protobuf:"bytes,4,opt,name=to_epoch,json=toEpoch,proto3" json:"to_epoch,omitempty"`
