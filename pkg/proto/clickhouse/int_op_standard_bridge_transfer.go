@@ -11,36 +11,36 @@ import (
 func BuildListIntOpStandardBridgeTransferQuery(req *ListIntOpStandardBridgeTransferRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.Chain == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field chain is required")
+	if req.BlockNumber == nil {
+		return SQLQuery{}, fmt.Errorf("primary key field block_number is required")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.Chain.Filter.(type) {
-	case *StringFilter_Eq:
-		qb.AddCondition("chain", "=", filter.Eq)
-	case *StringFilter_Ne:
-		qb.AddCondition("chain", "!=", filter.Ne)
-	case *StringFilter_Contains:
-		qb.AddLikeCondition("chain", "%" + filter.Contains + "%")
-	case *StringFilter_StartsWith:
-		qb.AddLikeCondition("chain", filter.StartsWith + "%")
-	case *StringFilter_EndsWith:
-		qb.AddLikeCondition("chain", "%" + filter.EndsWith)
-	case *StringFilter_Like:
-		qb.AddLikeCondition("chain", filter.Like)
-	case *StringFilter_NotLike:
-		qb.AddNotLikeCondition("chain", filter.NotLike)
-	case *StringFilter_In:
+	switch filter := req.BlockNumber.Filter.(type) {
+	case *UInt32Filter_Eq:
+		qb.AddCondition("block_number", "=", filter.Eq)
+	case *UInt32Filter_Ne:
+		qb.AddCondition("block_number", "!=", filter.Ne)
+	case *UInt32Filter_Lt:
+		qb.AddCondition("block_number", "<", filter.Lt)
+	case *UInt32Filter_Lte:
+		qb.AddCondition("block_number", "<=", filter.Lte)
+	case *UInt32Filter_Gt:
+		qb.AddCondition("block_number", ">", filter.Gt)
+	case *UInt32Filter_Gte:
+		qb.AddCondition("block_number", ">=", filter.Gte)
+	case *UInt32Filter_Between:
+		qb.AddBetweenCondition("block_number", filter.Between.Min, filter.Between.Max.GetValue())
+	case *UInt32Filter_In:
 		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("chain", StringSliceToInterface(filter.In.Values))
+			qb.AddInCondition("block_number", UInt32SliceToInterface(filter.In.Values))
 		}
-	case *StringFilter_NotIn:
+	case *UInt32Filter_NotIn:
 		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("chain", StringSliceToInterface(filter.NotIn.Values))
+			qb.AddNotInCondition("block_number", UInt32SliceToInterface(filter.NotIn.Values))
 		}
 	default:
 		// Unsupported filter type
@@ -108,36 +108,6 @@ func BuildListIntOpStandardBridgeTransferQuery(req *ListIntOpStandardBridgeTrans
 		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("direction", StringSliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: block_number
-	if req.BlockNumber != nil {
-		switch filter := req.BlockNumber.Filter.(type) {
-		case *UInt32Filter_Eq:
-			qb.AddCondition("block_number", "=", filter.Eq)
-		case *UInt32Filter_Ne:
-			qb.AddCondition("block_number", "!=", filter.Ne)
-		case *UInt32Filter_Lt:
-			qb.AddCondition("block_number", "<", filter.Lt)
-		case *UInt32Filter_Lte:
-			qb.AddCondition("block_number", "<=", filter.Lte)
-		case *UInt32Filter_Gt:
-			qb.AddCondition("block_number", ">", filter.Gt)
-		case *UInt32Filter_Gte:
-			qb.AddCondition("block_number", ">=", filter.Gte)
-		case *UInt32Filter_Between:
-			qb.AddBetweenCondition("block_number", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt32Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("block_number", UInt32SliceToInterface(filter.In.Values))
-			}
-		case *UInt32Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("block_number", UInt32SliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -485,7 +455,7 @@ func BuildListIntOpStandardBridgeTransferQuery(req *ListIntOpStandardBridgeTrans
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "chain", "direction", "block_number", "block_date_time", "transaction_index", "transaction_hash", "log_index", "bridge", "token_address", "l2_token_address", "amount", "from_address", "to_address"}
+		validFields := []string{"updated_date_time", "direction", "block_number", "block_date_time", "transaction_index", "transaction_hash", "log_index", "bridge", "token_address", "l2_token_address", "amount", "from_address", "to_address"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -493,11 +463,11 @@ func BuildListIntOpStandardBridgeTransferQuery(req *ListIntOpStandardBridgeTrans
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.chain" + ", _t.block_number" + ", _t.transaction_hash" + ", _t.log_index"
+		orderByClause = " ORDER BY _t.block_number" + ", _t.transaction_hash" + ", _t.log_index"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "direction", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "token_address", "l2_token_address", "toString(`amount`) AS `amount`", "from_address", "to_address"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "direction", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "token_address", "l2_token_address", "toString(`amount`) AS `amount`", "from_address", "to_address"}
 
 	return BuildParameterizedQuery("int_op_standard_bridge_transfer", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -505,19 +475,19 @@ func BuildListIntOpStandardBridgeTransferQuery(req *ListIntOpStandardBridgeTrans
 // BuildGetIntOpStandardBridgeTransferQuery constructs a parameterized SQL query from a GetIntOpStandardBridgeTransferRequest
 func BuildGetIntOpStandardBridgeTransferQuery(req *GetIntOpStandardBridgeTransferRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate primary key is provided
-	if req.Chain == "" {
-		return SQLQuery{}, fmt.Errorf("primary key field chain is required")
+	if req.BlockNumber == 0 {
+		return SQLQuery{}, fmt.Errorf("primary key field block_number is required")
 	}
 
 	// Build query with primary key condition
 	qb := NewQueryBuilder()
-	qb.AddCondition("chain", "=", req.Chain)
+	qb.AddCondition("block_number", "=", req.BlockNumber)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.chain, _t.block_number, _t.transaction_hash, _t.log_index"
+	orderByClause := " ORDER BY _t.block_number, _t.transaction_hash, _t.log_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "direction", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "token_address", "l2_token_address", "toString(`amount`) AS `amount`", "from_address", "to_address"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "direction", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "transaction_index", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index", "bridge", "token_address", "l2_token_address", "toString(`amount`) AS `amount`", "from_address", "to_address"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_op_standard_bridge_transfer", columns, qb, orderByClause, 1, 0, options...)

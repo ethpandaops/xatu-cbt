@@ -16,31 +16,26 @@ tags:
 dependencies:
   - "{{external}}.canonical_execution_logs"
   - "{{external}}.canonical_execution_block"
-  - "{{transformation}}.dim_bridge_contract"
 ---
--- ETH and ERC-20 transfers through the OP Stack L1StandardBridges in
--- dim_bridge_contract, from the events every bridge version emits, before and
--- after Bedrock:
+-- ETH and ERC-20 transfers through every OP Stack L1StandardBridge on L1, found
+-- by the signatures of the events every bridge version emits, before and after
+-- Bedrock:
 --   ETHDepositInitiated(address indexed from, address indexed to, uint256 amount, bytes extraData)
 --   ERC20DepositInitiated(address indexed l1Token, address indexed l2Token, address indexed from, address to, uint256 amount, bytes extraData)
 --   ETHWithdrawalFinalized(address indexed from, address indexed to, uint256 amount, bytes extraData)
 --   ERC20WithdrawalFinalized(address indexed l1Token, address indexed l2Token, address indexed from, address to, uint256 amount, bytes extraData)
 -- Since Bedrock the bridge also emits ETHBridgeInitiated, ERC20BridgeInitiated,
 -- ETHBridgeFinalized and ERC20BridgeFinalized for the same transfers, so those
--- are left out to count each transfer once.
+-- are left out to count each transfer once. dim_bridge_contract names the
+-- chain of each bridge it lists. Events with the same signature but other
+-- indexed topics or shorter data are left out.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
-bridges AS (
-    SELECT DISTINCT address, chain
-    FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
-    WHERE role = 'l1_standard_bridge' AND protocol = 'op_stack'
-),
 logs AS (
     SELECT block_number, transaction_index, transaction_hash, log_index, address, topic0, topic1, topic2, topic3, data
     FROM {{ index .dep "{{external}}" "canonical_execution_logs" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND meta_network_name = '{{ .env.NETWORK }}'
-        AND address GLOBAL IN (SELECT address FROM bridges)
         AND topic0 IN (
             '0x35d79ab81f2b2017e19afb5c5571778877782d7a8786f5907f93b0f4702f4f23',
             '0x718594027abd4eaed59f95162563e0cc6d0e8d5b86b1c7be8b1b0ac3343d0396',
@@ -54,11 +49,9 @@ blocks AS (
     FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND meta_network_name = '{{ .env.NETWORK }}'
-        AND block_number GLOBAL IN (SELECT block_number FROM logs)
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
-    br.chain AS chain,
     if(l.topic0 IN (
         '0x35d79ab81f2b2017e19afb5c5571778877782d7a8786f5907f93b0f4702f4f23',
         '0x718594027abd4eaed59f95162563e0cc6d0e8d5b86b1c7be8b1b0ac3343d0396'
@@ -84,7 +77,7 @@ FROM (
         '0x3ceee06c1e37648fcbb6ed52e17b3e1f275a1f8c7b22a84b2b84732431e046b3'
     ) AS is_erc20
     FROM logs
-    WHERE NOT is_erc20 OR topic3 IS NOT NULL
+    WHERE (topic3 IS NOT NULL) = is_erc20
+        AND length(ifNull(data, '')) >= if(is_erc20, 130, 66)
 ) AS l
-GLOBAL INNER JOIN bridges AS br ON br.address = l.address
 GLOBAL INNER JOIN blocks AS b ON b.block_number = l.block_number

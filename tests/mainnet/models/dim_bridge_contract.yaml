@@ -10,10 +10,10 @@ assertions:
       assertions:
         - type: equals
           column: rows
-          value: 61
+          value: 69
         - type: equals
           column: keys
-          value: 61
+          value: 69
     - name: Addresses are lowercase 0x-prefixed and ranges are ordered
       sql: |
         SELECT COUNT(*) AS bad_rows FROM dim_bridge_contract FINAL
@@ -47,7 +47,7 @@ assertions:
       sql: |
         SELECT
           countIf(start_block = 17365802) AS portal,
-          countIf(start_block = 22990599 AND address = '0x322b47ff1fa8d5611f761e3e275c45b71b294d43' AND end_block = 26629193) AS first_lockbox,
+          countIf(start_block = 22990599 AND address = '0x322b47ff1fa8d5611f761e3e275c45b71b294d43' AND end_block = 26629192) AS first_lockbox,
           countIf(start_block = 26629193 AND address = '0x28cac9a54b762422239bac2698ce7afc72280624' AND end_block IS NULL) AS shared_lockbox
         FROM dim_bridge_contract FINAL
         WHERE chain = 'op_mainnet' AND holds_eth

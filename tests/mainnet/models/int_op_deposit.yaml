@@ -6,9 +6,9 @@ assertions:
     - name: One row per TransactionDeposited event
       sql: |
         SELECT
-          countIf(chain = 'op_mainnet') AS op_mainnet,
-          countIf(chain = 'unichain') AS unichain,
-          countIf(chain = 'base') AS base
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed') AS op_mainnet,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2') AS unichain,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e') AS base
         FROM int_op_deposit FINAL
         WHERE block_number BETWEEN 26628000 AND 26645000
       assertions:
@@ -27,8 +27,8 @@ assertions:
       sql: |
         SELECT
           COUNT(*) AS eth_deposits,
-          countIf((b.chain, b.transaction_hash, b.amount) GLOBAL NOT IN (
-            SELECT chain, transaction_hash, assumeNotNull(mint) FROM int_op_deposit FINAL WHERE mint IS NOT NULL
+          countIf((b.transaction_hash, b.amount) GLOBAL NOT IN (
+            SELECT transaction_hash, assumeNotNull(mint) FROM int_op_deposit FINAL WHERE mint IS NOT NULL
           )) AS unmatched
         FROM int_op_standard_bridge_transfer AS b FINAL
         WHERE b.direction = 'deposit' AND b.token_address IS NULL

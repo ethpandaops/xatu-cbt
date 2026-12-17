@@ -4,19 +4,18 @@ dataset: op_stack_bridge
 assertions:
     # Counted on the raw logs of the three portals for blocks 26,628,000 to
     # 26,645,000, by event signature.
-    - name: Event counts per chain match the raw logs
+    - name: Event counts per portal match the raw logs
       sql: |
         SELECT
-          countIf(chain = 'op_mainnet' AND event_name = 'withdrawal_proven') AS op_proven,
-          countIf(chain = 'op_mainnet' AND event_name = 'withdrawal_proven_extension1') AS op_extension,
-          countIf(chain = 'op_mainnet' AND event_name = 'transaction_deposited') AS op_deposited,
-          countIf(chain = 'op_mainnet' AND event_name = 'withdrawal_finalized') AS op_finalized,
-          countIf(chain = 'op_mainnet' AND event_name = 'upgraded') AS op_upgraded,
-          countIf(chain = 'unichain' AND event_name = 'withdrawal_proven') AS unichain_proven,
-          countIf(chain = 'unichain' AND event_name = 'transaction_deposited') AS unichain_deposited,
-          countIf(chain = 'base' AND event_name = 'withdrawal_proven') AS base_proven,
-          countIf(chain = 'base' AND event_name = 'transaction_deposited') AS base_deposited,
-          countIf(chain = 'base' AND event_name = 'withdrawal_finalized') AS base_finalized
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND event_name = 'withdrawal_proven') AS op_proven,
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND event_name = 'withdrawal_proven_extension1') AS op_extension,
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND event_name = 'transaction_deposited') AS op_deposited,
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND event_name = 'withdrawal_finalized') AS op_finalized,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2' AND event_name = 'withdrawal_proven') AS unichain_proven,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2' AND event_name = 'transaction_deposited') AS unichain_deposited,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e' AND event_name = 'withdrawal_proven') AS base_proven,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e' AND event_name = 'transaction_deposited') AS base_deposited,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e' AND event_name = 'withdrawal_finalized') AS base_finalized
         FROM int_op_portal_event FINAL
         WHERE block_number BETWEEN 26628000 AND 26645000
       assertions:
@@ -24,7 +23,6 @@ assertions:
         - {type: equals, column: op_extension, value: 230}
         - {type: equals, column: op_deposited, value: 635}
         - {type: equals, column: op_finalized, value: 2}
-        - {type: equals, column: op_upgraded, value: 8}
         - {type: equals, column: unichain_proven, value: 12}
         - {type: equals, column: unichain_deposited, value: 134}
         - {type: equals, column: base_proven, value: 218}

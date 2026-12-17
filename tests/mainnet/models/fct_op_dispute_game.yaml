@@ -2,12 +2,19 @@ model: fct_op_dispute_game
 network: mainnet
 dataset: op_stack_bridge
 assertions:
-    - name: One row per game
+    - name: One row per game, named with its chain
       sql: |
-        SELECT COUNT(*) AS games, COUNT(*) - uniqExact(factory, game_index) AS duplicates FROM fct_op_dispute_game FINAL
+        SELECT
+          COUNT(*) AS games,
+          COUNT(*) - uniqExact(factory, game_index) AS duplicates,
+          countIf(factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND (chain != 'op_mainnet' OR NOT has(shared_with, 'unichain'))) AS wrong_chain,
+          countIf(factory = '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e' AND chain != 'base') AS wrong_base_chain
+        FROM fct_op_dispute_game FINAL
       assertions:
         - {type: greater_than, column: games, value: 0}
         - {type: equals, column: duplicates, value: 0}
+        - {type: equals, column: wrong_chain, value: 0}
+        - {type: equals, column: wrong_base_chain, value: 0}
     # Read over RPC on 17 Dec: both games IN_PROGRESS with counter-claims
     # (claimDataLen 6 and 2).
     - name: Games 30 and 39 are in progress and have been countered

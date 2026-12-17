@@ -15,7 +15,6 @@ import (
 // nullable. Scan rows with clickhouse-go's ScanStruct.
 type IntOpPortalEventRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
-	Chain string `ch:"chain" json:"chain"`
 	BlockNumber uint32 `ch:"block_number" json:"block_number"`
 	BlockDateTime uint32 `ch:"block_date_time" json:"block_date_time"`
 	TransactionIndex uint32 `ch:"transaction_index" json:"transaction_index"`
@@ -28,7 +27,6 @@ type IntOpPortalEventRow struct {
 	ToAddress *string `ch:"to_address" json:"to_address"`
 	ProofSubmitter *string `ch:"proof_submitter" json:"proof_submitter"`
 	Success *bool `ch:"success" json:"success"`
-	Topic0 string `ch:"topic0" json:"topic0"`
 	Topic3 *string `ch:"topic3" json:"topic3"`
 	Data *string `ch:"data" json:"data"`
 }
@@ -43,7 +41,6 @@ func (r *IntOpPortalEventRow) ToProto() *IntOpPortalEvent {
 	p := &IntOpPortalEvent{}
 
 	p.UpdatedDateTime = r.UpdatedDateTime
-	p.Chain = r.Chain
 	p.BlockNumber = r.BlockNumber
 	p.BlockDateTime = r.BlockDateTime
 	p.TransactionIndex = r.TransactionIndex
@@ -68,7 +65,6 @@ func (r *IntOpPortalEventRow) ToProto() *IntOpPortalEvent {
 	if r.Success != nil {
 		p.Success = wrapperspb.Bool(*r.Success)
 	}
-	p.Topic0 = r.Topic0
 	if r.Topic3 != nil {
 		p.Topic3 = wrapperspb.String(*r.Topic3)
 	}

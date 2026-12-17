@@ -5,20 +5,18 @@ assertions:
     - name: One row per WithdrawalProven event
       sql: |
         SELECT
-          countIf(chain = 'op_mainnet') AS op_mainnet,
-          countIf(chain = 'unichain') AS unichain,
-          countIf(chain = 'base') AS base
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed') AS op_mainnet,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2') AS unichain,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e') AS base
         FROM int_op_withdrawal_proof FINAL
         WHERE block_number BETWEEN 26628000 AND 26645000
       assertions:
         - {type: equals, column: op_mainnet, value: 230}
         - {type: equals, column: unichain, value: 12}
         - {type: equals, column: base, value: 218}
-    # The fixture holds every proveWithdrawalTransaction call made straight to a
-    # portal, but only three of the 28 made through other contracts: the first
-    # proof of withdrawal 0xf6a889cb and two of the six in multicall transaction
-    # 0x578c3cbf. The other 25 proofs must stay undecoded rather than take a
-    # neighbouring call's withdrawal.
+    # 28 proofs were made through other contracts, six of them in multicall
+    # transaction 0x578c3cbf. Counted by re-decoding the fixture's call frames
+    # outside ClickHouse.
     - name: Proofs decode from their own call and keep their extension event
       sql: |
         SELECT
@@ -28,9 +26,9 @@ assertions:
           countIf(proof_submitter IS NULL) AS without_submitter
         FROM int_op_withdrawal_proof FINAL
       assertions:
-        - {type: equals, column: undecoded, value: 25}
+        - {type: equals, column: undecoded, value: 0}
         - {type: equals, column: mismatched, value: 0}
-        - {type: equals, column: multicall_decoded, value: 2}
+        - {type: equals, column: multicall_decoded, value: 6}
         - {type: equals, column: without_submitter, value: 0}
     # Messages sent through L2ToL1MessagePasser since Bedrock carry version 1 in
     # the top two bytes of the nonce. OP Mainnet withdrawals from before Bedrock
@@ -39,21 +37,22 @@ assertions:
     - name: Nonce versions split as the calldata says
       sql: |
         SELECT
-          countIf(chain = 'op_mainnet' AND nonce_version = 0) AS op_legacy,
-          countIf(chain = 'op_mainnet' AND nonce_version = 1) AS op_current,
-          countIf(chain = 'base' AND nonce_version = 1) AS base_current,
-          countIf(chain = 'unichain' AND nonce_version = 1) AS unichain_current,
-          countIf(chain != 'op_mainnet' AND nonce_version != 1) AS other
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND nonce_version = 0) AS op_legacy,
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND nonce_version = 1) AS op_current,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e' AND nonce_version = 1) AS base_current,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2' AND nonce_version = 1) AS unichain_current,
+          countIf(portal != '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND nonce_version != 1) AS other
         FROM int_op_withdrawal_proof FINAL
         WHERE decoded AND block_number BETWEEN 26628000 AND 26645000
       assertions:
         - {type: equals, column: op_legacy, value: 143}
-        - {type: equals, column: op_current, value: 73}
-        - {type: equals, column: base_current, value: 214}
-        - {type: equals, column: unichain_current, value: 5}
+        - {type: equals, column: op_current, value: 87}
+        - {type: equals, column: base_current, value: 218}
+        - {type: equals, column: unichain_current, value: 12}
         - {type: equals, column: other, value: 0}
     # Decoded from its calldata, which the second proof sent straight to the
-    # portal and the first through contract 0x004e1d03.
+    # portal and the first through contract 0x004e1d03. gameAtIndex(30) and
+    # gameAtIndex(39) on the shared factory, read over RPC, return these games.
     - name: Withdrawal 0xf6a889cb decodes from both proofs
       sql: |
         SELECT
@@ -63,9 +62,11 @@ assertions:
                   AND withdrawal_data_size = 0
                   AND withdrawal_nonce = 0
                   AND withdrawal_data_selector IS NULL) AS decoded_values,
-          countIf(block_number = 26637926 AND caller = '0x004e1d03b8c0a71ee546c288eebaab0f747ae960' AND dispute_game_index = 30) AS first,
-          countIf(block_number = 26640298 AND caller = '0x16021d3b208ac73a8e4f6cc41aaa9a9dab30ee27' AND dispute_game_index = 39) AS second,
-          countIf(dispute_game_factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND l2_output_index IS NULL) AS shared_factory
+          countIf(block_number = 26637926 AND caller = '0x004e1d03b8c0a71ee546c288eebaab0f747ae960' AND proof_index = 30
+                  AND dispute_game_address = '0xd92b573e96990a65c971616f0888da49657f3676') AS first,
+          countIf(block_number = 26640298 AND caller = '0x16021d3b208ac73a8e4f6cc41aaa9a9dab30ee27' AND proof_index = 39
+                  AND dispute_game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d') AS second,
+          countIf(dispute_game_factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536' AND l2_output_oracle IS NULL) AS shared_factory
         FROM int_op_withdrawal_proof FINAL
         WHERE withdrawal_hash = '0xf6a889cb37043cb5bff94684a8eea4c1e11f76c96b1bc2f89a62eca3f08c595f'
       assertions:
@@ -75,15 +76,17 @@ assertions:
         - {type: equals, column: second, value: 1}
         - {type: equals, column: shared_factory, value: 2}
     # The migration at block 26,629,193 moved OP Mainnet and Unichain onto the
-    # shared factory. Base keeps its own.
-    - name: Proofs name the factory their portal used at the time
+    # shared factory. Base keeps its own. The portal's lookup in the trace names
+    # the factory and game of every proof in the window.
+    - name: Proofs name the factory and game their portal looked up
       sql: |
         SELECT
-          countIf(chain = 'op_mainnet' AND block_number < 26629193 AND dispute_game_factory != '0xe5965ab5962edc7477c8520243a95517cd252fa9') AS op_before,
-          countIf(chain = 'op_mainnet' AND block_number > 26629193 AND dispute_game_factory != '0xeab7de19b50083c1a7b95e01ff19ace614c83536') AS op_after,
-          countIf(chain = 'unichain' AND block_number > 26629193 AND dispute_game_factory != '0xeab7de19b50083c1a7b95e01ff19ace614c83536') AS unichain_after,
-          countIf(chain = 'base' AND dispute_game_factory != '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e') AS base,
-          countIf(decoded AND dispute_game_index IS NULL) AS without_game
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND block_number < 26629193 AND dispute_game_factory != '0xe5965ab5962edc7477c8520243a95517cd252fa9') AS op_before,
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed' AND block_number > 26629193 AND dispute_game_factory != '0xeab7de19b50083c1a7b95e01ff19ace614c83536') AS op_after,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2' AND block_number > 26629193 AND dispute_game_factory != '0xeab7de19b50083c1a7b95e01ff19ace614c83536') AS unichain_after,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e' AND dispute_game_factory != '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e') AS base,
+          countIf(dispute_game_address IS NULL OR l2_output_oracle IS NOT NULL) AS without_game,
+          countIf(dispute_game_address = '' OR NOT match(ifNull(dispute_game_address, ''), '^0x[0-9a-f]{40}$')) AS malformed_game
         FROM int_op_withdrawal_proof FINAL
       assertions:
         - {type: equals, column: op_before, value: 0}
@@ -91,3 +94,4 @@ assertions:
         - {type: equals, column: unichain_after, value: 0}
         - {type: equals, column: base, value: 0}
         - {type: equals, column: without_game, value: 0}
+        - {type: equals, column: malformed_game, value: 0}

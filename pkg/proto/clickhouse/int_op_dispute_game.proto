@@ -7,54 +7,51 @@ import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Every dispute game created by an OP Stack DisputeGameFactory
+// Every dispute game created by an OP Stack DisputeGameFactory on L1
 message IntOpDisputeGame {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
-  // Chain of the factory, such as op_mainnet or base
-  string chain = 12;
-  // Other chains whose withdrawals the factory games secure
-  repeated string shared_with = 13;
-  // DisputeGameFactory proxy, lowercase 0x-prefixed
-  string factory = 14;
+  // DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists
+  string factory = 12;
   // Position of the game in the factory, as gameAtIndex numbers it
-  uint64 game_index = 15;
+  uint64 game_index = 13;
   // Dispute game proxy, lowercase 0x-prefixed
-  string game_address = 16;
+  string game_address = 14;
   // Game type
-  uint32 game_type = 17;
+  uint32 game_type = 15;
   // Root claim the game was created with
-  string root_claim = 18;
+  string root_claim = 16;
   // First word of the game extra data: the L2 block number, or the L2 timestamp for super-root games
-  google.protobuf.UInt64Value l2_sequence_number = 19;
+  google.protobuf.UInt64Value l2_sequence_number = 17;
   // Account that called the factory, from the call trace
-  google.protobuf.StringValue creator = 20;
+  google.protobuf.StringValue creator = 18;
   // Bond paid to create the game, in wei
-  google.protobuf.StringValue bond = 21;
+  google.protobuf.StringValue bond = 19;
   // Block of the DisputeGameCreated event
-  uint32 block_number = 22;
+  uint32 block_number = 20;
   // Timestamp of the block
-  uint32 block_date_time = 23;
+  uint32 block_date_time = 21;
   // Transaction that created the game
-  string transaction_hash = 24;
+  string transaction_hash = 22;
   // Position of the DisputeGameCreated event in the block
-  uint32 log_index = 25;
+  uint32 log_index = 23;
 }
 
 // Request for listing int_op_dispute_game records
 message ListIntOpDisputeGameRequest {
-  // Filter by factory - DisputeGameFactory proxy, lowercase 0x-prefixed (PRIMARY KEY - required)
+  // Filter by factory - DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists (PRIMARY KEY - required)
   StringFilter factory = 1;
 
-  // Filter by game_index - Position of the game in the factory, as gameAtIndex numbers it (ORDER BY column 2 - optional)
-  UInt64Filter game_index = 2;
+  // Filter by block_number - Block of the DisputeGameCreated event (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by log_index - Position of the DisputeGameCreated event in the block (ORDER BY column 3 - optional)
+  UInt32Filter log_index = 3;
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
-  UInt32Filter updated_date_time = 3;
-  // Filter by chain - Chain of the factory, such as op_mainnet or base (optional)
-  StringFilter chain = 4;
-  // Filter by shared_with - Other chains whose withdrawals the factory games secure (optional)
-  ArrayStringFilter shared_with = 5;
+  UInt32Filter updated_date_time = 4;
+  // Filter by game_index - Position of the game in the factory, as gameAtIndex numbers it (optional)
+  UInt64Filter game_index = 5;
   // Filter by game_address - Dispute game proxy, lowercase 0x-prefixed (optional)
   StringFilter game_address = 6;
   // Filter by game_type - Game type (optional)
@@ -67,14 +64,10 @@ message ListIntOpDisputeGameRequest {
   NullableStringFilter creator = 10;
   // Filter by bond - Bond paid to create the game, in wei (optional)
   NullableStringFilter bond = 11;
-  // Filter by block_number - Block of the DisputeGameCreated event (optional)
-  UInt32Filter block_number = 12;
   // Filter by block_date_time - Timestamp of the block (optional)
-  UInt32Filter block_date_time = 13;
+  UInt32Filter block_date_time = 12;
   // Filter by transaction_hash - Transaction that created the game (optional)
-  StringFilter transaction_hash = 14;
-  // Filter by log_index - Position of the DisputeGameCreated event in the block (optional)
-  UInt32Filter log_index = 15;
+  StringFilter transaction_hash = 13;
 
   // The maximum number of int_op_dispute_game to return.
   // If unspecified, at most 100 items will be returned.
@@ -100,7 +93,7 @@ message ListIntOpDisputeGameResponse {
 
 // Request for getting a single int_op_dispute_game record by primary key
 message GetIntOpDisputeGameRequest {
-  // DisputeGameFactory proxy, lowercase 0x-prefixed
+  // DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists
   string factory = 1; // Primary key (required)
 }
 
@@ -111,7 +104,7 @@ message GetIntOpDisputeGameResponse {
 
 // Query int_op_dispute_game data
 service IntOpDisputeGameService {
-  // List records | Every dispute game created by an OP Stack DisputeGameFactory
+  // List records | Every dispute game created by an OP Stack DisputeGameFactory on L1
   rpc List(ListIntOpDisputeGameRequest) returns (ListIntOpDisputeGameResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntOpDisputeGameRequest) returns (GetIntOpDisputeGameResponse);

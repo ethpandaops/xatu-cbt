@@ -15,7 +15,6 @@ import (
 // nullable. Scan rows with clickhouse-go's ScanStruct.
 type IntOpDepositRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
-	Chain string `ch:"chain" json:"chain"`
 	BlockNumber uint32 `ch:"block_number" json:"block_number"`
 	BlockDateTime uint32 `ch:"block_date_time" json:"block_date_time"`
 	TransactionIndex uint32 `ch:"transaction_index" json:"transaction_index"`
@@ -42,7 +41,6 @@ func (r *IntOpDepositRow) ToProto() *IntOpDeposit {
 	p := &IntOpDeposit{}
 
 	p.UpdatedDateTime = r.UpdatedDateTime
-	p.Chain = r.Chain
 	p.BlockNumber = r.BlockNumber
 	p.BlockDateTime = r.BlockDateTime
 	p.TransactionIndex = r.TransactionIndex

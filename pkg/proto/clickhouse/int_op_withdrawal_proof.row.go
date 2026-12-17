@@ -15,7 +15,6 @@ import (
 // nullable. Scan rows with clickhouse-go's ScanStruct.
 type IntOpWithdrawalProofRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
-	Chain string `ch:"chain" json:"chain"`
 	BlockNumber uint32 `ch:"block_number" json:"block_number"`
 	BlockDateTime uint32 `ch:"block_date_time" json:"block_date_time"`
 	TransactionIndex uint32 `ch:"transaction_index" json:"transaction_index"`
@@ -32,12 +31,13 @@ type IntOpWithdrawalProofRow struct {
 	WithdrawalNonce *string `ch:"withdrawal_nonce" json:"withdrawal_nonce"`
 	NonceVersion *uint32 `ch:"nonce_version" json:"nonce_version"`
 	WithdrawalValue *string `ch:"withdrawal_value" json:"withdrawal_value"`
-	WithdrawalGasLimit *uint64 `ch:"withdrawal_gas_limit" json:"withdrawal_gas_limit"`
+	WithdrawalGasLimit *string `ch:"withdrawal_gas_limit" json:"withdrawal_gas_limit"`
 	WithdrawalDataSize *uint32 `ch:"withdrawal_data_size" json:"withdrawal_data_size"`
 	WithdrawalDataSelector *string `ch:"withdrawal_data_selector" json:"withdrawal_data_selector"`
+	ProofIndex *uint64 `ch:"proof_index" json:"proof_index"`
 	DisputeGameFactory *string `ch:"dispute_game_factory" json:"dispute_game_factory"`
-	DisputeGameIndex *uint64 `ch:"dispute_game_index" json:"dispute_game_index"`
-	L2OutputIndex *uint64 `ch:"l2_output_index" json:"l2_output_index"`
+	DisputeGameAddress *string `ch:"dispute_game_address" json:"dispute_game_address"`
+	L2OutputOracle *string `ch:"l2_output_oracle" json:"l2_output_oracle"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -50,7 +50,6 @@ func (r *IntOpWithdrawalProofRow) ToProto() *IntOpWithdrawalProof {
 	p := &IntOpWithdrawalProof{}
 
 	p.UpdatedDateTime = r.UpdatedDateTime
-	p.Chain = r.Chain
 	p.BlockNumber = r.BlockNumber
 	p.BlockDateTime = r.BlockDateTime
 	p.TransactionIndex = r.TransactionIndex
@@ -82,7 +81,7 @@ func (r *IntOpWithdrawalProofRow) ToProto() *IntOpWithdrawalProof {
 		p.WithdrawalValue = wrapperspb.String(*r.WithdrawalValue)
 	}
 	if r.WithdrawalGasLimit != nil {
-		p.WithdrawalGasLimit = wrapperspb.UInt64(*r.WithdrawalGasLimit)
+		p.WithdrawalGasLimit = wrapperspb.String(*r.WithdrawalGasLimit)
 	}
 	if r.WithdrawalDataSize != nil {
 		p.WithdrawalDataSize = wrapperspb.UInt32(*r.WithdrawalDataSize)
@@ -90,14 +89,17 @@ func (r *IntOpWithdrawalProofRow) ToProto() *IntOpWithdrawalProof {
 	if r.WithdrawalDataSelector != nil {
 		p.WithdrawalDataSelector = wrapperspb.String(*r.WithdrawalDataSelector)
 	}
+	if r.ProofIndex != nil {
+		p.ProofIndex = wrapperspb.UInt64(*r.ProofIndex)
+	}
 	if r.DisputeGameFactory != nil {
 		p.DisputeGameFactory = wrapperspb.String(*r.DisputeGameFactory)
 	}
-	if r.DisputeGameIndex != nil {
-		p.DisputeGameIndex = wrapperspb.UInt64(*r.DisputeGameIndex)
+	if r.DisputeGameAddress != nil {
+		p.DisputeGameAddress = wrapperspb.String(*r.DisputeGameAddress)
 	}
-	if r.L2OutputIndex != nil {
-		p.L2OutputIndex = wrapperspb.UInt64(*r.L2OutputIndex)
+	if r.L2OutputOracle != nil {
+		p.L2OutputOracle = wrapperspb.String(*r.L2OutputOracle)
 	}
 	return p
 }

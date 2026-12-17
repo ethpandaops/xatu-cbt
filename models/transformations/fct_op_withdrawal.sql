@@ -1,7 +1,7 @@
 ---
 table: fct_op_withdrawal
 type: scheduled
-schedule: "@every 10m"
+schedule: "@every 1h"
 tags:
   - execution
   - bridge
@@ -9,18 +9,25 @@ dependencies:
   - "{{transformation}}.int_op_withdrawal_proof"
   - "{{transformation}}.int_op_portal_event"
   - "{{transformation}}.fct_op_dispute_game"
+  - "{{transformation}}.dim_bridge_contract"
 ---
--- The current state of every OP Stack withdrawal seen on L1: one row per chain
--- and withdrawal hash, from every proof and the finalization, with the state of
--- the dispute game its latest proof used. A withdrawal finalized with no proof
--- in the table, such as one proven before the proofs were processed, still gets
--- a row. Each run rewrites every withdrawal, so later proofs, finalizations and
--- game resolutions are picked up.
+-- The current state of every withdrawal of the OP Stack chains in
+-- dim_bridge_contract seen on L1: one row per chain and withdrawal hash, from
+-- every proof and the finalization, with the state of the dispute game its
+-- latest proof used. A withdrawal finalized with no proof in the table, such as
+-- one proven before the proofs were processed, still gets a row. Each run
+-- rewrites every withdrawal and deletes the rows of earlier runs, so later
+-- proofs, finalizations, game resolutions and registry changes are picked up.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
+portals AS (
+    SELECT DISTINCT address, chain
+    FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+    WHERE role = 'portal' AND protocol = 'op_stack'
+),
 proofs AS (
     SELECT
-        chain,
+        pt.chain AS chain,
         withdrawal_hash,
         argMax(withdrawal_sender, (block_number, log_index)) AS withdrawal_sender,
         argMax(withdrawal_target, (block_number, log_index)) AS withdrawal_target,
@@ -36,20 +43,22 @@ proofs AS (
         max(block_number) AS last_proven_block_number,
         argMax(block_date_time, (block_number, log_index)) AS last_proven_date_time,
         argMax(transaction_hash, (block_number, log_index)) AS last_proof_transaction_hash,
-        argMax(dispute_game_factory, (block_number, log_index)) AS dispute_game_factory,
-        argMax(dispute_game_index, (block_number, log_index)) AS dispute_game_index
-    FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }} FINAL
+        -- argMax skips null values, and the latest proof may have no game.
+        argMax(tuple(dispute_game_address), (block_number, log_index)).1 AS dispute_game_address
+    FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }} AS w FINAL
+    GLOBAL INNER JOIN portals AS pt ON pt.address = w.portal
     GROUP BY chain, withdrawal_hash
 ),
 finalizations AS (
     SELECT
-        chain,
+        pt.chain AS chain,
         assumeNotNull(withdrawal_hash) AS withdrawal_hash,
         argMin(success, (block_number, log_index)) AS finalized_success,
         min(block_number) AS finalized_block_number,
         argMin(block_date_time, (block_number, log_index)) AS finalized_date_time,
         argMin(transaction_hash, (block_number, log_index)) AS finalized_transaction_hash
-    FROM {{ index .dep "{{transformation}}" "int_op_portal_event" "helpers" "from" }} FINAL
+    FROM {{ index .dep "{{transformation}}" "int_op_portal_event" "helpers" "from" }} AS e FINAL
+    GLOBAL INNER JOIN portals AS pt ON pt.address = e.portal
     WHERE event_name = 'withdrawal_finalized' AND withdrawal_hash IS NOT NULL
     GROUP BY chain, withdrawal_hash
 ),
@@ -59,7 +68,7 @@ withdrawals AS (
     SELECT chain, withdrawal_hash FROM finalizations
 ),
 games AS (
-    SELECT factory, game_index, game_address, status, move_count
+    SELECT game_address, status, move_count
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
 )
 SELECT
@@ -91,5 +100,15 @@ SELECT
 FROM withdrawals AS w
 GLOBAL LEFT JOIN proofs AS p ON p.chain = w.chain AND p.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN finalizations AS f ON f.chain = w.chain AND f.withdrawal_hash = w.withdrawal_hash
-GLOBAL LEFT JOIN games AS g ON g.factory = p.dispute_game_factory AND g.game_index = p.dispute_game_index
-SETTINGS join_use_nulls = 1
+GLOBAL LEFT JOIN games AS g ON g.game_address = p.dispute_game_address
+SETTINGS join_use_nulls = 1;
+
+DELETE FROM
+  `{{ .self.database }}`.`{{ .self.table }}{{ if .clickhouse.cluster }}{{ .clickhouse.local_suffix }}{{ end }}`
+{{ if .clickhouse.cluster }}
+  ON CLUSTER '{{ .clickhouse.cluster }}'
+{{ end }}
+WHERE updated_date_time != fromUnixTimestamp({{ .task.start }})
+{{ if .clickhouse.cluster }}
+SETTINGS lightweight_deletes_sync = 0
+{{ end }};

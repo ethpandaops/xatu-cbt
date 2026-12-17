@@ -15,8 +15,6 @@ import (
 // nullable. Scan rows with clickhouse-go's ScanStruct.
 type IntOpDisputeGameRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
-	Chain string `ch:"chain" json:"chain"`
-	SharedWith []string `ch:"shared_with" json:"shared_with"`
 	Factory string `ch:"factory" json:"factory"`
 	GameIndex uint64 `ch:"game_index" json:"game_index"`
 	GameAddress string `ch:"game_address" json:"game_address"`
@@ -41,8 +39,6 @@ func (r *IntOpDisputeGameRow) ToProto() *IntOpDisputeGame {
 	p := &IntOpDisputeGame{}
 
 	p.UpdatedDateTime = r.UpdatedDateTime
-	p.Chain = r.Chain
-	p.SharedWith = r.SharedWith
 	p.Factory = r.Factory
 	p.GameIndex = r.GameIndex
 	p.GameAddress = r.GameAddress

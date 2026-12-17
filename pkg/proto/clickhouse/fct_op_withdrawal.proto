@@ -10,7 +10,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Current state of every OP Stack withdrawal seen on L1: one row per withdrawal hash
+// Current state of every withdrawal of the OP Stack chains in dim_bridge_contract seen on L1: one row per withdrawal hash
 message FctOpWithdrawal {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -25,7 +25,7 @@ message FctOpWithdrawal {
   // ETH value in wei, from the latest decoded proof
   google.protobuf.StringValue withdrawal_value = 16;
   // Gas limit, from the latest decoded proof
-  google.protobuf.UInt64Value withdrawal_gas_limit = 17;
+  google.protobuf.StringValue withdrawal_gas_limit = 17;
   // Calldata length in bytes, from the latest decoded proof
   google.protobuf.UInt32Value withdrawal_data_size = 18;
   // Nonce version from the latest decoded proof: 1 for messages from L2ToL1MessagePasser
@@ -81,7 +81,7 @@ message ListFctOpWithdrawalRequest {
   // Filter by withdrawal_value - ETH value in wei, from the latest decoded proof (optional)
   NullableStringFilter withdrawal_value = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by withdrawal_gas_limit - Gas limit, from the latest decoded proof (optional)
-  NullableUInt64Filter withdrawal_gas_limit = 7 [(google.api.field_behavior) = OPTIONAL];
+  NullableStringFilter withdrawal_gas_limit = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by withdrawal_data_size - Calldata length in bytes, from the latest decoded proof (optional)
   NullableUInt32Filter withdrawal_data_size = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by nonce_version - Nonce version from the latest decoded proof: 1 for messages from L2ToL1MessagePasser (optional)
@@ -154,7 +154,7 @@ message GetFctOpWithdrawalResponse {
 
 // Query fct_op_withdrawal data
 service FctOpWithdrawalService {
-  // List records | Current state of every OP Stack withdrawal seen on L1: one row per withdrawal hash
+  // List records | Current state of every withdrawal of the OP Stack chains in dim_bridge_contract seen on L1: one row per withdrawal hash
   rpc List(ListFctOpWithdrawalRequest) returns (ListFctOpWithdrawalResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_op_withdrawal"

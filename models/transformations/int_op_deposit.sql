@@ -25,7 +25,7 @@ dependencies:
 -- their header columns and leave these null.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 SELECT
-    updated_date_time, chain, block_number, block_date_time, transaction_index, transaction_hash, log_index,
+    updated_date_time, block_number, block_date_time, transaction_index, transaction_hash, log_index,
     portal, from_address, to_address, version,
     if(packed, reinterpretAsUInt256(reverse(unhex(substring(data, 131, 64)))), NULL) AS mint,
     if(packed, reinterpretAsUInt256(reverse(unhex(substring(data, 195, 64)))), NULL) AS value,
@@ -35,7 +35,6 @@ SELECT
 FROM (
     SELECT
         fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
-        chain,
         block_number,
         block_date_time,
         transaction_index,

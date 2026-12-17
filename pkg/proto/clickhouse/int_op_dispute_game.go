@@ -84,68 +84,6 @@ func BuildListIntOpDisputeGameQuery(req *ListIntOpDisputeGameRequest, options ..
 		}
 	}
 
-	// Add filter for column: chain
-	if req.Chain != nil {
-		switch filter := req.Chain.Filter.(type) {
-		case *StringFilter_Eq:
-			qb.AddCondition("chain", "=", filter.Eq)
-		case *StringFilter_Ne:
-			qb.AddCondition("chain", "!=", filter.Ne)
-		case *StringFilter_Contains:
-			qb.AddLikeCondition("chain", "%" + filter.Contains + "%")
-		case *StringFilter_StartsWith:
-			qb.AddLikeCondition("chain", filter.StartsWith + "%")
-		case *StringFilter_EndsWith:
-			qb.AddLikeCondition("chain", "%" + filter.EndsWith)
-		case *StringFilter_Like:
-			qb.AddLikeCondition("chain", filter.Like)
-		case *StringFilter_NotLike:
-			qb.AddNotLikeCondition("chain", filter.NotLike)
-		case *StringFilter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("chain", StringSliceToInterface(filter.In.Values))
-			}
-		case *StringFilter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("chain", StringSliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
-	// Add filter for column: shared_with
-	if req.SharedWith != nil {
-		switch filter := req.SharedWith.Filter.(type) {
-		case *ArrayStringFilter_Has:
-			qb.AddArrayHasCondition("shared_with", filter.Has)
-		case *ArrayStringFilter_HasAll:
-			if len(filter.HasAll.Values) > 0 {
-				qb.AddArrayHasAllCondition("shared_with", StringSliceToInterface(filter.HasAll.Values))
-			}
-		case *ArrayStringFilter_HasAny:
-			if len(filter.HasAny.Values) > 0 {
-				qb.AddArrayHasAnyCondition("shared_with", StringSliceToInterface(filter.HasAny.Values))
-			}
-		case *ArrayStringFilter_LengthEq:
-			qb.AddArrayLengthCondition("shared_with", "=", filter.LengthEq)
-		case *ArrayStringFilter_LengthGt:
-			qb.AddArrayLengthCondition("shared_with", ">", filter.LengthGt)
-		case *ArrayStringFilter_LengthGte:
-			qb.AddArrayLengthCondition("shared_with", ">=", filter.LengthGte)
-		case *ArrayStringFilter_LengthLt:
-			qb.AddArrayLengthCondition("shared_with", "<", filter.LengthLt)
-		case *ArrayStringFilter_LengthLte:
-			qb.AddArrayLengthCondition("shared_with", "<=", filter.LengthLte)
-		case *ArrayStringFilter_IsEmpty:
-			qb.AddArrayIsEmptyCondition("shared_with")
-		case *ArrayStringFilter_IsNotEmpty:
-			qb.AddArrayIsNotEmptyCondition("shared_with")
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Add filter for column: game_index
 	if req.GameIndex != nil {
 		switch filter := req.GameIndex.Filter.(type) {
@@ -521,7 +459,7 @@ func BuildListIntOpDisputeGameQuery(req *ListIntOpDisputeGameRequest, options ..
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "chain", "shared_with", "factory", "game_index", "game_address", "game_type", "root_claim", "l2_sequence_number", "creator", "bond", "block_number", "block_date_time", "transaction_hash", "log_index"}
+		validFields := []string{"updated_date_time", "factory", "game_index", "game_address", "game_type", "root_claim", "l2_sequence_number", "creator", "bond", "block_number", "block_date_time", "transaction_hash", "log_index"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -529,11 +467,11 @@ func BuildListIntOpDisputeGameQuery(req *ListIntOpDisputeGameRequest, options ..
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.factory" + ", _t.game_index"
+		orderByClause = " ORDER BY _t.factory" + ", _t.block_number" + ", _t.log_index"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "shared_with", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
 
 	return BuildParameterizedQuery("int_op_dispute_game", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -550,10 +488,10 @@ func BuildGetIntOpDisputeGameQuery(req *GetIntOpDisputeGameRequest, options ...Q
 	qb.AddCondition("factory", "=", req.Factory)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.factory, _t.game_index"
+	orderByClause := " ORDER BY _t.factory, _t.block_number, _t.log_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "chain", "shared_with", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_op_dispute_game", columns, qb, orderByClause, 1, 0, options...)

@@ -4,18 +4,18 @@ dataset: op_stack_bridge
 assertions:
     # Counted on the raw logs of the three L1StandardBridges for blocks
     # 26,628,000 to 26,645,000, by event signature.
-    - name: Transfer counts per chain, direction and asset match the raw logs
+    - name: Transfer counts per bridge, direction and asset match the raw logs
       sql: |
         SELECT
-          countIf(chain = 'op_mainnet' AND direction = 'deposit' AND token_address IS NULL) AS op_eth_deposits,
-          countIf(chain = 'op_mainnet' AND direction = 'deposit' AND token_address IS NOT NULL) AS op_token_deposits,
-          countIf(chain = 'op_mainnet' AND direction = 'withdrawal') AS op_withdrawals,
-          countIf(chain = 'unichain' AND direction = 'deposit' AND token_address IS NULL) AS unichain_eth_deposits,
-          countIf(chain = 'unichain' AND direction = 'deposit' AND token_address IS NOT NULL) AS unichain_token_deposits,
-          countIf(chain = 'base' AND direction = 'deposit' AND token_address IS NULL) AS base_eth_deposits,
-          countIf(chain = 'base' AND direction = 'deposit' AND token_address IS NOT NULL) AS base_token_deposits,
-          countIf(chain = 'base' AND direction = 'withdrawal' AND token_address IS NULL) AS base_eth_withdrawals,
-          countIf(chain = 'base' AND direction = 'withdrawal' AND token_address IS NOT NULL) AS base_token_withdrawals
+          countIf(bridge = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1' AND direction = 'deposit' AND token_address IS NULL) AS op_eth_deposits,
+          countIf(bridge = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1' AND direction = 'deposit' AND token_address IS NOT NULL) AS op_token_deposits,
+          countIf(bridge = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1' AND direction = 'withdrawal') AS op_withdrawals,
+          countIf(bridge = '0x81014f44b0a345033bb2b3b21c7a1a308b35feea' AND direction = 'deposit' AND token_address IS NULL) AS unichain_eth_deposits,
+          countIf(bridge = '0x81014f44b0a345033bb2b3b21c7a1a308b35feea' AND direction = 'deposit' AND token_address IS NOT NULL) AS unichain_token_deposits,
+          countIf(bridge = '0x3154cf16ccdb4c6d922629664174b904d80f2c35' AND direction = 'deposit' AND token_address IS NULL) AS base_eth_deposits,
+          countIf(bridge = '0x3154cf16ccdb4c6d922629664174b904d80f2c35' AND direction = 'deposit' AND token_address IS NOT NULL) AS base_token_deposits,
+          countIf(bridge = '0x3154cf16ccdb4c6d922629664174b904d80f2c35' AND direction = 'withdrawal' AND token_address IS NULL) AS base_eth_withdrawals,
+          countIf(bridge = '0x3154cf16ccdb4c6d922629664174b904d80f2c35' AND direction = 'withdrawal' AND token_address IS NOT NULL) AS base_token_withdrawals
         FROM int_op_standard_bridge_transfer FINAL
         WHERE block_number BETWEEN 26628000 AND 26645000
       assertions:

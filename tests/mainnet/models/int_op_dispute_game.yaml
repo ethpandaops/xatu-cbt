@@ -27,8 +27,7 @@ assertions:
           countIf(game_index = 39 AND game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d' AND l2_sequence_number = 1796040001) AS game_39,
           countIf(game_index = 0 AND game_address = '0xdd352fe84c825ce4e255273ee3903c506099af6d') AS game_0,
           max(game_index) + 1 = COUNT(*) AS contiguous,
-          countIf(game_type != 9) AS other_types,
-          countIf(chain != 'op_mainnet' OR NOT has(shared_with, 'unichain')) AS wrong_chain
+          countIf(game_type != 9) AS other_types
         FROM int_op_dispute_game FINAL
         WHERE factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536'
       assertions:
@@ -37,7 +36,6 @@ assertions:
         - {type: equals, column: game_0, value: 1}
         - {type: equals, column: contiguous, value: 1}
         - {type: equals, column: other_types, value: 0}
-        - {type: equals, column: wrong_chain, value: 0}
     - name: Every game has its creator, bond and extra data from the factory call
       sql: |
         SELECT COUNT(*) AS bad_rows FROM int_op_dispute_game FINAL
