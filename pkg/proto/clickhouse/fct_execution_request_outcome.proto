@@ -62,8 +62,8 @@ message FctExecutionRequestOutcome {
 
 // Request for listing fct_execution_request_outcome records
 message ListFctExecutionRequestOutcomeRequest {
-  // Filter by slot_start_date_time - Wall clock time when the slot started (PRIMARY KEY - required)
-  UInt32Filter slot_start_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+  // Filter by slot_start_date_time - Wall clock time when the slot started (PRIMARY KEY - required unless using alternatives: validator_index)
+  UInt32Filter slot_start_date_time = 1 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.required_group) = "primary_key"];
 
   // Filter by request_type - One of deposit (EIP-6110, including top-ups), exit_request or withdrawal_request (EIP-7002, amount 0 or more), switch_to_compounding or consolidation (EIP-7251, source and target the same or different). Applied ones match the fct_validator_event event types of the same name (consolidation_source for consolidations) (ORDER BY column 2 - optional)
   StringFilter request_type = 2 [(google.api.field_behavior) = OPTIONAL];
@@ -89,8 +89,8 @@ message ListFctExecutionRequestOutcomeRequest {
   NullableStringFilter source_address = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by validator_pubkey - Pubkey the request names: the deposit pubkey, the validator to exit or withdraw from, or the consolidation source (optional)
   StringFilter validator_pubkey = 12 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by validator_index - Index of the validator with that pubkey. NULL when no validator has it (optional)
-  NullableUInt32Filter validator_index = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by validator_index - Index of the validator with that pubkey. NULL when no validator has it (PROJECTION: p_by_validator_index - alternative to slot_start_date_time)
+  NullableUInt32Filter validator_index = 13 [(google.api.field_behavior) = OPTIONAL, (clickhouse.v1.projection_name) = "p_by_validator_index", (clickhouse.v1.projection_alternative_for) = "slot_start_date_time", (clickhouse.v1.required_group) = "primary_key"];
   // Filter by target_pubkey - Consolidation target pubkey. NULL for other types (optional)
   NullableStringFilter target_pubkey = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by target_validator_index - Index of the consolidation target. NULL for other types or when no validator has the target pubkey (optional)
