@@ -5,7 +5,7 @@ on:
     paths:
       - 'models/transformations/fct_op_*.sql'
       - 'models/transformations/dim_bridge_contract.sql'
-      - 'migrations/228_bridge_op_stack.up.sql'
+      - 'migrations/229_bridge_op_stack.up.sql'
       - 'scripts/test-op-stack-registry-guard.py'
       - '.github/workflows/op-stack-registry-guard.yaml'
   workflow_dispatch:
