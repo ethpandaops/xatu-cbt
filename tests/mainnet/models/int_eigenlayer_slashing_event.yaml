@@ -1,0 +1,37 @@
+model: int_eigenlayer_slashing_event
+network: mainnet
+extra_models: [int_eigenlayer_staker_event, fct_eigenlayer_daily]
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_slashing_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/eigenlayer_slashing_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    # Blocks 24,995,000 to 24,995,999 hold seven slashings, each of one strategy.
+    - name: Slashing event counts match the fixture's logs
+      sql: |
+        SELECT
+            countIf(event_name = 'operator_slashed' AND strategy != '' AND wad_slashed > 0 AND avs != '' AND operator_set_id IS NOT NULL) AS slashed,
+            countIf(event_name = 'operator_shares_slashed' AND shares > 0) AS shares_slashed,
+            countIf(event_name = 'burn_or_redistributable_shares_increased' AND slash_id IS NOT NULL) AS marked,
+            countIf(event_name = 'burn_or_redistributable_shares_decreased' AND slash_id IS NOT NULL) AS cleared
+        FROM int_eigenlayer_slashing_event FINAL
+      assertions:
+        - {type: equals, column: slashed, value: 7}
+        - {type: equals, column: shares_slashed, value: 7}
+        - {type: equals, column: marked, value: 7}
+        - {type: equals, column: cleared, value: 7}
+    - name: Operator share decreases from slashing have no staker
+      sql: |
+        SELECT countIf(staker = '') AS from_slashing, count() AS total
+        FROM int_eigenlayer_staker_event FINAL
+        WHERE event_name = 'operator_shares_decreased'
+      assertions:
+        - {type: equals, column: from_slashing, value: 7}
+        - {type: equals, column: total, value: 17}
+    - name: The day's slashings reach the daily table
+      sql: SELECT sum(slashing_count) AS s FROM fct_eigenlayer_daily FINAL
+      assertions:
+        - {type: equals, column: s, value: 7}

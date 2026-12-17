@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// EigenLayer operators with their registration, current metadata, AVS and operator set registrations, delegated stakers, restaked validators and slashings
+message DimEigenlayerOperator {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The operator address, lowercase 0x-prefixed
+  string operator = 12;
+  // Execution block number the operator first registered in
+  uint64 registered_block_number = 13;
+  // Timestamp of the block the operator first registered in
+  uint32 registered_date_time = 14;
+  // The current delegation approver of the operator, lowercase 0x-prefixed, 0x0000000000000000000000000000000000000000 when anyone may delegate
+  string delegation_approver = 15;
+  // The latest metadata URI of the operator, empty when never set
+  string metadata_uri = 16;
+  // AVSs the operator is currently registered with in the AVSDirectory
+  uint32 avs_count = 17;
+  // Operator sets the operator is currently a member of in the AllocationManager
+  uint32 operator_set_count = 18;
+  // Stakers currently delegated to the operator, not counting the operator itself
+  uint32 delegated_staker_count = 19;
+  // Restaked beacon chain validators whose pod owner is currently delegated to the operator
+  uint32 restaked_validator_count = 20;
+  // OperatorSlashed events for the operator
+  uint32 slashing_count = 21;
+  // Timestamp of the block of the latest slashing of the operator, null when never slashed
+  google.protobuf.UInt32Value last_slashed_date_time = 22;
+}
+
+// Request for listing dim_eigenlayer_operator records
+message ListDimEigenlayerOperatorRequest {
+  // Filter by operator - The operator address, lowercase 0x-prefixed (PRIMARY KEY - required)
+  StringFilter operator = 1;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2;
+  // Filter by registered_block_number - Execution block number the operator first registered in (optional)
+  UInt64Filter registered_block_number = 3;
+  // Filter by registered_date_time - Timestamp of the block the operator first registered in (optional)
+  UInt32Filter registered_date_time = 4;
+  // Filter by delegation_approver - The current delegation approver of the operator, lowercase 0x-prefixed, 0x0000000000000000000000000000000000000000 when anyone may delegate (optional)
+  StringFilter delegation_approver = 5;
+  // Filter by metadata_uri - The latest metadata URI of the operator, empty when never set (optional)
+  StringFilter metadata_uri = 6;
+  // Filter by avs_count - AVSs the operator is currently registered with in the AVSDirectory (optional)
+  UInt32Filter avs_count = 7;
+  // Filter by operator_set_count - Operator sets the operator is currently a member of in the AllocationManager (optional)
+  UInt32Filter operator_set_count = 8;
+  // Filter by delegated_staker_count - Stakers currently delegated to the operator, not counting the operator itself (optional)
+  UInt32Filter delegated_staker_count = 9;
+  // Filter by restaked_validator_count - Restaked beacon chain validators whose pod owner is currently delegated to the operator (optional)
+  UInt32Filter restaked_validator_count = 10;
+  // Filter by slashing_count - OperatorSlashed events for the operator (optional)
+  UInt32Filter slashing_count = 11;
+  // Filter by last_slashed_date_time - Timestamp of the block of the latest slashing of the operator, null when never slashed (optional)
+  NullableUInt32Filter last_slashed_date_time = 12;
+
+  // The maximum number of dim_eigenlayer_operator to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListDimEigenlayerOperator` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing dim_eigenlayer_operator records
+message ListDimEigenlayerOperatorResponse {
+  // The list of dim_eigenlayer_operator.
+  repeated DimEigenlayerOperator dim_eigenlayer_operator = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single dim_eigenlayer_operator record by primary key
+message GetDimEigenlayerOperatorRequest {
+  // The operator address, lowercase 0x-prefixed
+  string operator = 1; // Primary key (required)
+}
+
+// Response for getting a single dim_eigenlayer_operator record
+message GetDimEigenlayerOperatorResponse {
+  DimEigenlayerOperator item = 1;
+}
+
+// Query dim_eigenlayer_operator data
+service DimEigenlayerOperatorService {
+  // List records | EigenLayer operators with their registration, current metadata, AVS and operator set registrations, delegated stakers, restaked validators and slashings
+  rpc List(ListDimEigenlayerOperatorRequest) returns (ListDimEigenlayerOperatorResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetDimEigenlayerOperatorRequest) returns (GetDimEigenlayerOperatorResponse);
+}
