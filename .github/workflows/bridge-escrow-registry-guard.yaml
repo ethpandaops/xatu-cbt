@@ -7,7 +7,7 @@ on:
       - 'models/transformations/int_bridge_contract_change.sql'
       - 'models/transformations/int_bridge_contract_implementation.sql'
       - 'models/transformations/dim_bridge_contract.sql'
-      - 'migrations/228_bridge_op_stack.up.sql'
+      - 'migrations/229_bridge_op_stack.up.sql'
       - 'scripts/test-bridge-escrow-registry-guard.py'
       - 'scripts/test-bridge-contract-change.py'
       - 'scripts/test-bridge-escrow-balance.py'
