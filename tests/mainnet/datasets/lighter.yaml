@@ -1,24 +1,23 @@
-# Mainnet logs, traces and storage diffs of the Lighter contracts, from three
-# windows shared by the Lighter tests, with the blocks of those windows:
-#   23,000,580 to 23,001,159  USDC-only deposits and withdrawals (no traces in this window)
-#   26,471,920 to 26,471,960  a contract upgrade that sets a new desert verifier, then a
-#                             state root replacement checked by a one-time verifier
-#   26,601,800 to 26,603,160  ETH and token deposits and withdrawals, and the upgrade at
-#                             26,603,141 that swaps the batch verifier implementation
-# The logs also hold every RegisterAssetConfig event up to block 26,603,160, which the
-# deposit and withdrawal models read to price assets. The files are built from Xatu's public
-# parquet exports and live on the test-fixtures/lighter branch until they move to data.ethpandaops.io.
-# Lighter has never reverted a batch, entered desert mode or paused, so the windows hold none.
+# Mainnet logs, traces and storage diffs of the Lighter contracts in blocks 23,939,500 to
+# 23,942,599, with every block of that window. The window fits one default interval and holds:
+#   the last USDC-only Deposit and WithdrawPending events, to block 23,939,551
+#   the upgrade at 23,939,552 that registered ETH and USDC as assets and introduced the
+#     asset-indexed events, a new desert verifier and a one-time state root verifier
+#   the state root replacement at 23,942,342, checked by that one-time verifier
+#   an upgrade announced at 23,942,482 that replaced the batch verifier implementation at 23,942,532
+# The files are built from Xatu's public parquet exports and live on the test-fixtures/lighter
+# branch until they move to data.ethpandaops.io.
+# Lighter has never reverted a batch, entered desert mode or paused, so the window holds none.
 external_data:
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_logs.parquet
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_logs.parquet
         network_column: meta_network_name
     canonical_execution_traces:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_traces.parquet
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_traces.parquet
         network_column: meta_network_name
     canonical_execution_storage_diffs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_storage_diffs.parquet
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_storage_diffs.parquet
         network_column: meta_network_name
     canonical_execution_block:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/99298b546db48cce9580df8fc4108361ba6ccc86/lighter_canonical_execution_block.parquet
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/e22d01d6a706d722c57263c2d332560394b29e3b/lighter_canonical_execution_block.parquet
         network_column: meta_network_name

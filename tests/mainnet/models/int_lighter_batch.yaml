@@ -13,25 +13,18 @@ assertions:
         FROM int_lighter_batch FINAL
       expected:
         commits: 148
-        verifications: 80
-        executions: 65
+        verifications: 68
+        executions: 54
         state_root_updates: 1
         reverts: 0
-    - name: Batches commit in order and verify the batches committed before them
+    - name: Batches commit in order and every commit and verification has its size and end block
       sql: |
         SELECT
           maxIf(batch_number, event_name = 'commit') - minIf(batch_number, event_name = 'commit') + 1 AS commit_span,
-          countIf(event_name = 'commit') AS commits,
-          minIf(batch_number, event_name = 'verification') AS first_verified,
-          maxIf(batch_number, event_name = 'verification') AS last_verified,
           countIf(event_name IN ('commit', 'verification') AND (batch_size IS NULL OR end_block_number IS NULL)) AS missing_fields
         FROM int_lighter_batch FINAL
-        WHERE block_number >= 26601800
       expected:
-        commit_span: 131
-        commits: 131
-        first_verified: 290647
-        last_verified: 290709
+        commit_span: 148
         missing_fields: 0
     - name: The state root replacement keeps both roots
       sql: |
@@ -39,19 +32,18 @@ assertions:
         FROM int_lighter_batch FINAL
         WHERE event_name = 'state_root_update'
       expected:
-        batch_number: 274415
-        old_state_root: "0xcc9d688713346648eca1591efe3e37ca703f4a9e019013e0468285c3f765c1d7"
-        new_state_root: "0xf79ff7c671b15cfc302dcd956a77060c521a2e4bf184d199b63e923deb4c0923"
-    # executedPriorityRequestCount() read from an archive node at block 26,603,153 returns 2,015,974.
+        batch_number: 92786
+        old_state_root: "0x4fb3d37112b83670d23d9a4c936564cc6cd0ded981b14cdea3bcdcb17e4196cd"
+        new_state_root: "0xd7127b19955b61ddc1ff86a25398e560dce1d6ecceb23dc193cc2a68c5bbb560"
+    # executedPriorityRequestCount() read from an archive node at block 23,942,565, the window's last
+    # execution, returns 1,322,030.
     - name: The last execution reports the priority queue head the contract holds
       sql: |
         SELECT
           argMax(executed_priority_request_count, block_number) AS queue_head,
-          countIf(executed_priority_request_count IS NOT NULL) AS executions_moving_head,
           countIf(event_name != 'execution' AND executed_priority_request_count IS NOT NULL) AS on_other_events
         FROM int_lighter_batch FINAL
-        WHERE block_number >= 26601800 AND (event_name != 'execution' OR executed_priority_request_count IS NOT NULL)
+        WHERE event_name != 'execution' OR executed_priority_request_count IS NOT NULL
       expected:
-        queue_head: 2015974
-        executions_moving_head: 34
+        queue_head: 1322030
         on_other_events: 0

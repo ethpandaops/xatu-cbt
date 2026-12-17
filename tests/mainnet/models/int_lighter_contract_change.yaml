@@ -2,11 +2,11 @@ model: int_lighter_contract_change
 network: mainnet
 dataset: lighter
 assertions:
-    # Expected rows come from the upgrade parameters the gatekeeper passed the rollup (additional
-    # contract, desert verifier, state root verifier), the state root verifier cleared after its
-    # one use, and the gatekeeper's NoticePeriodStart and NoticePeriodChange events: the upgrade
-    # at 26,603,141 was announced with no notice after the notice period was cut to 0.
-    - name: Both upgrades' verifier swaps, the one-time state root verifier and the upgrade schedule are recorded
+    # Expected rows come from the upgrade parameters the gatekeeper passed the rollup at 23,939,552
+    # (additional contract, desert verifier, state root verifier), the state root verifier cleared
+    # after its one use, and the gatekeeper's NoticePeriodStart and NoticePeriodChange events: the
+    # notice period was cut to 0 before each upgrade and restored to three weeks with it.
+    - name: The upgrade's verifier swaps, the one-time state root verifier and the upgrade schedule are recorded
       sql: |
         SELECT
           count() AS changes,
@@ -14,4 +14,4 @@ assertions:
         FROM int_lighter_contract_change FINAL
       expected:
         changes: 9
-        summary: "26471926 rollup desert_verifier 0x975210588389526a3a1def1628e7a4d7abdfd121 0xec6b495b02f506fd3027e9235465f3d163c06fdc, 26471926 rollup state_root_verifier 0x0000000000000000000000000000000000000000 0x54ceaef9cd1e5c87827165d39c77e62bbfcca1c3, 26471926 upgrade_gatekeeper notice_period  1814400, 26471953 rollup state_root_verifier 0x54ceaef9cd1e5c87827165d39c77e62bbfcca1c3 0x0000000000000000000000000000000000000000, 26603046 upgrade_gatekeeper upgrade_announced  0x0000000000000000000000000000000000000000,0xc3c3fcb808df22f817261d1f1e60250e0bf79b6c,0xabe5f0ea56cb91a7f6e18fe6905520c7935c250a,0x0000000000000000000000000000000000000000 version 82 notice 0s, 26603085 upgrade_gatekeeper notice_period  0, 26603141 rollup additional 0xa40ecafe53abae5c62014f60819d6f907e58dfe6 0xea569bd8139089f476b6eb4a78132091b46f4bae, 26603141 rollup desert_verifier 0xec6b495b02f506fd3027e9235465f3d163c06fdc 0x8f9e35d7d6daee0b0abfe3d3a384f8db3071f68c, 26603141 upgrade_gatekeeper notice_period  1814400"
+        summary: "23939548 upgrade_gatekeeper notice_period  0, 23939552 rollup additional 0xf255fc8738a5c6ee6e869a5b182a9cd4f99a2ed6 0x9307350af47b0c0e7f8ca5ed2d57993af3a6df1d, 23939552 rollup desert_verifier 0x9bc70c62823babfed57698d458833da55d0c88a4 0xd4460475f00307845082d3a146f36661354fbc67, 23939552 rollup state_root_verifier 0x0000000000000000000000000000000000000000 0x33d918d588616c4126d0dc7710e0af3f145c4c9c, 23939552 upgrade_gatekeeper notice_period  1814400, 23942342 rollup state_root_verifier 0x33d918d588616c4126d0dc7710e0af3f145c4c9c 0x0000000000000000000000000000000000000000, 23942482 upgrade_gatekeeper upgrade_announced  0x0000000000000000000000000000000000000000,0x7ddad28962571f77fe5e9cb2fe74a896300eeed4,0x0000000000000000000000000000000000000000 version 34 notice 0s, 23942519 upgrade_gatekeeper notice_period  0, 23942532 upgrade_gatekeeper notice_period  1814400"

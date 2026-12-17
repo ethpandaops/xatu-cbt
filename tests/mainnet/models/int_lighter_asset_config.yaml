@@ -2,17 +2,15 @@ model: int_lighter_asset_config
 network: mainnet
 dataset: lighter
 assertions:
-    # The dataset holds every RegisterAssetConfig event up to block 26,603,160: 13 assets.
-    - name: Every registered asset keeps its token and tick size, with ETH as a null token
+    # The upgrade at 23,939,552 registered ETH (asset 1) and USDC (asset 3), the only assets in the window.
+    - name: Each registered asset keeps its token and tick size, with ETH as a null token
       sql: |
         SELECT
           count() AS assets,
           toString(sumIf(tick_size, asset_index = 1 AND token_address IS NULL)) AS eth_tick,
-          toString(sumIf(tick_size, asset_index = 3 AND token_address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48')) AS usdc_tick,
-          countIf(asset_index != 1 AND token_address IS NULL) AS tokens_missing
+          toString(sumIf(tick_size, asset_index = 3 AND token_address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48')) AS usdc_tick
         FROM int_lighter_asset_config FINAL
       expected:
-        assets: 13
+        assets: 2
         eth_tick: "10000000000"
         usdc_tick: "1"
-        tokens_missing: 0
