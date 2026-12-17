@@ -8,42 +8,49 @@ import (
 )
 
 // BuildListFctLayerzeroPacketInboundQuery constructs a parameterized SQL query from a ListFctLayerzeroPacketInboundRequest
+//
+// Available projections:
+//   - p_by_first_verified_date_time (primary key: first_verified_date_time)
+//
+// Use WithProjection() option to select a specific projection.
 func BuildListFctLayerzeroPacketInboundQuery(req *ListFctLayerzeroPacketInboundRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.Receiver == nil {
-		return SQLQuery{}, fmt.Errorf("primary key field receiver is required")
+	if req.FirstVerifiedDateTime == nil && req.Receiver == nil {
+		return SQLQuery{}, fmt.Errorf("at least one primary key field is required: first_verified_date_time, receiver")
 	}
 
 	// Build query using QueryBuilder
 	qb := NewQueryBuilder()
 
 	// Add primary key filter
-	switch filter := req.Receiver.Filter.(type) {
-	case *StringFilter_Eq:
-		qb.AddCondition("receiver", "=", filter.Eq)
-	case *StringFilter_Ne:
-		qb.AddCondition("receiver", "!=", filter.Ne)
-	case *StringFilter_Contains:
-		qb.AddLikeCondition("receiver", "%" + filter.Contains + "%")
-	case *StringFilter_StartsWith:
-		qb.AddLikeCondition("receiver", filter.StartsWith + "%")
-	case *StringFilter_EndsWith:
-		qb.AddLikeCondition("receiver", "%" + filter.EndsWith)
-	case *StringFilter_Like:
-		qb.AddLikeCondition("receiver", filter.Like)
-	case *StringFilter_NotLike:
-		qb.AddNotLikeCondition("receiver", filter.NotLike)
-	case *StringFilter_In:
-		if len(filter.In.Values) > 0 {
-			qb.AddInCondition("receiver", StringSliceToInterface(filter.In.Values))
+	if req.Receiver != nil {
+		switch filter := req.Receiver.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("receiver", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("receiver", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("receiver", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("receiver", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("receiver", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("receiver", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("receiver", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("receiver", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("receiver", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
 		}
-	case *StringFilter_NotIn:
-		if len(filter.NotIn.Values) > 0 {
-			qb.AddNotInCondition("receiver", StringSliceToInterface(filter.NotIn.Values))
-		}
-	default:
-		// Unsupported filter type
 	}
 
 	// Add filter for column: updated_date_time

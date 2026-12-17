@@ -170,6 +170,9 @@ CREATE TABLE fct_layerzero_packet_inbound_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) ORDER BY (receiver, src_eid, sender, nonce)
+SETTINGS
+    deduplicate_merge_projection_mode = 'rebuild',
+    allow_nullable_key = 1
 COMMENT 'The current state of every LayerZero packet sent to Ethereum: DVN verifications, commit, execution attempts and delivery';
 
 CREATE TABLE fct_layerzero_packet_inbound ON CLUSTER '{cluster}' AS fct_layerzero_packet_inbound_local ENGINE = Distributed(
@@ -177,6 +180,13 @@ CREATE TABLE fct_layerzero_packet_inbound ON CLUSTER '{cluster}' AS fct_layerzer
     currentDatabase(),
     fct_layerzero_packet_inbound_local,
     cityHash64(receiver, src_eid, sender, nonce)
+);
+
+ALTER TABLE fct_layerzero_packet_inbound_local ON CLUSTER '{cluster}'
+ADD PROJECTION p_by_first_verified_date_time
+(
+    SELECT *
+    ORDER BY (`first_verified_date_time`)
 );
 
 CREATE TABLE int_layerzero_config_change_local ON CLUSTER '{cluster}' (
