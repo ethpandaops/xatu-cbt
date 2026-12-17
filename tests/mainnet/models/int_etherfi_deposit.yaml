@@ -1,0 +1,49 @@
+model: int_etherfi_deposit
+network: mainnet
+# Blocks 25496000-25544999, one interval, around the EtherFiRedemptionManager and WithdrawRequestNFT
+# upgrades at block 25533308 so both event versions of each appear. Every log of the LiquidityPool,
+# WithdrawRequestNFT, PriorityWithdrawalQueue, EtherFiRedemptionManager and EtherFiAdmin, plus up to
+# 40 logs per matching topic0 from other contracts that must be ignored. Blocks are those the logs
+# and traces reference.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    # Golden values from mainnet Xatu: 118 Deposit logs on the LiquidityPool, 36 of them minted in a
+    # rebase transaction (with Rebase), which are not deposits.
+    - name: Deposits match the chain, without the mints in rebase transactions
+      sql: |
+        SELECT
+          count() AS n,
+          sum(amount_wei) = toUInt256('7129960899556771239034') AS amount_matches,
+          countIf(source NOT IN ('undefined', 'eeth', 'ether_fan', 'delegated_staking')) AS bad_sources
+        FROM int_etherfi_deposit FINAL
+      assertions:
+        - type: equals
+          column: n
+          value: 82
+        - type: equals
+          column: amount_matches
+          value: 1
+        - type: equals
+          column: bad_sources
+          value: 0
+    - name: A known deposit decodes depositor, amount, source, referral and block time
+      sql: |
+        SELECT count() AS n
+        FROM int_etherfi_deposit FINAL
+        WHERE event_block_number = 25496335
+          AND log_index = 648
+          AND account = '0xf0bb20865277abd641a307ece5ee04e79073416c'
+          AND amount_wei = toUInt256('15360000010000000000')
+          AND source = 'eeth'
+          AND referral = '0x0000000000000000000000000000000000000000'
+          AND event_date_time = toDateTime('2026-07-09 16:51:35')
+      assertions:
+        - type: equals
+          column: n
+          value: 1
