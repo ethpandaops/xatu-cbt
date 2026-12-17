@@ -8,10 +8,11 @@ tags:
 dependencies:
   - "{{transformation}}.fct_staking_protocol_rate_update"
 ---
--- Each protocol has a row for every day from its first rate update to today, with the latest rate at the
--- end of the day, the last log when several share a block. APR over n days compares the update in effect at
--- the end of the day with the one in effect n days earlier, annualised over the time between those updates,
--- so a late or missed update does not dip and spike it.
+-- Each protocol has a row for every day from its first rate update to the day of the latest update of any
+-- protocol, so the rows stop where the sources do without cutting off a protocol that has not reported yet that
+-- day. A row holds the latest rate at the end of the day, the last log when several share a block. APR over n
+-- days compares the update in effect at the end of the day with the one in effect n days earlier, annualised
+-- over the time between those updates, so a late or missed update does not dip and spike it.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 updates AS (
@@ -26,8 +27,12 @@ updates AS (
     GROUP BY protocol, token, event_date_time
 ),
 days AS (
-    SELECT protocol, token, toDate(arrayJoin(range(toUInt32(toDate(first_update)), toUInt32(today()) + 1))) AS day
-    FROM (SELECT protocol, token, min(event_date_time) AS first_update FROM updates GROUP BY protocol, token)
+    SELECT protocol, token, toDate(arrayJoin(range(toUInt32(toDate(first_update)), toUInt32(last_day) + 1))) AS day
+    FROM (
+        SELECT protocol, token, min(event_date_time) AS first_update, toDate((SELECT max(event_date_time) FROM updates)) AS last_day
+        FROM updates
+        GROUP BY protocol, token
+    )
 ),
 day_end AS (
     SELECT

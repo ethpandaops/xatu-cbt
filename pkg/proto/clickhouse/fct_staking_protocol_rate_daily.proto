@@ -9,7 +9,7 @@ import "google/api/field_behavior.proto";
 import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// Staking protocol exchange rates per day, from each protocol's first rate update to today, with 7 and 30 day APR
+// Staking protocol exchange rates per day, from each protocol's first rate update to the latest rate update of any protocol, with 7 and 30 day APR
 
 message FctStakingProtocolRateDaily {
   // Timestamp when the record was last updated

@@ -64,3 +64,9 @@ assertions:
         - {type: equals, column: p90, value: 93480}
         - {type: equals, column: p50_30d, value: 89316}
         - {type: equals, column: earlier, value: 0}
+    # The fixture's last proof and finalization are on 16 Dec, so open
+    # withdrawals stop there instead of running to today.
+    - name: Open withdrawals stop at the last day the fixture reaches
+      sql: SELECT max(day_start_date) = '2026-12-16' AS ok FROM fct_bridge_withdrawal_daily FINAL
+      assertions:
+        - {type: equals, column: ok, value: 1}
