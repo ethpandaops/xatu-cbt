@@ -1,0 +1,53 @@
+model: fct_layerzero_packet_daily
+network: mainnet
+dataset: layerzero
+assertions:
+    # The window falls on 16 Dec 2026. Three delivered packets were verified
+    # before it, so 1,708 of the 1,711 deliveries have a verification time.
+    - name: Daily counts add up to the window's packets
+      sql: |
+        SELECT
+          COUNT(DISTINCT day_start_date) AS days,
+          sum(verified_count) AS verified,
+          sum(committed_count) AS committed,
+          sum(delivered_count) AS delivered,
+          sum(failed_attempt_count) AS failed_attempts,
+          sum(lz_receive_alert_count) AS alerts
+        FROM fct_layerzero_packet_daily FINAL
+      assertions:
+        - type: equals
+          column: days
+          value: 1
+        - type: equals
+          column: verified
+          value: 1709
+        - type: equals
+          column: committed
+          value: 1710
+        - type: equals
+          column: delivered
+          value: 1711
+        - type: equals
+          column: failed_attempts
+          value: 23
+        - type: equals
+          column: alerts
+          value: 9
+    - name: Median seconds from verification to delivery per source chain
+      sql: |
+        SELECT
+          anyIf(p50_verification_to_delivery_seconds, src_eid = 30111) AS optimism,
+          anyIf(p50_verification_to_delivery_seconds, src_eid = 30110) AS arbitrum,
+          anyIf(delivered_count, src_eid = 30110) AS arbitrum_delivered
+        FROM fct_layerzero_packet_daily FINAL
+        WHERE day_start_date = '2026-12-16'
+      assertions:
+        - type: equals
+          column: optimism
+          value: 24
+        - type: equals
+          column: arbitrum
+          value: 984
+        - type: equals
+          column: arbitrum_delivered
+          value: 231
