@@ -1,10 +1,10 @@
 ALTER TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}'
-    ADD COLUMN IF NOT EXISTS `needs_reproof` Bool COMMENT 'Not finalized, and its latest proof used a dispute game factory or L2OutputOracle the chain no longer uses, so it must be proven again' CODEC(ZSTD(1)),
-    ADD COLUMN IF NOT EXISTS `open_past_window` Bool COMMENT 'Not finalized and not needs_reproof, though it could have been: its latest proof is past the chain''s proof maturity delay and that proof''s game resolved for the defender at least the dispute game finality delay ago' CODEC(ZSTD(1));
+    ADD COLUMN IF NOT EXISTS `needs_reproof` Bool COMMENT 'Not finalized, and its latest proof can no longer finalize it: the chain stopped using its factory or L2OutputOracle, or its game was retired, blacklisted or not of the respected type' CODEC(ZSTD(1)),
+    ADD COLUMN IF NOT EXISTS `open_past_window` Bool COMMENT 'Not finalized and not needs_reproof, though it could have been: its latest proof is older than the proof maturity delay then in force and its game resolved for the defender more than the finality delay ago' CODEC(ZSTD(1));
 
 ALTER TABLE fct_op_withdrawal ON CLUSTER '{cluster}'
-    ADD COLUMN IF NOT EXISTS `needs_reproof` Bool COMMENT 'Not finalized, and its latest proof used a dispute game factory or L2OutputOracle the chain no longer uses, so it must be proven again',
-    ADD COLUMN IF NOT EXISTS `open_past_window` Bool COMMENT 'Not finalized and not needs_reproof, though it could have been: its latest proof is past the chain''s proof maturity delay and that proof''s game resolved for the defender at least the dispute game finality delay ago';
+    ADD COLUMN IF NOT EXISTS `needs_reproof` Bool COMMENT 'Not finalized, and its latest proof can no longer finalize it: the chain stopped using its factory or L2OutputOracle, or its game was retired, blacklisted or not of the respected type',
+    ADD COLUMN IF NOT EXISTS `open_past_window` Bool COMMENT 'Not finalized and not needs_reproof, though it could have been: its latest proof is older than the proof maturity delay then in force and its game resolved for the defender more than the finality delay ago';
 
 CREATE TABLE fct_bridge_withdrawal_daily_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
@@ -12,10 +12,10 @@ CREATE TABLE fct_bridge_withdrawal_daily_local ON CLUSTER '{cluster}' (
     `chain` LowCardinality(String) COMMENT 'Chain the withdrawals leave, such as op_mainnet, base, arbitrum_one or lighter' CODEC(ZSTD(1)),
     `proven_count` Nullable(UInt32) COMMENT 'Withdrawals first proven on the day. Null for chains without a proof step on L1' CODEC(ZSTD(1)),
     `finalized_count` UInt32 COMMENT 'Withdrawals finalized on the day, or executed for Arbitrum chains and paid out for Lighter' CODEC(ZSTD(1)),
-    `finalized_value` UInt256 COMMENT 'ETH in wei those withdrawals sent. For OP Stack chains the decoded withdrawal value, which is missing for withdrawals proven before the data starts' CODEC(ZSTD(1)),
+    `finalized_value` UInt256 COMMENT 'ETH in wei those withdrawals sent. For OP Stack chains the decoded value of withdrawals whose call succeeded, which is missing for withdrawals proven before the data starts' CODEC(ZSTD(1)),
     `open_count` Nullable(UInt32) COMMENT 'Withdrawals proven and not finalized at the end of the day' CODEC(ZSTD(1)),
-    `open_past_window_count` Nullable(UInt32) COMMENT 'Open withdrawals at the end of the day that could have been finalized: latest proof past the proof maturity delay and its game resolved for the defender past the finality delay. Disjoint from reproving_count' CODEC(ZSTD(1)),
-    `reproving_count` Nullable(UInt32) COMMENT 'Open withdrawals at the end of the day whose latest proof used a factory or L2OutputOracle the chain had stopped using' CODEC(ZSTD(1)),
+    `open_past_window_count` Nullable(UInt32) COMMENT 'Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count' CODEC(ZSTD(1)),
+    `reproving_count` Nullable(UInt32) COMMENT 'Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type' CODEC(ZSTD(1)),
     `not_sent_count` Nullable(UInt32) COMMENT 'Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only' CODEC(ZSTD(1)),
     `hash_mismatch_count` Nullable(UInt32) COMMENT 'Withdrawals first proven on the day whose decoded withdrawal does not re-hash to its hash' CODEC(ZSTD(1)),
     `p50_proof_to_finalization_seconds` Nullable(UInt32) COMMENT 'Median seconds from the proof a finalization used to the finalization, over the day''s finalizations' CODEC(ZSTD(1)),
@@ -71,7 +71,7 @@ CREATE TABLE fct_verifier_call_daily_local ON CLUSTER '{cluster}' (
     `day_start_date` Date COMMENT 'The day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
     `verifier_address` String COMMENT 'Verifier called, as in int_verifier_precompile_call, lowercase 0x-prefixed' CODEC(ZSTD(1)),
     `chain` String COMMENT 'Chain of the first dim_bridge_contract contract on the call path, the verifier first and then its callers nearest first, or empty when none is listed' CODEC(ZSTD(1)),
-    `label` String COMMENT 'Label of that contract in dim_bridge_contract, or empty' CODEC(ZSTD(1)),
+    `label` String COMMENT 'Label of that contract in dim_bridge_contract, or empty. A verifier reached through two listed contracts of one chain gets a row for each' CODEC(ZSTD(1)),
     `call_count` UInt64 COMMENT 'Calls into the verifier on the day' CODEC(ZSTD(1)),
     `gas` UInt64 COMMENT 'Gas those calls used, everything they called included' CODEC(ZSTD(1)),
     `precompile_addresses` Array(String) COMMENT 'Precompiles the verifier called on the day, sorted' CODEC(ZSTD(1)),
@@ -82,12 +82,12 @@ CREATE TABLE fct_verifier_call_daily_local ON CLUSTER '{cluster}' (
     '{replica}',
     `updated_date_time`
 ) PARTITION BY toStartOfYear(day_start_date)
-ORDER BY (day_start_date, verifier_address, chain)
+ORDER BY (day_start_date, verifier_address, chain, label)
 COMMENT 'Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 23,272,871, where int_verifier_precompile_call starts';
 
 CREATE TABLE fct_verifier_call_daily ON CLUSTER '{cluster}' AS fct_verifier_call_daily_local ENGINE = Distributed(
     '{cluster}',
     currentDatabase(),
     fct_verifier_call_daily_local,
-    cityHash64(day_start_date, verifier_address, chain)
+    cityHash64(day_start_date, verifier_address, chain, label)
 );

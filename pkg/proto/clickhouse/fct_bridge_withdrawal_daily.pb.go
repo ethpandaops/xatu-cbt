@@ -39,13 +39,13 @@ type FctBridgeWithdrawalDaily struct {
 	ProvenCount *wrapperspb.UInt32Value `protobuf:"bytes,14,opt,name=proven_count,json=provenCount,proto3" json:"proven_count,omitempty"`
 	// Withdrawals finalized on the day, or executed for Arbitrum chains and paid out for Lighter
 	FinalizedCount uint32 `protobuf:"varint,15,opt,name=finalized_count,json=finalizedCount,proto3" json:"finalized_count,omitempty"`
-	// ETH in wei those withdrawals sent. For OP Stack chains the decoded withdrawal value, which is missing for withdrawals proven before the data starts
+	// ETH in wei those withdrawals sent. For OP Stack chains the decoded value of withdrawals whose call succeeded, which is missing for withdrawals proven before the data starts
 	FinalizedValue string `protobuf:"bytes,16,opt,name=finalized_value,json=finalizedValue,proto3" json:"finalized_value,omitempty"`
 	// Withdrawals proven and not finalized at the end of the day
 	OpenCount *wrapperspb.UInt32Value `protobuf:"bytes,17,opt,name=open_count,json=openCount,proto3" json:"open_count,omitempty"`
-	// Open withdrawals at the end of the day that could have been finalized: latest proof past the proof maturity delay and its game resolved for the defender past the finality delay. Disjoint from reproving_count
+	// Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count
 	OpenPastWindowCount *wrapperspb.UInt32Value `protobuf:"bytes,18,opt,name=open_past_window_count,json=openPastWindowCount,proto3" json:"open_past_window_count,omitempty"`
-	// Open withdrawals at the end of the day whose latest proof used a factory or L2OutputOracle the chain had stopped using
+	// Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type
 	ReprovingCount *wrapperspb.UInt32Value `protobuf:"bytes,19,opt,name=reproving_count,json=reprovingCount,proto3" json:"reproving_count,omitempty"`
 	// Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only
 	NotSentCount *wrapperspb.UInt32Value `protobuf:"bytes,20,opt,name=not_sent_count,json=notSentCount,proto3" json:"not_sent_count,omitempty"`
@@ -214,13 +214,13 @@ type ListFctBridgeWithdrawalDailyRequest struct {
 	ProvenCount *NullableUInt32Filter `protobuf:"bytes,4,opt,name=proven_count,json=provenCount,proto3" json:"proven_count,omitempty"`
 	// Filter by finalized_count - Withdrawals finalized on the day, or executed for Arbitrum chains and paid out for Lighter (optional)
 	FinalizedCount *UInt32Filter `protobuf:"bytes,5,opt,name=finalized_count,json=finalizedCount,proto3" json:"finalized_count,omitempty"`
-	// Filter by finalized_value - ETH in wei those withdrawals sent. For OP Stack chains the decoded withdrawal value, which is missing for withdrawals proven before the data starts (optional)
+	// Filter by finalized_value - ETH in wei those withdrawals sent. For OP Stack chains the decoded value of withdrawals whose call succeeded, which is missing for withdrawals proven before the data starts (optional)
 	FinalizedValue *StringFilter `protobuf:"bytes,6,opt,name=finalized_value,json=finalizedValue,proto3" json:"finalized_value,omitempty"`
 	// Filter by open_count - Withdrawals proven and not finalized at the end of the day (optional)
 	OpenCount *NullableUInt32Filter `protobuf:"bytes,7,opt,name=open_count,json=openCount,proto3" json:"open_count,omitempty"`
-	// Filter by open_past_window_count - Open withdrawals at the end of the day that could have been finalized: latest proof past the proof maturity delay and its game resolved for the defender past the finality delay. Disjoint from reproving_count (optional)
+	// Filter by open_past_window_count - Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count (optional)
 	OpenPastWindowCount *NullableUInt32Filter `protobuf:"bytes,8,opt,name=open_past_window_count,json=openPastWindowCount,proto3" json:"open_past_window_count,omitempty"`
-	// Filter by reproving_count - Open withdrawals at the end of the day whose latest proof used a factory or L2OutputOracle the chain had stopped using (optional)
+	// Filter by reproving_count - Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type (optional)
 	ReprovingCount *NullableUInt32Filter `protobuf:"bytes,9,opt,name=reproving_count,json=reprovingCount,proto3" json:"reproving_count,omitempty"`
 	// Filter by not_sent_count - Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only (optional)
 	NotSentCount *NullableUInt32Filter `protobuf:"bytes,10,opt,name=not_sent_count,json=notSentCount,proto3" json:"not_sent_count,omitempty"`

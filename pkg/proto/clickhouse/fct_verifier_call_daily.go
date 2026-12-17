@@ -363,7 +363,7 @@ func BuildListFctVerifierCallDailyQuery(req *ListFctVerifierCallDailyRequest, op
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.day_start_date" + ", _t.verifier_address" + ", _t.chain"
+		orderByClause = " ORDER BY _t.day_start_date" + ", _t.verifier_address" + ", _t.chain" + ", _t.label"
 	}
 
 	// Build column list
@@ -384,7 +384,7 @@ func BuildGetFctVerifierCallDailyQuery(req *GetFctVerifierCallDailyRequest, opti
 	qb.AddCondition("day_start_date", "=", req.DayStartDate)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.day_start_date, _t.verifier_address, _t.chain"
+	orderByClause := " ORDER BY _t.day_start_date, _t.verifier_address, _t.chain, _t.label"
 
 	// Build column list
 	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "verifier_address", "chain", "label", "call_count", "gas", "precompile_addresses", "precompile_call_counts", "precompile_gas"}

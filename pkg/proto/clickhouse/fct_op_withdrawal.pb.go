@@ -89,9 +89,9 @@ type FctOpWithdrawal struct {
 	L2Sent *wrapperspb.BoolValue `protobuf:"bytes,39,opt,name=l2_sent,json=l2Sent,proto3" json:"l2_sent,omitempty"`
 	// Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent
 	L2SentConfirmedFalse bool `protobuf:"varint,40,opt,name=l2_sent_confirmed_false,json=l2SentConfirmedFalse,proto3" json:"l2_sent_confirmed_false,omitempty"`
-	// Not finalized, and its latest proof used a dispute game factory or L2OutputOracle the chain no longer uses, so it must be proven again
+	// Not finalized, and its latest proof can no longer finalize it: the chain stopped using its factory or L2OutputOracle, or its game was retired, blacklisted or not of the respected type
 	NeedsReproof bool `protobuf:"varint,41,opt,name=needs_reproof,json=needsReproof,proto3" json:"needs_reproof,omitempty"`
-	// Not finalized and not needs_reproof, though it could have been: its latest proof is past the chain's proof maturity delay and that proof's game resolved for the defender at least the dispute game finality delay ago
+	// Not finalized and not needs_reproof, though it could have been: its latest proof is older than the proof maturity delay then in force and its game resolved for the defender more than the finality delay ago
 	OpenPastWindow bool `protobuf:"varint,42,opt,name=open_past_window,json=openPastWindow,proto3" json:"open_past_window,omitempty"`
 }
 
@@ -417,9 +417,9 @@ type ListFctOpWithdrawalRequest struct {
 	L2Sent *NullableBoolFilter `protobuf:"bytes,29,opt,name=l2_sent,json=l2Sent,proto3" json:"l2_sent,omitempty"`
 	// Filter by l2_sent_confirmed_false - Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent (optional)
 	L2SentConfirmedFalse *BoolFilter `protobuf:"bytes,30,opt,name=l2_sent_confirmed_false,json=l2SentConfirmedFalse,proto3" json:"l2_sent_confirmed_false,omitempty"`
-	// Filter by needs_reproof - Not finalized, and its latest proof used a dispute game factory or L2OutputOracle the chain no longer uses, so it must be proven again (optional)
+	// Filter by needs_reproof - Not finalized, and its latest proof can no longer finalize it: the chain stopped using its factory or L2OutputOracle, or its game was retired, blacklisted or not of the respected type (optional)
 	NeedsReproof *BoolFilter `protobuf:"bytes,31,opt,name=needs_reproof,json=needsReproof,proto3" json:"needs_reproof,omitempty"`
-	// Filter by open_past_window - Not finalized and not needs_reproof, though it could have been: its latest proof is past the chain's proof maturity delay and that proof's game resolved for the defender at least the dispute game finality delay ago (optional)
+	// Filter by open_past_window - Not finalized and not needs_reproof, though it could have been: its latest proof is older than the proof maturity delay then in force and its game resolved for the defender more than the finality delay ago (optional)
 	OpenPastWindow *BoolFilter `protobuf:"bytes,32,opt,name=open_past_window,json=openPastWindow,proto3" json:"open_past_window,omitempty"`
 	// The maximum number of fct_op_withdrawal to return.
 	// If unspecified, at most 100 items will be returned.

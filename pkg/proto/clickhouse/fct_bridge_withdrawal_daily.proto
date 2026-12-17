@@ -22,13 +22,13 @@ message FctBridgeWithdrawalDaily {
   google.protobuf.UInt32Value proven_count = 14;
   // Withdrawals finalized on the day, or executed for Arbitrum chains and paid out for Lighter
   uint32 finalized_count = 15;
-  // ETH in wei those withdrawals sent. For OP Stack chains the decoded withdrawal value, which is missing for withdrawals proven before the data starts
+  // ETH in wei those withdrawals sent. For OP Stack chains the decoded value of withdrawals whose call succeeded, which is missing for withdrawals proven before the data starts
   string finalized_value = 16;
   // Withdrawals proven and not finalized at the end of the day
   google.protobuf.UInt32Value open_count = 17;
-  // Open withdrawals at the end of the day that could have been finalized: latest proof past the proof maturity delay and its game resolved for the defender past the finality delay. Disjoint from reproving_count
+  // Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count
   google.protobuf.UInt32Value open_past_window_count = 18;
-  // Open withdrawals at the end of the day whose latest proof used a factory or L2OutputOracle the chain had stopped using
+  // Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type
   google.protobuf.UInt32Value reproving_count = 19;
   // Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only
   google.protobuf.UInt32Value not_sent_count = 20;
@@ -58,13 +58,13 @@ message ListFctBridgeWithdrawalDailyRequest {
   NullableUInt32Filter proven_count = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_count - Withdrawals finalized on the day, or executed for Arbitrum chains and paid out for Lighter (optional)
   UInt32Filter finalized_count = 5 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by finalized_value - ETH in wei those withdrawals sent. For OP Stack chains the decoded withdrawal value, which is missing for withdrawals proven before the data starts (optional)
+  // Filter by finalized_value - ETH in wei those withdrawals sent. For OP Stack chains the decoded value of withdrawals whose call succeeded, which is missing for withdrawals proven before the data starts (optional)
   StringFilter finalized_value = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by open_count - Withdrawals proven and not finalized at the end of the day (optional)
   NullableUInt32Filter open_count = 7 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by open_past_window_count - Open withdrawals at the end of the day that could have been finalized: latest proof past the proof maturity delay and its game resolved for the defender past the finality delay. Disjoint from reproving_count (optional)
+  // Filter by open_past_window_count - Open withdrawals at the end of the day that could have been finalized: latest proof older than the proof maturity delay in force then and its game resolved for the defender more than the finality delay before. Disjoint from reproving_count (optional)
   NullableUInt32Filter open_past_window_count = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by reproving_count - Open withdrawals at the end of the day whose latest proof used a factory or L2OutputOracle the chain had stopped using (optional)
+  // Filter by reproving_count - Open withdrawals at the end of the day whose latest proof could no longer finalize them: its factory or L2OutputOracle retired or never listed, or its game retired, blacklisted or not of the respected type (optional)
   NullableUInt32Filter reproving_count = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by not_sent_count - Withdrawals first proven on the day that two L2 endpoints agree were never sent. OP Mainnet only (optional)
   NullableUInt32Filter not_sent_count = 10 [(google.api.field_behavior) = OPTIONAL];

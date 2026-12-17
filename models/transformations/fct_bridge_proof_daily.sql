@@ -16,13 +16,14 @@ dependencies:
 -- rejected, and a batch when it is verified or reverted. A Lighter revert takes
 -- back every committed batch above the number it leaves, so a batch resolves
 -- against its proposer when a revert to a lower number comes before its
--- verification. Assertions whose rollup was replaced (status superseded) carry
+-- verification. Games with an unknown status count as neither. An event
+-- belongs to the UTC day it happened on. Assertions whose rollup was replaced (status superseded) carry
 -- no resolution time and are left out of open_count.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 toDate(fromUnixTimestamp({{ .task.start }})) AS today,
 commits AS (
-    SELECT chain, `rollup`, block_number, block_date_time, batch_number
+    SELECT chain, `rollup`, block_number, log_index, block_date_time, batch_number
     FROM {{ index .dep "{{transformation}}" "int_lighter_batch" "helpers" "from" }} FINAL
     WHERE event_name = 'commit'
 ),
@@ -32,17 +33,17 @@ verifications AS (
     WHERE event_name = 'verification'
 ),
 reverts AS (
-    SELECT `rollup`, block_number, block_date_time, batch_number
+    SELECT `rollup`, block_number, log_index, block_date_time, batch_number
     FROM {{ index .dep "{{transformation}}" "int_lighter_batch" "helpers" "from" }} FINAL
     WHERE event_name = 'revert'
 ),
 reverted AS (
-    SELECT c.rollup AS commit_rollup, c.block_number AS commit_block_number, c.batch_number AS commit_batch_number,
+    SELECT c.rollup AS commit_rollup, c.block_number AS commit_block_number, c.log_index AS commit_log_index, c.batch_number AS commit_batch_number,
         min(r.block_date_time) AS reverted_date_time
     FROM commits AS c
     GLOBAL INNER JOIN reverts AS r ON r.rollup = c.rollup
-    WHERE r.block_number >= c.block_number AND r.batch_number < c.batch_number
-    GROUP BY commit_rollup, commit_block_number, commit_batch_number
+    WHERE (r.block_number, r.log_index) > (c.block_number, c.log_index) AND r.batch_number < c.batch_number
+    GROUP BY commit_rollup, commit_block_number, commit_log_index, commit_batch_number
 ),
 batches AS (
     SELECT
@@ -57,7 +58,8 @@ batches AS (
     GLOBAL ASOF LEFT JOIN verifications AS v
         ON v.rollup = c.rollup AND v.batch_number = c.batch_number AND v.block_number >= c.block_number
     GLOBAL LEFT JOIN reverted AS rv
-        ON rv.commit_rollup = c.rollup AND rv.commit_block_number = c.block_number AND rv.commit_batch_number = c.batch_number
+        ON rv.commit_rollup = c.rollup AND rv.commit_block_number = c.block_number
+        AND rv.commit_log_index = c.log_index AND rv.commit_batch_number = c.batch_number
 ),
 claims AS (
     SELECT
@@ -67,7 +69,7 @@ claims AS (
         created_date_time,
         move_count > 0 AS contested,
         resolved_date_time,
-        if(status = 'in_progress', NULL, status = 'defender_wins') AS resolved_for,
+        if(status IN ('defender_wins', 'challenger_wins'), status = 'defender_wins', NULL) AS resolved_for,
         true AS tracked
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
     UNION ALL
@@ -115,7 +117,7 @@ rows AS (
         range(toUInt32(greatest(0, dateDiff(
             'day',
             toDate(created_date_time),
-            toDate(ifNull(resolved_date_time, toDateTime(today + 2)) - 86401)
+            toDate(ifNull(resolved_date_time, toDateTime(today + 2)) - 86400)
         ) + 1)))
     ) AS day
     WHERE tracked AND day <= today

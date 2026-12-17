@@ -19,7 +19,7 @@ message FctVerifierCallDaily {
   string verifier_address = 13;
   // Chain of the first dim_bridge_contract contract on the call path, the verifier first and then its callers nearest first, or empty when none is listed
   string chain = 14;
-  // Label of that contract in dim_bridge_contract, or empty
+  // Label of that contract in dim_bridge_contract, or empty. A verifier reached through two listed contracts of one chain gets a row for each
   string label = 15;
   // Calls into the verifier on the day
   uint64 call_count = 16;
@@ -44,10 +44,11 @@ message ListFctVerifierCallDailyRequest {
   // Filter by chain - Chain of the first dim_bridge_contract contract on the call path, the verifier first and then its callers nearest first, or empty when none is listed (ORDER BY column 3 - optional)
   StringFilter chain = 3 [(google.api.field_behavior) = OPTIONAL];
 
+  // Filter by label - Label of that contract in dim_bridge_contract, or empty. A verifier reached through two listed contracts of one chain gets a row for each (ORDER BY column 4 - optional)
+  StringFilter label = 4 [(google.api.field_behavior) = OPTIONAL];
+
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
-  UInt32Filter updated_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by label - Label of that contract in dim_bridge_contract, or empty (optional)
-  StringFilter label = 5 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by call_count - Calls into the verifier on the day (optional)
   UInt64Filter call_count = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by gas - Gas those calls used, everything they called included (optional)

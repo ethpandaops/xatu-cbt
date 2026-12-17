@@ -13,6 +13,7 @@ dependencies:
   - "{{transformation}}.fct_arbitrum_withdrawal"
   - "{{transformation}}.int_lighter_withdrawal"
   - "{{transformation}}.dim_bridge_contract"
+  - "{{transformation}}.int_bridge_contract_change"
   - "{{external}}.canonical_execution_block"
 ---
 -- Withdrawals per day and chain. OP Stack chains prove withdrawals on L1 before
@@ -23,13 +24,18 @@ dependencies:
 -- proof by then. Each proof holds from its block until the next proof or the
 -- finalization. It needs a new proof once the chain stops using its factory or
 -- L2OutputOracle, at the block after that contract's last block in
--- dim_bridge_contract. Otherwise it could have been finalized once the proof is
--- past the chain's proof maturity delay and its game resolved for the defender
--- at least the finality delay before. The delays are the portals' current
--- values, as in fct_op_withdrawal, and proofs made against an L2OutputOracle
--- used its 7 days. Time to finalize runs from the proof the finalization used:
+-- dim_bridge_contract, or at once when dim_bridge_contract never listed it, and
+-- once its game is retired or blacklisted, or at once when the game was not of
+-- the respected type when created. Otherwise it could have been finalized once
+-- the proof is more than the proof maturity delay old and its game resolved for
+-- the defender more than the finality delay before, with the delays in force at
+-- the end of the day, as in fct_op_withdrawal. Proofs made against an
+-- L2OutputOracle used its 7 days. Time to finalize runs from the proof the finalization used:
 -- the finalizer's latest proof before it, or the latest proof of any submitter
--- on portals that kept one.
+-- on portals that kept one. An event belongs to the UTC day it happened on, so
+-- the end of a day counts the events before the next midnight, and today ends
+-- at the time of the run. finalized_value counts withdrawals whose call
+-- succeeded: a failed call leaves the ETH in the portal.
 SELECT throwIf(
     (
         SELECT count()
@@ -59,7 +65,7 @@ sources AS (
 retirements AS (
     SELECT s.served_chain AS served_chain, s.address AS address, b.block_date_time AS retired_date_time
     FROM sources AS s
-    GLOBAL INNER JOIN (
+    GLOBAL LEFT JOIN (
         SELECT block_number, toDateTime(block_date_time) AS block_date_time
         FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
         WHERE meta_network_name = '{{ .env.NETWORK }}'
@@ -91,9 +97,63 @@ finalizations AS (
     GROUP BY chain, withdrawal_hash
 ),
 games AS (
-    SELECT game_address, status, resolved_date_time
+    SELECT game_address, status, resolved_date_time, created_date_time
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
 ),
+game_rule_events AS (
+    -- Retirements, respected game types and blacklisted games, for every chain
+    -- the emitting portal or AnchorStateRegistry serves.
+    SELECT
+        r.served_chain AS served_chain,
+        c.block_date_time AS event_date_time,
+        c.event_name AS event_name,
+        c.topic0 AS topic0,
+        multiIf(
+            c.event_name = 'retirement_timestamp_set', toDateTime(reinterpretAsUInt64(reverse(unhex(substring(c.data, 51, 16))))),
+            c.event_name = 'respected_game_type_set' AND c.topic2 != '', toDateTime(reinterpretAsUInt64(reverse(unhex(substring(c.topic2, 51, 16))))),
+            NULL
+        ) AS retire_created_until,
+        multiIf(
+            c.event_name = 'respected_game_type_set' AND c.topic1 != '', reinterpretAsUInt32(reverse(unhex(substring(c.topic1, 59, 8)))),
+            c.event_name = 'respected_game_type_set', reinterpretAsUInt32(reverse(unhex(substring(c.data, 59, 8)))),
+            NULL
+        ) AS respected_game_type,
+        if(c.event_name = 'dispute_game_blacklisted', lower(concat('0x', substring(c.topic1, 27, 40))), '') AS blacklisted_game
+    FROM {{ index .dep "{{transformation}}" "int_bridge_contract_change" "helpers" "from" }} AS c FINAL
+    GLOBAL INNER JOIN (
+        SELECT DISTINCT address, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
+        FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
+        WHERE role IN ('portal', 'anchor_state_registry') AND protocol = 'op_stack'
+    ) AS r ON r.address = c.address
+    WHERE c.event_name IN ('retirement_timestamp_set', 'respected_game_type_set', 'dispute_game_blacklisted')
+),
+chain_retirements AS (
+    -- A retirement makes unusable every game created at or before its timestamp,
+    -- so every proof made by then, whether or not the game itself is known here.
+    SELECT served_chain, groupArray(event_date_time) AS retired_times, groupArray(assumeNotNull(retire_created_until)) AS retired_untils
+    FROM game_rule_events
+    WHERE retire_created_until IS NOT NULL
+    GROUP BY served_chain
+),
+game_validity AS (
+    -- When each game was blacklisted for each chain it secures, and whether its
+    -- type was the respected one when it was created.
+    SELECT
+        g.served_chain AS served_chain,
+        g.game_address AS game_address,
+        minIf(toNullable(e.event_date_time), e.blacklisted_game = g.game_address) AS blacklisted_date_time,
+        argMaxIf(e.respected_game_type, e.event_date_time,
+            e.respected_game_type IS NOT NULL AND e.respected_game_type != 4294967295 AND e.event_date_time <= g.created_date_time) AS respected_at_creation,
+        countIf(e.respected_game_type IS NOT NULL AND e.respected_game_type != 4294967295 AND e.event_date_time <= g.created_date_time) > 0
+            AND respected_at_creation != any(g.game_type) AS not_respected
+    FROM (
+        SELECT game_address, game_type, created_date_time, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
+        FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
+    ) AS g
+    GLOBAL INNER JOIN game_rule_events AS e ON e.served_chain = g.served_chain
+    GROUP BY served_chain, game_address
+),
+
 proof_spans AS (
     -- Each proof is the latest from its block until the next proof or the finalization.
     SELECT
@@ -123,22 +183,33 @@ open_days AS (
     SELECT
         s.chain AS chain,
         day,
-        toDateTime(day + 1) AS day_end,
-        s.source IS NOT NULL AND r.retired_date_time IS NOT NULL AND r.retired_date_time <= day_end AS reproving,
-        NOT reproving AND s.source IS NOT NULL
-            AND s.proven_date_time + toIntervalSecond(if(s.game_address IS NULL OR s.chain != 'base', 604800, 86400)) <= day_end
+        least(toDateTime(day + 1), fromUnixTimestamp({{ .task.start }})) AS day_end,
+        s.source IS NOT NULL AND ifNull(
+            r.served_chain IS NULL
+            OR r.retired_date_time < day_end
+            OR arrayExists((t, u) -> t < day_end AND (s.proven_date_time <= u OR ifNull(g.created_date_time <= u, false)), cr.retired_times, cr.retired_untils)
+            OR gv.blacklisted_date_time < day_end
+            OR gv.not_respected,
+            false) AS reproving,
+        NOT reproving AND s.source IS NOT NULL AND ifNull(
+            s.proven_date_time + toIntervalSecond(
+                if(s.game_address IS NULL OR s.chain != 'base' OR day_end <= toDateTime('2026-05-26 19:59:59'), 604800, 86400)
+            ) < day_end
             AND (
                 s.game_address IS NULL
-                OR (ifNull(g.status, '') = 'defender_wins'
-                    AND g.resolved_date_time + toIntervalSecond(if(s.chain = 'base', 0, 302400)) <= day_end)
-            ) AS past_window
+                OR (g.status = 'defender_wins'
+                    AND g.resolved_date_time + toIntervalSecond(if(s.chain = 'base' AND day_end > toDateTime('2026-05-26 19:59:59'), 0, 302400)) < day_end)
+            ),
+            false) AS past_window
     FROM proof_spans AS s
     ARRAY JOIN arrayMap(
         i -> toDate(s.proven_date_time) + i,
-        range(toUInt32(greatest(0, dateDiff('day', toDate(s.proven_date_time), toDate(s.span_end - 86401)) + 1)))
+        range(toUInt32(greatest(0, dateDiff('day', toDate(s.proven_date_time), toDate(s.span_end - 86400)) + 1)))
     ) AS day
     GLOBAL LEFT JOIN retirements AS r ON r.served_chain = s.chain AND r.address = s.source
     GLOBAL LEFT JOIN games AS g ON g.game_address = s.game_address
+    GLOBAL LEFT JOIN game_validity AS gv ON gv.served_chain = s.chain AND gv.game_address = s.game_address
+    GLOBAL LEFT JOIN chain_retirements AS cr ON cr.served_chain = s.chain
     WHERE day <= today
 ),
 finalizing_proofs AS (
@@ -183,7 +254,7 @@ op_rows AS (
     WHERE first_proven_date_time IS NOT NULL
     UNION ALL
     SELECT chain, toDate(assumeNotNull(finalized_date_time)) AS day,
-        0, 1, ifNull(withdrawal_value, toUInt256(0)),
+        0, 1, if(ifNull(finalized_success, false), ifNull(withdrawal_value, toUInt256(0)), toUInt256(0)),
         0, 0, 0,
         if(chain = 'op_mainnet', toNullable(toUInt32(0)), NULL),
         0
