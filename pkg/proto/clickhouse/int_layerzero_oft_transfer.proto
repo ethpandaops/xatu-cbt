@@ -21,7 +21,7 @@ message IntLayerzeroOftTransfer {
   string transaction_hash = 15;
   // Position of the event in the block
   uint32 log_index = 16;
-  // OFT contract that emitted the event, lowercase 0x-prefixed
+  // Contract that emitted the event, lowercase 0x-prefixed. Any contract can be an app, so which OFTs matter comes from dim_bridge_contract or the consumer
   string oft = 17;
   // App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction
   google.protobuf.StringValue oapp = 18;
@@ -63,7 +63,7 @@ message ListIntLayerzeroOftTransferRequest {
   UInt32Filter transaction_index = 5;
   // Filter by transaction_hash - Transaction that emitted the event (optional)
   StringFilter transaction_hash = 6;
-  // Filter by oft - OFT contract that emitted the event, lowercase 0x-prefixed (optional)
+  // Filter by oft - Contract that emitted the event, lowercase 0x-prefixed. Any contract can be an app, so which OFTs matter comes from dim_bridge_contract or the consumer (optional)
   StringFilter oft = 7;
   // Filter by oapp - App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction (optional)
   NullableStringFilter oapp = 8;

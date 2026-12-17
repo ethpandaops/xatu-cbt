@@ -19,7 +19,9 @@ assertions:
           countIf(status = 'committed') AS committed,
           countIf(status = 'verifying') AS verifying,
           sum(length(verified_dvns)) AS verified_dvns,
-          sum(length(conflicting_dvns)) AS conflicting_dvns
+          sum(length(conflicting_dvns)) AS conflicting_dvns,
+          sum(failed_attempt_count) AS failed_attempts,
+          sum(alert_count) AS alerts
         FROM fct_layerzero_packet_inbound FINAL
         WHERE receiver != '0x00000000000000000000000000000000000000aa'
       assertions:
@@ -41,6 +43,14 @@ assertions:
         - type: equals
           column: conflicting_dvns
           value: 0
+        # Every reverted attempt and alert in the window carried the committed
+        # payload, and all those packets were delivered later.
+        - type: equals
+          column: failed_attempts
+          value: 23
+        - type: equals
+          column: alerts
+          value: 9
     - name: A delivered packet lists the DVNs that verified the committed payload
       sql: |
         SELECT countIf(
@@ -56,14 +66,15 @@ assertions:
         - type: equals
           column: matching
           value: 1
-    - name: Outside verifiers, made-up alerts and clears do not pass for DVNs, failures or deliveries
+    - name: Outside verifiers, made-up alerts, failing attempts and clears do not pass for DVNs or deliveries
       sql: |
         SELECT
           countIf(nonce = 1 AND status = 'committed'
             AND verified_dvns = ['0x00000000000000000000000000000000000000d1', '0x00000000000000000000000000000000000000d2']
             AND conflicting_dvns = ['0x00000000000000000000000000000000000000e1']
-            AND alert_count = 1) AS made_up_alert_ignored,
-          countIf(nonce = 2 AND status = 'failed') AS real_alert_fails,
+            AND alert_count = 0) AS made_up_alert_ignored,
+          countIf(nonce = 2 AND status = 'committed' AND alert_count = 1
+            AND last_alert_executor = '0x00000000000000000000000000000000000000e2') AS real_alert_counted,
           countIf(nonce = 3 AND status = 'cleared' AND delivered AND NOT executed) AS cleared,
           countIf(nonce = 4 AND status = 'verifying' AND payload_hash IS NULL AND length(verified_dvns) = 0) AS outside_only
         FROM fct_layerzero_packet_inbound FINAL
@@ -73,7 +84,7 @@ assertions:
           column: made_up_alert_ignored
           value: 1
         - type: equals
-          column: real_alert_fails
+          column: real_alert_counted
           value: 1
         - type: equals
           column: cleared

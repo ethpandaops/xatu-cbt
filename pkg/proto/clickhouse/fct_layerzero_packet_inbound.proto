@@ -24,7 +24,7 @@ message FctLayerzeroPacketInbound {
   uint64 nonce = 15;
   // Globally unique packet ID, computed from the origin and receiver
   string guid = 16;
-  // delivered, cleared, burnt, skipped, nilified, failed (committed, then a reported or reverted attempt with the committed payload), committed, verifying or unverified
+  // delivered, cleared, burnt, skipped, nilified, committed, verifying or unverified
   string status = 17;
   // Payload hash the endpoint committed, null before a commit
   google.protobuf.StringValue payload_hash = 18;
@@ -58,15 +58,15 @@ message FctLayerzeroPacketInbound {
   google.protobuf.StringValue delivered_transaction_hash = 32;
   // Calls to lzReceive for the packet, including reverted ones
   uint32 attempt_count = 33;
-  // Calls to lzReceive for the packet whose changes were reverted
+  // Reverted lzReceive calls with the committed payload. Anyone can cause one with too little gas, so it is a hint
   uint32 failed_attempt_count = 34;
-  // Error of the latest reverted call
+  // Error of the latest of those calls
   google.protobuf.StringValue last_attempt_error = 35;
-  // LzReceiveAlert events for the packet
+  // LzReceiveAlert events reporting the committed payload
   uint32 alert_count = 36;
-  // Account that sent the latest LzReceiveAlert, which the endpoint does not check
+  // Account that sent the latest of those alerts, which the endpoint does not check
   google.protobuf.StringValue last_alert_executor = 37;
-  // Revert data of the latest LzReceiveAlert, 0x-prefixed hex
+  // Revert data of the latest of those alerts, 0x-prefixed hex
   google.protobuf.StringValue last_alert_reason = 38;
 }
 
@@ -88,7 +88,7 @@ message ListFctLayerzeroPacketInboundRequest {
   UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by guid - Globally unique packet ID, computed from the origin and receiver (optional)
   StringFilter guid = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by status - delivered, cleared, burnt, skipped, nilified, failed (committed, then a reported or reverted attempt with the committed payload), committed, verifying or unverified (optional)
+  // Filter by status - delivered, cleared, burnt, skipped, nilified, committed, verifying or unverified (optional)
   StringFilter status = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by payload_hash - Payload hash the endpoint committed, null before a commit (optional)
   NullableStringFilter payload_hash = 8 [(google.api.field_behavior) = OPTIONAL];
@@ -122,15 +122,15 @@ message ListFctLayerzeroPacketInboundRequest {
   NullableStringFilter delivered_transaction_hash = 22 [(google.api.field_behavior) = OPTIONAL];
   // Filter by attempt_count - Calls to lzReceive for the packet, including reverted ones (optional)
   UInt32Filter attempt_count = 23 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by failed_attempt_count - Calls to lzReceive for the packet whose changes were reverted (optional)
+  // Filter by failed_attempt_count - Reverted lzReceive calls with the committed payload. Anyone can cause one with too little gas, so it is a hint (optional)
   UInt32Filter failed_attempt_count = 24 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_attempt_error - Error of the latest reverted call (optional)
+  // Filter by last_attempt_error - Error of the latest of those calls (optional)
   NullableStringFilter last_attempt_error = 25 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by alert_count - LzReceiveAlert events for the packet (optional)
+  // Filter by alert_count - LzReceiveAlert events reporting the committed payload (optional)
   UInt32Filter alert_count = 26 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_alert_executor - Account that sent the latest LzReceiveAlert, which the endpoint does not check (optional)
+  // Filter by last_alert_executor - Account that sent the latest of those alerts, which the endpoint does not check (optional)
   NullableStringFilter last_alert_executor = 27 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_alert_reason - Revert data of the latest LzReceiveAlert, 0x-prefixed hex (optional)
+  // Filter by last_alert_reason - Revert data of the latest of those alerts, 0x-prefixed hex (optional)
   NullableStringFilter last_alert_reason = 28 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_layerzero_packet_inbound to return.

@@ -112,23 +112,22 @@ FROM values(
     ('robinhood_chain', 'arbitrum', 'custom_gateway', '0x9368eaebfe6e063c69dcf8126711a6997e0ecee1', 24994239, NULL, false, true, [], 'L1CustomGateway'),
     ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway'),
     -- LayerZero v2. The endpoint registered its message libraries in these
-    -- blocks. OFT adapters and Stargate pools hold the tokens they lock, but the
-    -- LayerZero models find every adapter from its events and track its balance
-    -- themselves, so they are listed as labels and not counted as escrow.
-    -- Stargate pools send through the shared TokenMessaging app and also emit
-    -- OFT events with no packet in the transaction, for bus rides and retries.
+    -- blocks. USDT0's OFTAdapter and the Stargate pools hold what they lock, ETH
+    -- in the native pool and a token in the others. The pools send through the
+    -- shared TokenMessaging app and also emit OFT events with no packet in the
+    -- transaction, for bus rides and retries.
     ('layerzero', 'layerzero_v2', 'endpoint', '0x1a44076050125825900e736c501f859c50fe728c', 19093715, NULL, false, false, [], 'EndpointV2'),
     ('layerzero', 'layerzero_v2', 'send_library', '0xbb2ea70c9e858123480642cf96acbcce1372dce1', 19094111, NULL, false, false, [], 'SendUln302'),
     ('layerzero', 'layerzero_v2', 'receive_library', '0xc02ab410f0734efa3f14628780e6e695156024c2', 19094111, NULL, false, false, [], 'ReceiveUln302'),
     ('layerzero', 'layerzero_v2', 'read_library', '0x74f55bc2a79a27a0bf1d1a35db5d0fc36b9fdb9d', 21096360, NULL, false, false, [], 'ReadLib1002'),
-    ('layerzero', 'layerzero_v2', 'oft_adapter', '0x6c96de32cea08842dcc4058c14d3aaad7fa41dee', 21580781, NULL, false, false, [], 'USDT0 OFTAdapter'),
+    ('layerzero', 'layerzero_v2', 'oft_adapter', '0x6c96de32cea08842dcc4058c14d3aaad7fa41dee', 21580781, NULL, false, true, [], 'USDT0 OFTAdapter'),
     ('layerzero', 'stargate_v2', 'token_messaging', '0x6d6620efa72948c5f68a3c8646d58c00d3f4a980', 19963232, NULL, false, false, [], 'Stargate TokenMessaging'),
-    ('layerzero', 'stargate_v2', 'stargate_pool', '0x77b2043768d28e9c9ab44e1abfc95944bce57931', 19963227, NULL, false, false, [], 'StargatePoolNative (ETH)'),
-    ('layerzero', 'stargate_v2', 'stargate_pool', '0x268ca24daeff1fac2ed883c598200ccbb79e931d', 19963228, NULL, false, false, [], 'StargatePool (mETH)'),
-    ('layerzero', 'stargate_v2', 'stargate_pool', '0xcdafb1b2db43f366e48e6f614b8dccbfeefeecd3', 19963229, NULL, false, false, [], 'StargatePool (METIS)'),
-    ('layerzero', 'stargate_v2', 'stargate_pool', '0xc026395860db2d07ee33e05fe50ed7bd583189c7', 19963230, NULL, false, false, [], 'StargatePool (USDC)'),
-    ('layerzero', 'stargate_v2', 'stargate_pool', '0x933597a323eb81cae705c5bc29985172fd5a3973', 19963231, NULL, false, false, [], 'StargatePool (USDT)'),
-    ('layerzero', 'stargate_v2', 'stargate_pool', '0x783129e4d7ba0af0c896c239e57c06df379aae8c', 23229076, NULL, false, false, [], 'StargatePool (EURC)')
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x77b2043768d28e9c9ab44e1abfc95944bce57931', 19963227, NULL, true, false, [], 'StargatePoolNative (ETH)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x268ca24daeff1fac2ed883c598200ccbb79e931d', 19963228, NULL, false, true, [], 'StargatePool (mETH)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0xcdafb1b2db43f366e48e6f614b8dccbfeefeecd3', 19963229, NULL, false, true, [], 'StargatePool (METIS)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0xc026395860db2d07ee33e05fe50ed7bd583189c7', 19963230, NULL, false, true, [], 'StargatePool (USDC)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x933597a323eb81cae705c5bc29985172fd5a3973', 19963231, NULL, false, true, [], 'StargatePool (USDT)'),
+    ('layerzero', 'stargate_v2', 'stargate_pool', '0x783129e4d7ba0af0c896c239e57c06df379aae8c', 23229076, NULL, false, true, [], 'StargatePool (EURC)')
 )
 WHERE '{{ .env.NETWORK }}' = 'mainnet';
 

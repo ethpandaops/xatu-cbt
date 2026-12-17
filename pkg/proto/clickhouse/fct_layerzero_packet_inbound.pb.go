@@ -41,7 +41,7 @@ type FctLayerzeroPacketInbound struct {
 	Nonce uint64 `protobuf:"varint,15,opt,name=nonce,proto3" json:"nonce,omitempty"`
 	// Globally unique packet ID, computed from the origin and receiver
 	Guid string `protobuf:"bytes,16,opt,name=guid,proto3" json:"guid,omitempty"`
-	// delivered, cleared, burnt, skipped, nilified, failed (committed, then a reported or reverted attempt with the committed payload), committed, verifying or unverified
+	// delivered, cleared, burnt, skipped, nilified, committed, verifying or unverified
 	Status string `protobuf:"bytes,17,opt,name=status,proto3" json:"status,omitempty"`
 	// Payload hash the endpoint committed, null before a commit
 	PayloadHash *wrapperspb.StringValue `protobuf:"bytes,18,opt,name=payload_hash,json=payloadHash,proto3" json:"payload_hash,omitempty"`
@@ -75,15 +75,15 @@ type FctLayerzeroPacketInbound struct {
 	DeliveredTransactionHash *wrapperspb.StringValue `protobuf:"bytes,32,opt,name=delivered_transaction_hash,json=deliveredTransactionHash,proto3" json:"delivered_transaction_hash,omitempty"`
 	// Calls to lzReceive for the packet, including reverted ones
 	AttemptCount uint32 `protobuf:"varint,33,opt,name=attempt_count,json=attemptCount,proto3" json:"attempt_count,omitempty"`
-	// Calls to lzReceive for the packet whose changes were reverted
+	// Reverted lzReceive calls with the committed payload. Anyone can cause one with too little gas, so it is a hint
 	FailedAttemptCount uint32 `protobuf:"varint,34,opt,name=failed_attempt_count,json=failedAttemptCount,proto3" json:"failed_attempt_count,omitempty"`
-	// Error of the latest reverted call
+	// Error of the latest of those calls
 	LastAttemptError *wrapperspb.StringValue `protobuf:"bytes,35,opt,name=last_attempt_error,json=lastAttemptError,proto3" json:"last_attempt_error,omitempty"`
-	// LzReceiveAlert events for the packet
+	// LzReceiveAlert events reporting the committed payload
 	AlertCount uint32 `protobuf:"varint,36,opt,name=alert_count,json=alertCount,proto3" json:"alert_count,omitempty"`
-	// Account that sent the latest LzReceiveAlert, which the endpoint does not check
+	// Account that sent the latest of those alerts, which the endpoint does not check
 	LastAlertExecutor *wrapperspb.StringValue `protobuf:"bytes,37,opt,name=last_alert_executor,json=lastAlertExecutor,proto3" json:"last_alert_executor,omitempty"`
-	// Revert data of the latest LzReceiveAlert, 0x-prefixed hex
+	// Revert data of the latest of those alerts, 0x-prefixed hex
 	LastAlertReason *wrapperspb.StringValue `protobuf:"bytes,38,opt,name=last_alert_reason,json=lastAlertReason,proto3" json:"last_alert_reason,omitempty"`
 }
 
@@ -333,7 +333,7 @@ type ListFctLayerzeroPacketInboundRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,5,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by guid - Globally unique packet ID, computed from the origin and receiver (optional)
 	Guid *StringFilter `protobuf:"bytes,6,opt,name=guid,proto3" json:"guid,omitempty"`
-	// Filter by status - delivered, cleared, burnt, skipped, nilified, failed (committed, then a reported or reverted attempt with the committed payload), committed, verifying or unverified (optional)
+	// Filter by status - delivered, cleared, burnt, skipped, nilified, committed, verifying or unverified (optional)
 	Status *StringFilter `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
 	// Filter by payload_hash - Payload hash the endpoint committed, null before a commit (optional)
 	PayloadHash *NullableStringFilter `protobuf:"bytes,8,opt,name=payload_hash,json=payloadHash,proto3" json:"payload_hash,omitempty"`
@@ -367,15 +367,15 @@ type ListFctLayerzeroPacketInboundRequest struct {
 	DeliveredTransactionHash *NullableStringFilter `protobuf:"bytes,22,opt,name=delivered_transaction_hash,json=deliveredTransactionHash,proto3" json:"delivered_transaction_hash,omitempty"`
 	// Filter by attempt_count - Calls to lzReceive for the packet, including reverted ones (optional)
 	AttemptCount *UInt32Filter `protobuf:"bytes,23,opt,name=attempt_count,json=attemptCount,proto3" json:"attempt_count,omitempty"`
-	// Filter by failed_attempt_count - Calls to lzReceive for the packet whose changes were reverted (optional)
+	// Filter by failed_attempt_count - Reverted lzReceive calls with the committed payload. Anyone can cause one with too little gas, so it is a hint (optional)
 	FailedAttemptCount *UInt32Filter `protobuf:"bytes,24,opt,name=failed_attempt_count,json=failedAttemptCount,proto3" json:"failed_attempt_count,omitempty"`
-	// Filter by last_attempt_error - Error of the latest reverted call (optional)
+	// Filter by last_attempt_error - Error of the latest of those calls (optional)
 	LastAttemptError *NullableStringFilter `protobuf:"bytes,25,opt,name=last_attempt_error,json=lastAttemptError,proto3" json:"last_attempt_error,omitempty"`
-	// Filter by alert_count - LzReceiveAlert events for the packet (optional)
+	// Filter by alert_count - LzReceiveAlert events reporting the committed payload (optional)
 	AlertCount *UInt32Filter `protobuf:"bytes,26,opt,name=alert_count,json=alertCount,proto3" json:"alert_count,omitempty"`
-	// Filter by last_alert_executor - Account that sent the latest LzReceiveAlert, which the endpoint does not check (optional)
+	// Filter by last_alert_executor - Account that sent the latest of those alerts, which the endpoint does not check (optional)
 	LastAlertExecutor *NullableStringFilter `protobuf:"bytes,27,opt,name=last_alert_executor,json=lastAlertExecutor,proto3" json:"last_alert_executor,omitempty"`
-	// Filter by last_alert_reason - Revert data of the latest LzReceiveAlert, 0x-prefixed hex (optional)
+	// Filter by last_alert_reason - Revert data of the latest of those alerts, 0x-prefixed hex (optional)
 	LastAlertReason *NullableStringFilter `protobuf:"bytes,28,opt,name=last_alert_reason,json=lastAlertReason,proto3" json:"last_alert_reason,omitempty"`
 	// The maximum number of fct_layerzero_packet_inbound to return.
 	// If unspecified, at most 100 items will be returned.

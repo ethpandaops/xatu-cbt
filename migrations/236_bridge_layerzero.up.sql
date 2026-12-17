@@ -143,7 +143,7 @@ CREATE TABLE fct_layerzero_packet_inbound_local ON CLUSTER '{cluster}' (
     `sender` String COMMENT 'Sender on the source chain as 32 bytes, lowercase 0x-prefixed' CODEC(ZSTD(1)),
     `nonce` UInt64 COMMENT 'Nonce of the packet' CODEC(ZSTD(1)),
     `guid` FixedString(66) COMMENT 'Globally unique packet ID, computed from the origin and receiver' CODEC(ZSTD(1)),
-    `status` LowCardinality(String) COMMENT 'delivered, cleared, burnt, skipped, nilified, failed (committed, then a reported or reverted attempt with the committed payload), committed, verifying or unverified' CODEC(ZSTD(1)),
+    `status` LowCardinality(String) COMMENT 'delivered, cleared, burnt, skipped, nilified, committed, verifying or unverified' CODEC(ZSTD(1)),
     `payload_hash` Nullable(FixedString(66)) COMMENT 'Payload hash the endpoint committed, null before a commit' CODEC(ZSTD(1)),
     `verifiers` Array(String) COMMENT 'Every account that submitted a verification for this packet, sorted. Anyone can, so check them against the receiver DVN configuration' CODEC(ZSTD(1)),
     `verified_dvns` Array(String) COMMENT 'Accounts that verified payload_hash, sorted, empty before a commit' CODEC(ZSTD(1)),
@@ -160,11 +160,11 @@ CREATE TABLE fct_layerzero_packet_inbound_local ON CLUSTER '{cluster}' (
     `delivered_date_time` Nullable(DateTime) COMMENT 'Timestamp of that block' CODEC(ZSTD(1)),
     `delivered_transaction_hash` Nullable(FixedString(66)) COMMENT 'Transaction of the PacketDelivered' CODEC(ZSTD(1)),
     `attempt_count` UInt32 COMMENT 'Calls to lzReceive for the packet, including reverted ones' CODEC(ZSTD(1)),
-    `failed_attempt_count` UInt32 COMMENT 'Calls to lzReceive for the packet whose changes were reverted' CODEC(ZSTD(1)),
-    `last_attempt_error` Nullable(String) COMMENT 'Error of the latest reverted call' CODEC(ZSTD(1)),
-    `alert_count` UInt32 COMMENT 'LzReceiveAlert events for the packet' CODEC(ZSTD(1)),
-    `last_alert_executor` Nullable(String) COMMENT 'Account that sent the latest LzReceiveAlert, which the endpoint does not check' CODEC(ZSTD(1)),
-    `last_alert_reason` Nullable(String) COMMENT 'Revert data of the latest LzReceiveAlert, 0x-prefixed hex' CODEC(ZSTD(1))
+    `failed_attempt_count` UInt32 COMMENT 'Reverted lzReceive calls with the committed payload. Anyone can cause one with too little gas, so it is a hint' CODEC(ZSTD(1)),
+    `last_attempt_error` Nullable(String) COMMENT 'Error of the latest of those calls' CODEC(ZSTD(1)),
+    `alert_count` UInt32 COMMENT 'LzReceiveAlert events reporting the committed payload' CODEC(ZSTD(1)),
+    `last_alert_executor` Nullable(String) COMMENT 'Account that sent the latest of those alerts, which the endpoint does not check' CODEC(ZSTD(1)),
+    `last_alert_reason` Nullable(String) COMMENT 'Revert data of the latest of those alerts, 0x-prefixed hex' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
@@ -225,7 +225,7 @@ CREATE TABLE int_layerzero_oft_transfer_local ON CLUSTER '{cluster}' (
     `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'Transaction that emitted the event' CODEC(ZSTD(1)),
     `log_index` UInt32 COMMENT 'Position of the event in the block' CODEC(ZSTD(1)),
-    `oft` String COMMENT 'OFT contract that emitted the event, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `oft` String COMMENT 'Contract that emitted the event, lowercase 0x-prefixed. Any contract can be an app, so which OFTs matter comes from dim_bridge_contract or the consumer' CODEC(ZSTD(1)),
     `oapp` Nullable(String) COMMENT 'App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction' CODEC(ZSTD(1)),
     `direction` LowCardinality(String) COMMENT 'sent (OFTSent) or received (OFTReceived)' CODEC(ZSTD(1)),
     `guid` FixedString(66) COMMENT 'Packet ID the tokens travelled in' CODEC(ZSTD(1)),
@@ -250,60 +250,4 @@ CREATE TABLE int_layerzero_oft_transfer ON CLUSTER '{cluster}' AS int_layerzero_
     currentDatabase(),
     int_layerzero_oft_transfer_local,
     cityHash64(block_number, log_index)
-);
-
-CREATE TABLE int_layerzero_oft_adapter_transfer_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `block_number` UInt32 COMMENT 'Block of the transfer' CODEC(DoubleDelta, ZSTD(1)),
-    `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Transaction of the transfer' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Position of the Transfer event in the block' CODEC(ZSTD(1)),
-    `adapter` String COMMENT 'OFT adapter, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `token` String COMMENT 'Token it holds, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `direction` LowCardinality(String) COMMENT 'in or out of the adapter' CODEC(ZSTD(1)),
-    `kind` LowCardinality(String) COMMENT 'lock or release when it bridged tokens, other otherwise' CODEC(ZSTD(1)),
-    `counterparty` String COMMENT 'The other side of the transfer' CODEC(ZSTD(1)),
-    `amount` UInt256 COMMENT 'Amount transferred in base units of the token' CODEC(ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY intDiv(block_number, 5000000)
-ORDER BY (adapter, token, block_number, log_index, direction)
-COMMENT 'Every transfer of the token a LayerZero OFT adapter holds into or out of it';
-
-CREATE TABLE int_layerzero_oft_adapter_transfer ON CLUSTER '{cluster}' AS int_layerzero_oft_adapter_transfer_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_layerzero_oft_adapter_transfer_local,
-    cityHash64(adapter, token)
-);
-
-CREATE TABLE fct_layerzero_oft_adapter_balance_daily_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `day_start_date` Date COMMENT 'The day (UTC) of the transfers' CODEC(DoubleDelta, ZSTD(1)),
-    `adapter` String COMMENT 'OFT adapter, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `token` String COMMENT 'Token it holds, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `locked_amount` UInt256 COMMENT 'Tokens locked by OFTSent during the day' CODEC(ZSTD(1)),
-    `released_amount` UInt256 COMMENT 'Tokens released by OFTReceived during the day' CODEC(ZSTD(1)),
-    `other_in_amount` UInt256 COMMENT 'Tokens that came in without bridging' CODEC(ZSTD(1)),
-    `other_out_amount` UInt256 COMMENT 'Tokens that went out without bridging' CODEC(ZSTD(1)),
-    `lock_count` UInt32 COMMENT 'Lock transfers during the day' CODEC(ZSTD(1)),
-    `release_count` UInt32 COMMENT 'Release transfers during the day' CODEC(ZSTD(1)),
-    `other_count` UInt32 COMMENT 'Other transfers during the day' CODEC(ZSTD(1)),
-    `balance` Int256 COMMENT 'All transfers in minus out since tracking began: the tokens held at the end of the day when tracking covers the whole history of the adapter' CODEC(ZSTD(1)),
-    `bridged_balance` Int256 COMMENT 'Locked minus released since the first transfer' CODEC(ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) ORDER BY (adapter, token, day_start_date)
-COMMENT 'Daily locks, releases and end-of-day token balance of each LayerZero OFT adapter';
-
-CREATE TABLE fct_layerzero_oft_adapter_balance_daily ON CLUSTER '{cluster}' AS fct_layerzero_oft_adapter_balance_daily_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    fct_layerzero_oft_adapter_balance_daily_local,
-    cityHash64(adapter, token)
 );

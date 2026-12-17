@@ -40,11 +40,13 @@ dependencies:
 --   delivered   lzReceive ran on the receiver and succeeded
 --   cleared     the receiver or its delegate marked it delivered without executing it
 --   burnt, skipped, nilified   the receiver's delegate voided it
---   failed      committed, and since the commit an account reported, or made, a
---               reverted attempt to execute it with the committed payload. A
---               hint, not proof: anyone can replay the payload with too
---               little gas
---   committed   committed and waiting to be executed
+--   committed   committed and not yet executed
+--
+-- A committed packet that keeps failing shows in failed_attempt_count and
+-- alert_count rather than in its status, because anyone can make an attempt
+-- with the committed payload fail by giving it too little gas. Both count only
+-- attempts and alerts carrying the committed payload, so made-up messages and
+-- payloads replaced by a later commit are left out.
 --   verifying   verified by at least one account and not committed
 --   unverified  only execution attempts, which cannot succeed before a commit
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
@@ -78,9 +80,10 @@ endpoint AS (
         minIf(block_number, event_name = 'packet_delivered') AS delivered_block_number,
         argMinIf(block_date_time, (block_number, log_index), event_name = 'packet_delivered') AS delivered_date_time,
         argMinIf(transaction_hash, (block_number, log_index), event_name = 'packet_delivered') AS delivered_transaction_hash,
-        groupArrayIf((block_number, payload_hash), event_name = 'lz_receive_alert') AS alerts,
-        argMaxIf(executor, (block_number, log_index), event_name = 'lz_receive_alert') AS last_alert_executor,
-        argMaxIf(reason, (block_number, log_index), event_name = 'lz_receive_alert') AS last_alert_reason,
+        arraySort(groupArrayIf(
+            (block_number, log_index, payload_hash, executor, reason),
+            event_name = 'lz_receive_alert'
+        )) AS alerts,
         argMaxIf(
             event_name,
             (block_number, log_index),
@@ -111,10 +114,11 @@ attempts AS (
         sender,
         nonce,
         toUInt32(uniqExact(transaction_hash, trace_address)) AS attempt_count,
-        toUInt32(uniqExactIf((transaction_hash, trace_address), NOT succeeded)) AS failed_attempt_count,
-        groupArrayIf((block_number, payload_hash), NOT succeeded) AS failed_attempts,
-        groupUniqArrayIf(transaction_hash, succeeded) AS succeeded_transactions,
-        argMaxIf(error, (block_number, internal_index), NOT succeeded) AS last_attempt_error
+        arraySort(groupUniqArrayIf(
+            (block_number, transaction_index, internal_index, payload_hash, error),
+            NOT succeeded
+        )) AS failed_attempts,
+        groupUniqArrayIf(transaction_hash, succeeded) AS succeeded_transactions
     FROM {{ index .dep "{{transformation}}" "int_layerzero_lz_receive_call" "helpers" "from" }} FINAL
     WHERE (receiver, src_eid, sender, nonce) GLOBAL IN (SELECT receiver, src_eid, sender, nonce FROM touched)
     GROUP BY receiver, src_eid, sender, nonce
@@ -135,17 +139,13 @@ packets AS (
         if(delivered, e.delivered_date_time, NULL) AS delivered_date_time,
         if(delivered, e.delivered_transaction_hash, NULL) AS delivered_transaction_hash,
         delivered AND has(a.succeeded_transactions, assumeNotNull(delivered_transaction_hash)) AS executed,
-        e.alerts AS alerts,
-        e.last_alert_executor AS last_alert_executor,
-        e.last_alert_reason AS last_alert_reason,
+        arrayFilter(x -> x.3 = payload_hash, ifNull(e.alerts, [])) AS committed_alerts,
         e.last_control_event AS last_control_event,
         v.dvn_hashes AS dvn_hashes,
         v.first_verified_block_number AS first_verified_block_number,
         v.first_verified_date_time AS first_verified_date_time,
         ifNull(a.attempt_count, 0) AS attempt_count,
-        ifNull(a.failed_attempt_count, 0) AS failed_attempt_count,
-        a.failed_attempts AS failed_attempts,
-        a.last_attempt_error AS last_attempt_error
+        arrayFilter(x -> x.4 = payload_hash, ifNull(a.failed_attempts, [])) AS committed_failed_attempts
     FROM touched AS t
     GLOBAL LEFT JOIN endpoint AS e
         ON e.receiver = t.receiver AND e.src_eid = t.src_eid AND e.sender = t.sender AND e.nonce = t.nonce
@@ -174,10 +174,6 @@ SELECT
         last_control_event = 'packet_burnt', 'burnt',
         last_control_event = 'inbound_nonce_skipped', 'skipped',
         last_control_event = 'packet_nilified', 'nilified',
-        commit_count > 0 AND (
-            arrayExists(x -> x.1 >= assumeNotNull(committed_block_number) AND x.2 = payload_hash, alerts)
-            OR arrayExists(x -> x.1 >= assumeNotNull(committed_block_number) AND x.2 = payload_hash, failed_attempts)
-        ), 'failed',
         commit_count > 0, 'committed',
         length(dvn_hashes) > 0, 'verifying',
         'unverified'
@@ -198,9 +194,9 @@ SELECT
     delivered_date_time,
     delivered_transaction_hash,
     attempt_count,
-    failed_attempt_count,
-    last_attempt_error,
-    toUInt32(length(alerts)) AS alert_count,
-    last_alert_executor,
-    last_alert_reason
+    toUInt32(length(committed_failed_attempts)) AS failed_attempt_count,
+    if(length(committed_failed_attempts) > 0, arrayLast(x -> true, committed_failed_attempts).5, NULL) AS last_attempt_error,
+    toUInt32(length(committed_alerts)) AS alert_count,
+    if(length(committed_alerts) > 0, arrayLast(x -> true, committed_alerts).4, NULL) AS last_alert_executor,
+    if(length(committed_alerts) > 0, arrayLast(x -> true, committed_alerts).5, NULL) AS last_alert_reason
 FROM packets

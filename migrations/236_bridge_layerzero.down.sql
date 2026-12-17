@@ -1,7 +1,3 @@
-DROP TABLE IF EXISTS fct_layerzero_oft_adapter_balance_daily ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS fct_layerzero_oft_adapter_balance_daily_local ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS int_layerzero_oft_adapter_transfer ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS int_layerzero_oft_adapter_transfer_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_layerzero_oft_transfer ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_layerzero_oft_transfer_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_layerzero_config_change ON CLUSTER '{cluster}';

@@ -39,7 +39,7 @@ type IntLayerzeroOftTransfer struct {
 	TransactionHash string `protobuf:"bytes,15,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
 	// Position of the event in the block
 	LogIndex uint32 `protobuf:"varint,16,opt,name=log_index,json=logIndex,proto3" json:"log_index,omitempty"`
-	// OFT contract that emitted the event, lowercase 0x-prefixed
+	// Contract that emitted the event, lowercase 0x-prefixed. Any contract can be an app, so which OFTs matter comes from dim_bridge_contract or the consumer
 	Oft string `protobuf:"bytes,17,opt,name=oft,proto3" json:"oft,omitempty"`
 	// App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction
 	Oapp *wrapperspb.StringValue `protobuf:"bytes,18,opt,name=oapp,proto3" json:"oapp,omitempty"`
@@ -241,7 +241,7 @@ type ListIntLayerzeroOftTransferRequest struct {
 	TransactionIndex *UInt32Filter `protobuf:"bytes,5,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
 	// Filter by transaction_hash - Transaction that emitted the event (optional)
 	TransactionHash *StringFilter `protobuf:"bytes,6,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
-	// Filter by oft - OFT contract that emitted the event, lowercase 0x-prefixed (optional)
+	// Filter by oft - Contract that emitted the event, lowercase 0x-prefixed. Any contract can be an app, so which OFTs matter comes from dim_bridge_contract or the consumer (optional)
 	Oft *StringFilter `protobuf:"bytes,7,opt,name=oft,proto3" json:"oft,omitempty"`
 	// Filter by oapp - App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction (optional)
 	Oapp *NullableStringFilter `protobuf:"bytes,8,opt,name=oapp,proto3" json:"oapp,omitempty"`

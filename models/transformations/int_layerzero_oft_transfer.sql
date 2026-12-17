@@ -5,12 +5,11 @@ interval:
   type: block
   max: 50000
 fill:
-  direction: "tail"
+  direction: "head"
   allow_gap_skipping: false
-limits:
-  min: 19093715
 schedules:
   forwardfill: "@every 1m"
+  backfill: "@every 30s"
 tags:
   - execution
   - bridge
@@ -28,7 +27,10 @@ dependencies:
 -- packet for in the same transaction: a PacketSent from the OFT with the same
 -- guid, or a PacketDelivered to the OFT whose guid, computed as the endpoint
 -- does with 30101 as Ethereum's endpoint ID, matches. Any contract can emit
--- these events, so events from other contracts are left out.
+-- these events, so events from other contracts are left out. Any contract can
+-- also become an app and send real packets, so this does not make oft a token
+-- worth watching: which OFTs matter comes from dim_bridge_contract or the
+-- consumer.
 --
 -- The Stargate pools in dim_bridge_contract are the exception: they send
 -- through the shared TokenMessaging app, and a bus ride (with a zero guid) or a
@@ -46,10 +48,6 @@ dependencies:
 --                   OFTAdapter or a Stargate pool does with the token it holds
 --   burn / mint     the OFT's own token moved to or from the zero address
 --   none            no such transfer, such as for the native ETH pool
---
--- The model fills forward from LayerZero v2's start, so
--- int_layerzero_oft_adapter_transfer, which fills forward behind it, knows
--- every adapter that bridged before the blocks it processes.
 -- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its
 -- first run has loaded the LayerZero contracts, this first statement fails the
 -- interval, and CBT retries it instead of recording it with no rows.
