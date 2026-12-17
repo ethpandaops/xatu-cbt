@@ -24,8 +24,10 @@ dependencies:
 -- afterDelayedMessagesRead tells fct_arbitrum_message which batch first read
 -- each delayed message. forceInclusion posts a batch with data location no_data.
 -- dim_bridge_contract is scheduled, so CBT does not wait for it before running
--- this model. Until its first run has written the Arbitrum rows, the query fails
--- and CBT retries the interval, instead of recording it done with nothing in it.
+-- this model. On mainnet, until its first run has written the Arbitrum rows, the
+-- query fails and CBT retries the interval, instead of recording it done with
+-- nothing in it. The registry lists mainnet contracts only, so other networks
+-- run and write nothing.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 contracts AS (
@@ -33,7 +35,7 @@ contracts AS (
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
     WHERE protocol = 'arbitrum' AND role = 'sequencer_inbox'
         AND (
-            SELECT throwIf(count() = 0, 'dim_bridge_contract has no Arbitrum rows yet')
+            SELECT throwIf(count() = 0 AND '{{ .env.NETWORK }}' = 'mainnet', 'dim_bridge_contract has no Arbitrum rows yet')
             FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
             WHERE protocol = 'arbitrum'
         ) = 0

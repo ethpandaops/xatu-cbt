@@ -13,7 +13,7 @@ from pathlib import Path
 FIXTURES = Path("tests/mainnet/fixtures/arbitrum")
 
 
-def render(name, start=0, end=0, task=1):
+def render(name, start=0, end=0, task=1, network="mainnet"):
     header, sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[1:]
     declared = set(re.findall(r'"\{\{\w+\}\}\.(\w+)"', header))
     missing = set(re.findall(r'{{ index .dep "{{\w+}}" "(\w+)"', sql)) - declared
@@ -22,7 +22,7 @@ def render(name, start=0, end=0, task=1):
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
     sql = re.sub(r"\{\{ if \.clickhouse\.cluster \}\}.*?\{\{ end \}\}", "", sql, flags=re.S)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
-    sql = sql.replace('{{ .env.NETWORK }}', 'mainnet').replace('{{ .task.start }}', str(task))
+    sql = sql.replace('{{ .env.NETWORK }}', network).replace('{{ .task.start }}', str(task))
     sql = sql.replace('{{ .bounds.start }}', str(start)).replace('{{ .bounds.end }}', str(end))
     if "{{" in sql:
         raise ValueError(f"{name} has unrendered template: {sql[sql.index('{{'):][:80]}")
@@ -82,7 +82,11 @@ for name in ("dim_bridge_contract", "int_arbitrum_delayed_message", "int_arbitru
              "fct_arbitrum_withdrawal"):
     target(name)
 
-# Before the registry's first run, the models that read it must fail the interval, not record it empty.
+# The registry lists mainnet contracts only, so on other networks the models run and write nothing.
+for name in ("int_arbitrum_delayed_message", "int_arbitrum_sequencer_batch", "int_arbitrum_rollup_event", "fct_arbitrum_withdrawal"):
+    print(render(name, 21000000, 26646000, network="hoodi") + ";")
+    print(f"SELECT throwIf(count() != 0, '{name} wrote rows on another network') FROM {name};")
+# Before the registry's first run on mainnet, the models that read it must fail the interval, not record it empty.
 print("SELECT throwIf(count() != 0, 'expected an empty registry') FROM dim_bridge_contract;")
 for name in ("int_arbitrum_delayed_message", "int_arbitrum_sequencer_batch", "int_arbitrum_rollup_event", "fct_arbitrum_withdrawal"):
     # clickhouse-local reports a missing expected error without failing, so the script's caller checks its output.
