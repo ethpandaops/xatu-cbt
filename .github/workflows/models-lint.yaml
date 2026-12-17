@@ -13,6 +13,8 @@ on:
       - 'scripts/test-arbitrum-models.py'
       - 'tests/mainnet/fixtures/arbitrum/**'
       - 'migrations/*_bridge_*.up.sql'
+      - 'scripts/test-arbitrum-config-event.py'
+      - 'migrations/*_arbitrum_config_event.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -76,3 +78,16 @@ jobs:
             local --multiquery < "$RUNNER_TEMP/arbitrum.sql" | tee "$RUNNER_TEMP/arbitrum.out"
           # clickhouse local only reports a statement that did not raise its expected error.
           ! grep -F "was expected" "$RUNNER_TEMP/arbitrum.out"
+
+  arbitrum-config-event:
+    name: Arbitrum config event fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test validator, allowlist, stake and UpgradeExecutor event decoding
+        run: |
+          python3 scripts/test-arbitrum-config-event.py > "$RUNNER_TEMP/arbitrum-config-event.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/arbitrum-config-event.sql"
