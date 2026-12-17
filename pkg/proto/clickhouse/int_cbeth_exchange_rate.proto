@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Coinbase cbETH exchange rate updates (ExchangeRateUpdated) on Ethereum mainnet
+
+message IntCbethExchangeRate {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The oracle address that set the rate, lowercase 0x-prefixed
+  string oracle = 12;
+  // ETH per cbETH as set on chain, scaled by 1e18
+  string exchange_rate_wei = 13;
+  // ETH per cbETH
+  double share_rate = 14;
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 15;
+  // Timestamp of the execution block the event was emitted in
+  uint32 event_date_time = 16;
+  // Execution transaction hash that emitted the event
+  string transaction_hash = 17;
+  // Log index of the event within the block
+  uint32 log_index = 18;
+}
+
+// Request for listing int_cbeth_exchange_rate records
+message ListIntCbethExchangeRateRequest {
+  // Filter by event_block_number - Execution block number the event was emitted in (PRIMARY KEY - required)
+  UInt64Filter event_block_number = 1;
+
+  // Filter by log_index - Log index of the event within the block (ORDER BY column 2 - optional)
+  UInt32Filter log_index = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by oracle - The oracle address that set the rate, lowercase 0x-prefixed (optional)
+  StringFilter oracle = 4;
+  // Filter by exchange_rate_wei - ETH per cbETH as set on chain, scaled by 1e18 (optional)
+  StringFilter exchange_rate_wei = 5;
+  // Filter by share_rate - ETH per cbETH (optional)
+  google.protobuf.DoubleValue share_rate = 6;
+  // Filter by event_date_time - Timestamp of the execution block the event was emitted in (optional)
+  UInt32Filter event_date_time = 7;
+  // Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
+  StringFilter transaction_hash = 8;
+
+  // The maximum number of int_cbeth_exchange_rate to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 9;
+  // A page token, received from a previous `ListIntCbethExchangeRate` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 10;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 11;
+}
+
+// Response for listing int_cbeth_exchange_rate records
+message ListIntCbethExchangeRateResponse {
+  // The list of int_cbeth_exchange_rate.
+  repeated IntCbethExchangeRate int_cbeth_exchange_rate = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_cbeth_exchange_rate record by primary key
+message GetIntCbethExchangeRateRequest {
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_cbeth_exchange_rate record
+message GetIntCbethExchangeRateResponse {
+  IntCbethExchangeRate item = 1;
+}
+
+// Query int_cbeth_exchange_rate data
+service IntCbethExchangeRateService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListIntCbethExchangeRateRequest) returns (ListIntCbethExchangeRateResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntCbethExchangeRateRequest) returns (GetIntCbethExchangeRateResponse);
+}

@@ -1,0 +1,85 @@
+model: int_etherfi_supply_event
+network: mainnet
+# Blocks 25496000-25544999, one interval, around the EtherFiRedemptionManager and WithdrawRequestNFT
+# upgrades at block 25533308 so both event versions of each appear. Every log of the ether.fi
+# contracts, plus up to 40 logs per matching topic0 from other contracts (Transfer, Deposit and
+# other shared signatures) that must be ignored. Blocks are those the logs and traces reference.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    # Golden values from mainnet Xatu: eETH TransferShares and Transfer logs from or to the zero
+    # address, and weETH Transfer logs from or to the zero address.
+    - name: eETH mints and burns carry the paired Transfer amount and the TransferShares shares
+      sql: |
+        SELECT
+          countIf(event_name = 'mint') AS mints,
+          countIf(event_name = 'burn') AS burns,
+          sumIf(amount_wei, event_name = 'mint') = toUInt256('7220775311316340770817') AS minted_amount,
+          sumIf(shares, event_name = 'mint') = toUInt256('6570611554585065201492') AS minted_shares,
+          sumIf(amount_wei, event_name = 'burn') = toUInt256('56607362402022557568305') AS burned_amount,
+          sumIf(shares, event_name = 'burn') = toUInt256('51508783697336105403453') AS burned_shares
+        FROM int_etherfi_supply_event FINAL
+        WHERE token = 'eeth'
+      assertions:
+        - type: equals
+          column: mints
+          value: 118
+        - type: equals
+          column: burns
+          value: 3249
+        - type: equals
+          column: minted_amount
+          value: 1
+        - type: equals
+          column: minted_shares
+          value: 1
+        - type: equals
+          column: burned_amount
+          value: 1
+        - type: equals
+          column: burned_shares
+          value: 1
+    - name: weETH mints and burns match the chain, with shares equal to the amount
+      sql: |
+        SELECT
+          countIf(event_name = 'mint') AS mints,
+          countIf(event_name = 'burn') AS burns,
+          sumIf(amount_wei, event_name = 'mint') = toUInt256('7912899189075443834262') AS minted_amount,
+          sumIf(amount_wei, event_name = 'burn') = toUInt256('55100391982843016992453') AS burned_amount,
+          countIf(shares != amount_wei) AS bad_shares
+        FROM int_etherfi_supply_event FINAL
+        WHERE token = 'weeth'
+      assertions:
+        - type: equals
+          column: mints
+          value: 81
+        - type: equals
+          column: burns
+          value: 244
+        - type: equals
+          column: minted_amount
+          value: 1
+        - type: equals
+          column: burned_amount
+          value: 1
+        - type: equals
+          column: bad_shares
+          value: 0
+    - name: Only eETH and weETH supply changes are kept, and none credit the zero address
+      sql: |
+        SELECT
+          countIf(token NOT IN ('eeth', 'weeth')) AS other_tokens,
+          countIf(account = '0x0000000000000000000000000000000000000000') AS zero_accounts
+        FROM int_etherfi_supply_event FINAL
+      assertions:
+        - type: equals
+          column: other_tokens
+          value: 0
+        - type: equals
+          column: zero_accounts
+          value: 0
