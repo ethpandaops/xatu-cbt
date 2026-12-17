@@ -8,6 +8,9 @@ on:
       - 'scripts/test-networking-models.py'
       - 'models/external/canonical_beacon_block*.sql'
       - 'migrations/225_gloas_networking.up.sql'
+      - 'scripts/test-arbitrum-models.py'
+      - 'tests/mainnet/fixtures/arbitrum/**'
+      - 'migrations/*_bridge_*.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -41,3 +44,16 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/networking.sql"
+
+  arbitrum:
+    name: arbitrum bridge model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test messages, deposits, withdrawals and assertions on mainnet rows
+        run: |
+          python3 scripts/test-arbitrum-models.py > "$RUNNER_TEMP/arbitrum.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/arbitrum.sql"
