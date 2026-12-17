@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 23,272,871, where int_verifier_precompile_call starts
+message FctVerifierCallDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // Verifier called, as in int_verifier_precompile_call, lowercase 0x-prefixed
+  string verifier_address = 13;
+  // Chain of the first dim_bridge_contract contract on the call path, the verifier first and then its callers nearest first, or empty when none is listed
+  string chain = 14;
+  // Label of that contract in dim_bridge_contract, or empty. A verifier reached through two listed contracts of one chain gets a row for each
+  string label = 15;
+  // Calls into the verifier on the day
+  uint64 call_count = 16;
+  // Gas those calls used, everything they called included
+  uint64 gas = 17;
+  // Precompiles the verifier called on the day, sorted
+  repeated string precompile_addresses = 18;
+  // Calls to each precompile in precompile_addresses
+  repeated uint64 precompile_call_counts = 19;
+  // Gas used by each precompile in precompile_addresses
+  repeated uint64 precompile_gas = 20;
+}
+
+// Request for listing fct_verifier_call_daily records
+message ListFctVerifierCallDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by verifier_address - Verifier called, as in int_verifier_precompile_call, lowercase 0x-prefixed (ORDER BY column 2 - optional)
+  StringFilter verifier_address = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by chain - Chain of the first dim_bridge_contract contract on the call path, the verifier first and then its callers nearest first, or empty when none is listed (ORDER BY column 3 - optional)
+  StringFilter chain = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by label - Label of that contract in dim_bridge_contract, or empty. A verifier reached through two listed contracts of one chain gets a row for each (ORDER BY column 4 - optional)
+  StringFilter label = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by call_count - Calls into the verifier on the day (optional)
+  UInt64Filter call_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas - Gas those calls used, everything they called included (optional)
+  UInt64Filter gas = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by precompile_addresses - Precompiles the verifier called on the day, sorted (optional)
+  ArrayStringFilter precompile_addresses = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by precompile_call_counts - Calls to each precompile in precompile_addresses (optional)
+  ArrayUInt64Filter precompile_call_counts = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by precompile_gas - Gas used by each precompile in precompile_addresses (optional)
+  ArrayUInt64Filter precompile_gas = 10 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_verifier_call_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctVerifierCallDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_verifier_call_daily records
+message ListFctVerifierCallDailyResponse {
+  // The list of fct_verifier_call_daily.
+  repeated FctVerifierCallDaily fct_verifier_call_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_verifier_call_daily record by primary key
+message GetFctVerifierCallDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_verifier_call_daily record
+message GetFctVerifierCallDailyResponse {
+  FctVerifierCallDaily item = 1;
+}
+
+// Query fct_verifier_call_daily data
+service FctVerifierCallDailyService {
+  // List records | Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 23,272,871, where int_verifier_precompile_call starts
+  rpc List(ListFctVerifierCallDailyRequest) returns (ListFctVerifierCallDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_verifier_call_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctVerifierCallDailyRequest) returns (GetFctVerifierCallDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_verifier_call_daily/{day_start_date}"
+    };
+  }
+}

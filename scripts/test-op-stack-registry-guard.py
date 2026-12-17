@@ -9,7 +9,8 @@ python3 scripts/test-op-stack-registry-guard.py | clickhouse local --multiquery
 import re
 from pathlib import Path
 
-MODELS = ["fct_op_dispute_game", "fct_op_withdrawal"]
+MODELS = ["fct_op_dispute_game", "fct_op_withdrawal", "fct_bridge_withdrawal_daily", "fct_verifier_call_daily"]
+CLEANUPS = MODELS + ["fct_bridge_proof_daily"]
 
 
 def guard(name, network="mainnet"):
@@ -59,7 +60,7 @@ print("SELECT throwIf((SELECT count() FROM dim_bridge_contract WHERE updated_dat
 print(cleanup("dim_bridge_contract", 1800003600) + ";")
 print("SELECT throwIf((SELECT count() FROM dim_bridge_contract WHERE updated_date_time = fromUnixTimestamp(1800000000)) > 0, "
       "'The cleanup left an earlier run''s registry rows');")
-for name in MODELS:
+for name in CLEANUPS:
     print(f"CREATE TABLE {name} (updated_date_time DateTime, n UInt8) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY n;")
     print(f"INSERT INTO {name} VALUES (fromUnixTimestamp(1800000000), 1), (fromUnixTimestamp(1800003600), 2);")
     print(cleanup(name, 1800000000) + ";")

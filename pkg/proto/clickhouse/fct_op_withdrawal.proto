@@ -72,6 +72,10 @@ message FctOpWithdrawal {
   google.protobuf.BoolValue l2_sent = 39;
   // Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent
   bool l2_sent_confirmed_false = 40;
+  // Not finalized, and its latest proof can no longer finalize it: the chain stopped using its factory or L2OutputOracle, or its game was retired, blacklisted or not of the respected type
+  bool needs_reproof = 41;
+  // Not finalized and not needs_reproof, though it could have been: its latest proof is older than the proof maturity delay then in force and its game resolved for the defender more than the finality delay ago
+  bool open_past_window = 42;
 }
 
 // Request for listing fct_op_withdrawal records
@@ -138,6 +142,10 @@ message ListFctOpWithdrawalRequest {
   NullableBoolFilter l2_sent = 29 [(google.api.field_behavior) = OPTIONAL];
   // Filter by l2_sent_confirmed_false - Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent (optional)
   BoolFilter l2_sent_confirmed_false = 30 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by needs_reproof - Not finalized, and its latest proof can no longer finalize it: the chain stopped using its factory or L2OutputOracle, or its game was retired, blacklisted or not of the respected type (optional)
+  BoolFilter needs_reproof = 31 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by open_past_window - Not finalized and not needs_reproof, though it could have been: its latest proof is older than the proof maturity delay then in force and its game resolved for the defender more than the finality delay ago (optional)
+  BoolFilter open_past_window = 32 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_op_withdrawal to return.
   // If unspecified, at most 100 items will be returned.
