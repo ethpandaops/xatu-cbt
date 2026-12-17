@@ -9,8 +9,9 @@ dependencies:
   - "{{transformation}}.fct_staking_protocol_rate_update"
 ---
 -- Each protocol has a row for every day from its first rate update to today, with the latest rate at the
--- end of the day, the last log when several share a block. APR over n days is the rate's change since the end
--- of the day n days earlier, annualised.
+-- end of the day, the last log when several share a block. APR over n days compares the update in effect at
+-- the end of the day with the one in effect n days earlier, annualised over the time between those updates,
+-- so a late or missed update does not dip and spike it.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 updates AS (
@@ -50,13 +51,23 @@ SELECT
     last_update_date_time,
     total_pooled_ether_wei,
     total_shares,
-    if(rate_7d_ago > 0, (share_rate / rate_7d_ago - 1) * 365 / 7, NULL) AS apr_7d,
-    if(rate_30d_ago > 0, (share_rate / rate_30d_ago - 1) * 365 / 30, NULL) AS apr_30d
+    if(
+        rate_7d_ago > 0 AND last_update_date_time > update_7d_ago,
+        (share_rate / rate_7d_ago - 1) * 31536000 / toFloat64(toInt64(last_update_date_time) - toInt64(update_7d_ago)),
+        NULL
+    ) AS apr_7d,
+    if(
+        rate_30d_ago > 0 AND last_update_date_time > update_30d_ago,
+        (share_rate / rate_30d_ago - 1) * 31536000 / toFloat64(toInt64(last_update_date_time) - toInt64(update_30d_ago)),
+        NULL
+    ) AS apr_30d
 FROM (
     SELECT
         *,
         lagInFrame(share_rate, 7, 0) OVER w AS rate_7d_ago,
-        lagInFrame(share_rate, 30, 0) OVER w AS rate_30d_ago
+        lagInFrame(share_rate, 30, 0) OVER w AS rate_30d_ago,
+        lagInFrame(last_update_date_time, 7, toDateTime(0)) OVER w AS update_7d_ago,
+        lagInFrame(last_update_date_time, 30, toDateTime(0)) OVER w AS update_30d_ago
     FROM day_end
     WINDOW w AS (PARTITION BY protocol, token ORDER BY day ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
 );

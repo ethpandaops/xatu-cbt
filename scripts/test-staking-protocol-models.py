@@ -349,9 +349,15 @@ def check_rates():
         ('2026-12-05', 1.2001, '2026-12-02 12:00:00', NULL, NULL),
         ('2026-12-06', 1.2001, '2026-12-02 12:00:00', NULL, NULL),
         ('2026-12-07', 1.2001, '2026-12-02 12:00:00', NULL, NULL),
-        ('2026-12-08', 1.2001, '2026-12-02 12:00:00', {round((1.2001 / 1.2 - 1) * 365 / 7, 9)}, NULL),
+        ('2026-12-08', 1.2001, '2026-12-02 12:00:00', {round((1.2001 / 1.2 - 1) * 365, 9)}, NULL),
         ('2026-12-09', 1.2008, '2026-12-09 12:00:00', {round((1.2008 / 1.2001 - 1) * 365 / 7, 9)}, NULL)]""",
           "daily rates carried forward or annualised wrongly")
+    # 7 days after the last update the rate in effect 7 days earlier is the same update, so there is no APR.
+    check(f"""(SELECT groupArray((toString(day_start_date), round(apr_7d, 9)))
+              FROM (SELECT * FROM fct_staking_protocol_rate_daily FINAL
+                    WHERE protocol = 'lido' AND day_start_date IN ('2026-12-15', '2026-12-16') ORDER BY day_start_date)) = [
+        ('2026-12-15', {round((1.2008 / 1.2001 - 1) * 365 / 7, 9)}), ('2026-12-16', NULL)]""",
+          "APR not annualised over the time between the updates it compares")
     check("""(SELECT groupArray((protocol, toString(day_start_date), round(share_rate, 6)))
               FROM (SELECT * FROM fct_staking_protocol_rate_daily FINAL
                     WHERE (protocol = 'cbeth' AND day_start_date <= '2026-12-03') OR (protocol = 'etherfi' AND day_start_date = '2026-12-05')
