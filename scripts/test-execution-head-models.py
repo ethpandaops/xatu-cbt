@@ -1,9 +1,14 @@
-"""Check the execution head models on two collectors' rows, with two competing blocks at one height.
+"""Check the execution head models, block status and execution reorg rollups.
 
-It loads raw head_execution_* rows for blocks 100 to 102, runs the models over blocks 100 and 101, and checks that a
-contested height keeps a row per block hash, that copies from both collectors and from a restart collapse, that a
+It loads raw head_execution_* rows for blocks 100 to 102, runs the head models over blocks 100 and 101, and checks that
+a contested height keeps a row per block hash, that copies from both collectors and from a restart collapse, that a
 collector whose node served no receipts leaves neither the block's log count nor a transaction's outcome empty
 while the other collector has them, and that a transaction in two competing blocks keeps each block's outcome.
+
+Then it loads blocks 200 to 206, with one-block reorgs at the neighbouring heights 202 and 203 and a two-block reorg
+at 205, and checks that fct_execution_block waits while Cannon lacks a height of its range, marks each block
+canonical or orphaned, and that the rollups count the neighbouring reorgs as two of depth 1 and the other as one of
+depth 2.
 
 Run from the repository root with
 python3 scripts/test-execution-head-models.py | clickhouse local --multiquery
@@ -13,6 +18,7 @@ import re
 from pathlib import Path
 
 MODELS = ["fct_execution_block_head", "fct_execution_transaction_head"]
+STATUS_MODELS = ["fct_execution_block", "fct_execution_reorg_hourly", "fct_execution_reorg_daily"]
 START, END = 100, 101
 
 
@@ -69,7 +75,7 @@ GETH, RETH = "ethpandaops/mainnet/geth", "ethpandaops/mainnet/reth"
 CREATED = "0x" + "e" * 40
 
 print(RAW)
-for name in MODELS:
+for name in MODELS + STATUS_MODELS:
     print(table(name))
 
 # Block 100 has two competing blocks: A, which both collectors adopted, and B, which only geth saw and whose
@@ -150,4 +156,52 @@ for name, condition in transaction_checks.items():
     print(
         f"SELECT throwIf(NOT ({condition}), 'fct_execution_transaction_head: {name}') "
         f"FROM fct_execution_transaction_head FINAL;"
+    )
+
+# Blocks 200 to 206: the canonical chain C, and orphaned blocks O202 on C201, O203 on C202, and O205 on C204 with
+# O206 on O205. Cannon has every canonical block up to 206 but not 207, and no collector saw C206.
+C = {n: h(f"{n - 200 + 1}") for n in range(199, 208)}
+O = {202: "0x" + "02" * 32, 203: "0x" + "03" * 32, 205: "0x" + "05" * 32, 206: "0x" + "06" * 32}
+O_PARENT = {202: C[201], 203: C[202], 205: C[204], 206: O[205]}
+head_blocks = [(n, C[n], C[n - 1]) for n in range(200, 206)] + [(n, O[n], O_PARENT[n]) for n in O]
+print("INSERT INTO head_execution_block VALUES " + ", ".join(
+    f"(2000, {1700000000 + 12 * (n - 100)}, {n}, '{hash_}', NULL, 1, 36000000, 7, '{parent}', NULL, NULL, 0, 0, "
+    f"'{GETH}', 'mainnet')"
+    for n, hash_, parent in head_blocks) + ";")
+print("""CREATE TABLE canonical_execution_block (
+    updated_date_time DateTime, block_date_time DateTime64(3), block_number UInt64, block_hash FixedString(66),
+    author Nullable(String), gas_used Nullable(UInt64), gas_limit UInt64, base_fee_per_gas Nullable(UInt64),
+    parent_hash Nullable(FixedString(66)), meta_network_name LowCardinality(String)
+) ENGINE = ReplacingMergeTree(updated_date_time) ORDER BY (meta_network_name, block_number, block_hash);""")
+print("INSERT INTO canonical_execution_block VALUES " + ", ".join(
+    f"(2000, {1700000000 + 12 * (n - 100)}, {n}, '{C[n]}', NULL, 1, 36000000, 7, '{C[n - 1]}', 'mainnet')"
+    for n in range(200, 207)) + ";")
+
+print(";\n".join(render("fct_execution_block_head", 1800000100, 200, 207)) + ";")
+guard, insert = render("fct_execution_block", 1800000200, 200, 207)
+print(guard + "; -- { serverError FUNCTION_THROW_IF_VALUE_IS_NON_ZERO }")
+print("SELECT throwIf(count() != 0, 'fct_execution_block: wrote rows before Cannon had the range') FROM fct_execution_block;")
+for statement in render("fct_execution_block", 1800000200, 200, 206):
+    print(statement + ";")
+for name in ["fct_execution_reorg_hourly", "fct_execution_reorg_daily"]:
+    for statement in render(name, 1800000300, 200, 206):
+        print(statement + ";")
+
+status_checks = {
+    "every height has its canonical block": "countIf(status = 'canonical') = 7",
+    "each head block that lost its height is orphaned": (
+        "countIf(status = 'orphaned') = 4 AND "
+        + " AND ".join(f"countIf(block_hash = '{o}' AND status = 'orphaned') = 1" for o in O.values())
+    ),
+    "a canonical block no collector saw has no collectors": f"countIf(block_hash = '{C[206]}' AND collector_count = 0) = 1",
+    "an orphaned block keeps its parent": f"countIf(block_hash = '{O[206]}' AND parent_hash = '{O[205]}') = 1",
+}
+for name, condition in status_checks.items():
+    name = name.replace("'", "''")
+    print(f"SELECT throwIf(NOT ({condition}), 'fct_execution_block: {name}') FROM fct_execution_block FINAL;")
+
+for name in ["fct_execution_reorg_hourly", "fct_execution_reorg_daily"]:
+    print(
+        f"SELECT throwIf(NOT (sum(reorg_count) = 3 AND sumIf(reorg_count, depth = 1) = 2 "
+        f"AND sumIf(reorg_count, depth = 2) = 1), '{name}: neighbouring reorgs count apart, by depth') FROM {name} FINAL;"
     )
