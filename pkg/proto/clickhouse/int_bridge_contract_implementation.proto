@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Implementation and admin changes of the proxies in dim_bridge_contract, from their EIP-1967 storage slots
+message IntBridgeContractImplementation {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Block of the write
+  uint32 block_number = 12;
+  // Timestamp of the block
+  uint32 block_date_time = 13;
+  // Position of its transaction in the block
+  uint32 transaction_index = 14;
+  // Transaction that changed the slot
+  string transaction_hash = 15;
+  // Chain the contract bridges to, from dim_bridge_contract
+  string chain = 16;
+  // Role of the contract, from dim_bridge_contract
+  string role = 17;
+  // Proxy whose slot changed, lowercase 0x-prefixed
+  string address = 18;
+  // EIP-1967 slot: implementation, admin or secondary_implementation
+  string slot_name = 19;
+  // Address in the slot before the transaction, the zero address if unset
+  string previous_address = 20;
+  // Address in the slot after the transaction
+  string new_address = 21;
+}
+
+// Request for listing int_bridge_contract_implementation records
+message ListIntBridgeContractImplementationRequest {
+  // Filter by address - Proxy whose slot changed, lowercase 0x-prefixed (PRIMARY KEY - required)
+  StringFilter address = 1;
+
+  // Filter by slot_name - EIP-1967 slot: implementation, admin or secondary_implementation (ORDER BY column 2 - optional)
+  StringFilter slot_name = 2;
+
+  // Filter by block_number - Block of the write (ORDER BY column 3 - optional)
+  UInt32Filter block_number = 3;
+
+  // Filter by transaction_hash - Transaction that changed the slot (ORDER BY column 4 - optional)
+  StringFilter transaction_hash = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 6;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 7;
+  // Filter by chain - Chain the contract bridges to, from dim_bridge_contract (optional)
+  StringFilter chain = 8;
+  // Filter by role - Role of the contract, from dim_bridge_contract (optional)
+  StringFilter role = 9;
+  // Filter by previous_address - Address in the slot before the transaction, the zero address if unset (optional)
+  StringFilter previous_address = 10;
+  // Filter by new_address - Address in the slot after the transaction (optional)
+  StringFilter new_address = 11;
+
+  // The maximum number of int_bridge_contract_implementation to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntBridgeContractImplementation` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_bridge_contract_implementation records
+message ListIntBridgeContractImplementationResponse {
+  // The list of int_bridge_contract_implementation.
+  repeated IntBridgeContractImplementation int_bridge_contract_implementation = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_bridge_contract_implementation record by primary key
+message GetIntBridgeContractImplementationRequest {
+  // Proxy whose slot changed, lowercase 0x-prefixed
+  string address = 1; // Primary key (required)
+}
+
+// Response for getting a single int_bridge_contract_implementation record
+message GetIntBridgeContractImplementationResponse {
+  IntBridgeContractImplementation item = 1;
+}
+
+// Query int_bridge_contract_implementation data
+service IntBridgeContractImplementationService {
+  // List records | Implementation and admin changes of the proxies in dim_bridge_contract, from their EIP-1967 storage slots
+  rpc List(ListIntBridgeContractImplementationRequest) returns (ListIntBridgeContractImplementationResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntBridgeContractImplementationRequest) returns (GetIntBridgeContractImplementationResponse);
+}
