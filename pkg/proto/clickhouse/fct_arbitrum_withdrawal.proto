@@ -1,0 +1,183 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every call an Arbitrum bridge made for an outbox: executed L2 to L1 withdrawals of ETH, tokens and messages. ETH leaving the bridge is eth_value in every row
+message FctArbitrumWithdrawal {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Arbitrum chain of the bridge, such as arbitrum_one
+  string chain = 12;
+  // Block the bridge made the call in
+  uint32 block_number = 13;
+  // Timestamp of that block
+  uint32 block_date_time = 14;
+  // Transaction that executed the withdrawal
+  string transaction_hash = 15;
+  // Position of the BridgeCallTriggered event in the block
+  uint32 log_index = 16;
+  // L1 token withdrawn through a registered gateway, or null for ETH and for calls without value (withdrawal_type call)
+  google.protobuf.StringValue token_address = 17;
+  // Amount in the token base unit, or wei for ETH
+  string amount = 18;
+  // L2 account that started the withdrawal, or empty when no Outbox execution pairs with the call
+  string from_address = 19;
+  // L1 recipient: the gateway withdrawal recipient, otherwise the bridge call target
+  string to_address = 20;
+  // token (withdrawal through a registered gateway), eth (ETH sent with the call) or call (no value)
+  string withdrawal_type = 21;
+  // Bridge that made the call, lowercase 0x-prefixed
+  string bridge = 22;
+  // Outbox the bridge made the call for
+  string outbox = 23;
+  // Whether dim_bridge_contract lists the outbox for this chain at this block
+  bool outbox_registered = 24;
+  // Target of the bridge call
+  string call_to = 25;
+  // ETH in wei the bridge sent with the call
+  string eth_value = 26;
+  // Length of the bridge call data in bytes
+  uint32 call_data_length = 27;
+  // Position of the OutBoxTransactionExecuted event at the same nesting depth, or null when none pairs
+  google.protobuf.UInt32Value outbox_log_index = 28;
+  // L2 sender from the Outbox execution
+  google.protobuf.StringValue l2_sender = 29;
+  // Outbox entry the message belongs to, for Classic outboxes. Zero for Nitro outboxes
+  google.protobuf.UInt64Value outbox_entry_index = 30;
+  // Index of the spent L2 to L1 message. With outbox and outbox_entry_index it marks the message spent
+  google.protobuf.UInt64Value outbox_transaction_index = 31;
+  // L2 block that sent the message, from the executeTransaction call
+  google.protobuf.UInt64Value l2_block_number = 32;
+  // L2 timestamp of the message, from the executeTransaction call
+  google.protobuf.UInt32Value l2_date_time = 33;
+  // Bridge call target that emitted WithdrawalFinalized during the call, registered or not
+  google.protobuf.StringValue gateway = 34;
+  // Whether dim_bridge_contract lists the gateway as a token gateway for this chain. An unregistered gateway withdrawal is typed by its ETH
+  google.protobuf.BoolValue gateway_registered = 35;
+  // L1 token the gateway reports withdrawing, registered or not
+  google.protobuf.StringValue gateway_token_address = 36;
+  // Amount the gateway reports withdrawing, in the token base unit, registered or not
+  google.protobuf.StringValue gateway_token_amount = 37;
+  // Gateway exit number of the token withdrawal
+  google.protobuf.StringValue exit_num = 38;
+}
+
+// Request for listing fct_arbitrum_withdrawal records
+message ListFctArbitrumWithdrawalRequest {
+  // Filter by chain - Arbitrum chain of the bridge, such as arbitrum_one (PRIMARY KEY - required)
+  StringFilter chain = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by block_number - Block the bridge made the call in (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by transaction_hash - Transaction that executed the withdrawal (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by log_index - Position of the BridgeCallTriggered event in the block (ORDER BY column 4 - optional)
+  UInt32Filter log_index = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_date_time - Timestamp of that block (optional)
+  UInt32Filter block_date_time = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by token_address - L1 token withdrawn through a registered gateway, or null for ETH and for calls without value (withdrawal_type call) (optional)
+  NullableStringFilter token_address = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by amount - Amount in the token base unit, or wei for ETH (optional)
+  StringFilter amount = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by from_address - L2 account that started the withdrawal, or empty when no Outbox execution pairs with the call (optional)
+  StringFilter from_address = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by to_address - L1 recipient: the gateway withdrawal recipient, otherwise the bridge call target (optional)
+  StringFilter to_address = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by withdrawal_type - token (withdrawal through a registered gateway), eth (ETH sent with the call) or call (no value) (optional)
+  StringFilter withdrawal_type = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by bridge - Bridge that made the call, lowercase 0x-prefixed (optional)
+  StringFilter bridge = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by outbox - Outbox the bridge made the call for (optional)
+  StringFilter outbox = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by outbox_registered - Whether dim_bridge_contract lists the outbox for this chain at this block (optional)
+  BoolFilter outbox_registered = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by call_to - Target of the bridge call (optional)
+  StringFilter call_to = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by eth_value - ETH in wei the bridge sent with the call (optional)
+  StringFilter eth_value = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by call_data_length - Length of the bridge call data in bytes (optional)
+  UInt32Filter call_data_length = 17 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by outbox_log_index - Position of the OutBoxTransactionExecuted event at the same nesting depth, or null when none pairs (optional)
+  NullableUInt32Filter outbox_log_index = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_sender - L2 sender from the Outbox execution (optional)
+  NullableStringFilter l2_sender = 19 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by outbox_entry_index - Outbox entry the message belongs to, for Classic outboxes. Zero for Nitro outboxes (optional)
+  NullableUInt64Filter outbox_entry_index = 20 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by outbox_transaction_index - Index of the spent L2 to L1 message. With outbox and outbox_entry_index it marks the message spent (optional)
+  NullableUInt64Filter outbox_transaction_index = 21 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_block_number - L2 block that sent the message, from the executeTransaction call (optional)
+  NullableUInt64Filter l2_block_number = 22 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_date_time - L2 timestamp of the message, from the executeTransaction call (optional)
+  NullableUInt32Filter l2_date_time = 23 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gateway - Bridge call target that emitted WithdrawalFinalized during the call, registered or not (optional)
+  NullableStringFilter gateway = 24 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gateway_registered - Whether dim_bridge_contract lists the gateway as a token gateway for this chain. An unregistered gateway withdrawal is typed by its ETH (optional)
+  NullableBoolFilter gateway_registered = 25 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gateway_token_address - L1 token the gateway reports withdrawing, registered or not (optional)
+  NullableStringFilter gateway_token_address = 26 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gateway_token_amount - Amount the gateway reports withdrawing, in the token base unit, registered or not (optional)
+  NullableStringFilter gateway_token_amount = 27 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by exit_num - Gateway exit number of the token withdrawal (optional)
+  NullableStringFilter exit_num = 28 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_arbitrum_withdrawal to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 29 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctArbitrumWithdrawal` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 30 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 31 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_arbitrum_withdrawal records
+message ListFctArbitrumWithdrawalResponse {
+  // The list of fct_arbitrum_withdrawal.
+  repeated FctArbitrumWithdrawal fct_arbitrum_withdrawal = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_arbitrum_withdrawal record by primary key
+message GetFctArbitrumWithdrawalRequest {
+  // Arbitrum chain of the bridge, such as arbitrum_one
+  string chain = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_arbitrum_withdrawal record
+message GetFctArbitrumWithdrawalResponse {
+  FctArbitrumWithdrawal item = 1;
+}
+
+// Query fct_arbitrum_withdrawal data
+service FctArbitrumWithdrawalService {
+  // List records | Every call an Arbitrum bridge made for an outbox: executed L2 to L1 withdrawals of ETH, tokens and messages. ETH leaving the bridge is eth_value in every row
+  rpc List(ListFctArbitrumWithdrawalRequest) returns (ListFctArbitrumWithdrawalResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_arbitrum_withdrawal"
+    };
+  }
+  // Get record | Retrieve a single record by chain
+  rpc Get(GetFctArbitrumWithdrawalRequest) returns (GetFctArbitrumWithdrawalResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_arbitrum_withdrawal/{chain}"
+    };
+  }
+}
