@@ -110,7 +110,20 @@ FROM values(
     ('robinhood_chain', 'arbitrum', 'gateway_router', '0x6a2e3a1e16fc29f27ce61429746d558d656975bb', 24994239, NULL, false, false, [], 'L1GatewayRouter'),
     ('robinhood_chain', 'arbitrum', 'erc20_gateway', '0x85001cc4867c5e1c22da4b79bb8852b9e2a06da0', 24994239, NULL, false, true, [], 'L1ERC20Gateway'),
     ('robinhood_chain', 'arbitrum', 'custom_gateway', '0x9368eaebfe6e063c69dcf8126711a6997e0ecee1', 24994239, NULL, false, true, [], 'L1CustomGateway'),
-    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway')
+    ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway'),
+    -- Validity rollups, and the routers and gateways their proof checks go through.
+    -- Each router or gateway picks the verifier for a proof, and the verifiers behind
+    -- them are replaced often (Linea's about monthly), so they are not listed here.
+    -- Custody of these rollups is not checked yet.
+    ('zksync_era', 'zk_stack', 'rollup', '0x32400084c286cf3e17e7b677ea9583e60a000324', 16621828, NULL, false, false, [], 'Diamond proxy'),
+    ('zk_stack', 'zk_stack', 'verifier', '0x5d5d33b16d9e79d9d9b8196ec760e70a31a44711', 26129571, NULL, false, false, ['zksync_era'], 'DualVerifier (router)'),
+    ('linea', 'linea', 'rollup', '0xd19d4b5d358258f05d7b411e21a1460d11b0876f', 17677070, NULL, false, false, [], 'LineaRollup'),
+    ('scroll', 'scroll', 'rollup', '0xa13baf47339d63b743e7da8741db5456dac1e556', 18306934, NULL, false, false, [], 'ScrollChain'),
+    ('scroll', 'scroll', 'verifier', '0x4cea3e866e7c57fd75cb0ca3e9f5f1151d4ead3f', 20460107, NULL, false, false, [], 'MultipleVersionRollupVerifier (router)'),
+    ('starknet', 'starknet', 'rollup', '0xc662c410c0ecf747543f5ba90660f6abebd9c8c4', 13620297, NULL, false, false, [], 'Starknet core'),
+    ('agglayer', 'agglayer', 'rollup_manager', '0x5132a183e9f3cb7c848b0aac5ae0c4f0491b7ab2', 16896721, NULL, false, false, [], 'PolygonRollupManager'),
+    ('agglayer', 'agglayer', 'verifier', '0x046bb8bb98db4cecbb2929542686b74b516274b3', 22717971, NULL, false, false, [], 'SP1 verifier route (proxy)'),
+    ('sp1', 'sp1', 'verifier', '0x3b6041173b80e77f038f3f2c0f9744f04837185e', 20233410, NULL, false, false, [], 'SP1VerifierGateway (PLONK)')
 )
 WHERE '{{ .env.NETWORK }}' = 'mainnet';
 
