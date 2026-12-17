@@ -14,6 +14,8 @@ dependencies:
 -- dim_bridge_contract: its creation, how many moves were posted against it and
 -- how it resolved. Each run rewrites every game and deletes the rows of earlier
 -- runs, so later moves and resolutions, and registry changes, are picked up.
+-- game_index is the game's position in its factory, as gameAtIndex numbers it,
+-- which holds once int_op_dispute_game has every game since the factory's creation.
 -- dim_bridge_contract is scheduled, so it gives this model no ordering. Until its
 -- first run has loaded the OP Stack contracts, this first statement fails the
 -- run, and the DELETE below never clears the table against an empty registry.
@@ -51,7 +53,7 @@ SELECT
     f.chain AS chain,
     f.shared_with AS shared_with,
     g.factory,
-    g.game_index,
+    toUInt64(row_number() OVER (PARTITION BY g.factory ORDER BY g.block_number, g.log_index) - 1) AS game_index,
     g.game_address,
     g.game_type,
     g.root_claim,

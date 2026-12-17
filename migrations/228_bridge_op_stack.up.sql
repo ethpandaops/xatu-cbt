@@ -98,7 +98,6 @@ CREATE TABLE int_op_withdrawal_proof ON CLUSTER '{cluster}' AS int_op_withdrawal
 CREATE TABLE int_op_dispute_game_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `factory` String COMMENT 'DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists' CODEC(ZSTD(1)),
-    `game_index` UInt64 COMMENT 'Position of the game in the factory, as gameAtIndex numbers it' CODEC(ZSTD(1)),
     `game_address` String COMMENT 'Dispute game proxy, lowercase 0x-prefixed' CODEC(ZSTD(1)),
     `game_type` UInt32 COMMENT 'Game type' CODEC(ZSTD(1)),
     `root_claim` FixedString(66) COMMENT 'Root claim the game was created with' CODEC(ZSTD(1)),

@@ -4,13 +4,12 @@ type: incremental
 interval:
   type: block
   max: 50000
-limits:
-  min: 19884569
 fill:
-  direction: "tail"
+  direction: "head"
   allow_gap_skipping: false
 schedules:
   forwardfill: "@every 1m"
+  backfill: "@every 30s"
 tags:
   - execution
   - bridge
@@ -23,12 +22,6 @@ dependencies:
 -- gameType, bytes32 indexed rootClaim) from any OP Stack DisputeGameFactory on
 -- L1, found by its signature. dim_bridge_contract names the chain of each factory
 -- it lists.
---
--- game_index is the game's position in its factory, as gameAtIndex numbers it:
--- the games this table already holds for the factory, plus the game's place among
--- this range's games. That needs every earlier block of the factory processed
--- first, so the model fills forward without gaps and has no backfill, and starts
--- at the creation of the first factory on mainnet, OP Mainnet's.
 --
 -- The factory call that created the game returns its address, and supplies the
 -- creator, the bond and the L2 position the game claims: the first word of the
@@ -80,12 +73,6 @@ create_calls AS (
         AND length(ifNull(result_output, '')) = 66
     GROUP BY transaction_hash, factory, game_address
 ),
-prior AS (
-    SELECT factory, count() AS games
-    FROM `{{ .self.database }}`.`{{ .self.table }}` FINAL
-    WHERE block_number < {{ .bounds.start }}
-    GROUP BY factory
-),
 blocks AS (
     SELECT block_number, block_date_time
     FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
@@ -95,7 +82,6 @@ blocks AS (
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     c.factory AS factory,
-    ifNull(pr.games, 0) + row_number() OVER (PARTITION BY c.factory ORDER BY c.block_number, c.log_index) - 1 AS game_index,
     c.game_address AS game_address,
     c.game_type AS game_type,
     c.root_claim AS root_claim,
@@ -108,7 +94,6 @@ SELECT
     c.log_index AS log_index
 FROM created AS c
 GLOBAL INNER JOIN blocks AS b ON b.block_number = c.block_number
-GLOBAL LEFT JOIN prior AS pr ON pr.factory = c.factory
 GLOBAL LEFT JOIN create_calls AS cc
     ON cc.transaction_hash = c.transaction_hash
     AND cc.factory = c.factory
