@@ -9,6 +9,7 @@ dependencies:
   - "{{transformation}}.int_op_withdrawal_proof"
   - "{{transformation}}.int_op_portal_event"
   - "{{transformation}}.fct_op_dispute_game"
+  - "{{transformation}}.int_op_withdrawal_check"
 ---
 -- The current state of every OP Stack withdrawal seen on L1: one row per chain
 -- and withdrawal hash, from every proof and the finalization, with the state of
@@ -58,6 +59,15 @@ withdrawals AS (
     UNION DISTINCT
     SELECT chain, withdrawal_hash FROM finalizations
 ),
+checks AS (
+    SELECT
+        chain,
+        withdrawal_hash,
+        argMax(sent, checked_date_time) AS l2_sent,
+        countIf(sent = false) > 0 AND countIf(sent = true) = 0 AS l2_sent_confirmed_false
+    FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_check" "helpers" "from" }}
+    GROUP BY chain, withdrawal_hash
+),
 games AS (
     SELECT factory, game_index, game_address, status, move_count
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
@@ -87,9 +97,12 @@ SELECT
     f.finalized_success AS finalized_success,
     f.finalized_block_number AS finalized_block_number,
     f.finalized_date_time AS finalized_date_time,
-    f.finalized_transaction_hash AS finalized_transaction_hash
+    f.finalized_transaction_hash AS finalized_transaction_hash,
+    c.l2_sent AS l2_sent,
+    ifNull(c.l2_sent_confirmed_false, false) AS l2_sent_confirmed_false
 FROM withdrawals AS w
 GLOBAL LEFT JOIN proofs AS p ON p.chain = w.chain AND p.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN finalizations AS f ON f.chain = w.chain AND f.withdrawal_hash = w.withdrawal_hash
+GLOBAL LEFT JOIN checks AS c ON c.chain = w.chain AND c.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN games AS g ON g.factory = p.dispute_game_factory AND g.game_index = p.dispute_game_index
 SETTINGS join_use_nulls = 1

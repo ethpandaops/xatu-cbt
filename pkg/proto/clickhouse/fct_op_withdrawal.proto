@@ -62,6 +62,10 @@ message FctOpWithdrawal {
   google.protobuf.UInt32Value finalized_date_time = 34;
   // Transaction of the finalization
   google.protobuf.StringValue finalized_transaction_hash = 35;
+  // Latest answer from int_op_withdrawal_check on whether L2 sent the withdrawal, NULL when no read has answered yet
+  google.protobuf.BoolValue l2_sent = 36;
+  // Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent
+  bool l2_sent_confirmed_false = 37;
 }
 
 // Request for listing fct_op_withdrawal records
@@ -118,6 +122,10 @@ message ListFctOpWithdrawalRequest {
   NullableUInt32Filter finalized_date_time = 24 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_transaction_hash - Transaction of the finalization (optional)
   NullableStringFilter finalized_transaction_hash = 25 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_sent - Latest answer from int_op_withdrawal_check on whether L2 sent the withdrawal, NULL when no read has answered yet (optional)
+  NullableBoolFilter l2_sent = 26 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_sent_confirmed_false - Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent (optional)
+  BoolFilter l2_sent_confirmed_false = 27 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_op_withdrawal to return.
   // If unspecified, at most 100 items will be returned.

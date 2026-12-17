@@ -21,3 +21,11 @@ CREATE TABLE int_op_withdrawal_check ON CLUSTER '{cluster}' AS int_op_withdrawal
     int_op_withdrawal_check_local,
     cityHash64(`chain`, `withdrawal_hash`)
 );
+
+ALTER TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}'
+    ADD COLUMN IF NOT EXISTS `l2_sent` Nullable(Bool) COMMENT 'Latest answer from int_op_withdrawal_check on whether L2 sent the withdrawal, NULL when no read has answered yet' CODEC(ZSTD(1)),
+    ADD COLUMN IF NOT EXISTS `l2_sent_confirmed_false` Bool COMMENT 'Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent' CODEC(ZSTD(1));
+
+ALTER TABLE fct_op_withdrawal ON CLUSTER '{cluster}'
+    ADD COLUMN IF NOT EXISTS `l2_sent` Nullable(Bool) COMMENT 'Latest answer from int_op_withdrawal_check on whether L2 sent the withdrawal, NULL when no read has answered yet',
+    ADD COLUMN IF NOT EXISTS `l2_sent_confirmed_false` Bool COMMENT 'Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent';
