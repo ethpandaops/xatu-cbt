@@ -7,7 +7,6 @@ tags:
   - entity
 dependencies:
   - "{{transformation}}.int_validator_attribution_stakalytics"
-  - "{{transformation}}.fct_rocketpool_validator"
   - "{{transformation}}.dim_node"
   - "{{transformation}}.dim_entity_address_seed"
   - "{{transformation}}.dim_validator"
@@ -57,9 +56,11 @@ WITH
             if(status IN ('withdrawal_possible', 'withdrawal_done', 'exited_unslashed', 'exited_slashed'), 0, ifNull(effective_balance, 0)) AS effective_balance
         FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
     ),
+    -- Platform disables the Rocket Pool models outside mainnet, and CBT won't load a model whose declared dependency is
+    -- disabled, so fct_rocketpool_validator is read directly. It is empty where its model doesn't run.
     rocketpool AS (
         SELECT validator_index, concat('rocket-pool/node/', node_operator) AS operator
-        FROM {{ index .dep "{{transformation}}" "fct_rocketpool_validator" "helpers" "from" }} FINAL
+        FROM `{{ .self.database }}`.`fct_rocketpool_validator` FINAL
     ),
     nodes AS (
         SELECT

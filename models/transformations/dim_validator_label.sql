@@ -9,6 +9,7 @@ dependencies:
   - "{{transformation}}.dim_validator_attribution"
   - "{{transformation}}.int_validator_attribution_stakalytics"
   - "{{transformation}}.dim_stakalytics_entity"
+  - "{{transformation}}.dim_validator"
 ---
 -- One row per label of each attribution role, from the validators' current attribution: its display name and the
 -- evidence behind it. source and basis are the ones most of its validators carry, and method is the Stakalytics
@@ -40,10 +41,15 @@ WITH
         FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }} FINAL
         GROUP BY validator_index
     ),
+    statuses AS (
+        SELECT validator_index, status
+        FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
+    ),
     labels AS (
-        SELECT role, label, source, basis, method
+        SELECT role, label, source, basis, method, s.status IN ('active_ongoing', 'active_exiting', 'active_slashed') AS active
         FROM current AS c
         GLOBAL LEFT JOIN methods AS m ON m.validator_index = c.validator_index
+        GLOBAL LEFT JOIN statuses AS s ON s.validator_index = c.validator_index
         ARRAY JOIN
             ['organisation', 'allocator', 'operator_organisation', 'operator', 'principal', 'custodian'] AS role,
             [c.organisation, c.allocator, c.operator_organisation, c.operator,
@@ -83,7 +89,7 @@ FROM (
         topK(1)(source)[1] AS source,
         topK(1)(basis)[1] AS basis,
         topK(1)(method)[1] AS method,
-        toUInt32(count()) AS validator_count
+        toUInt32(countIf(active)) AS validator_count
     FROM labels
     GROUP BY role, label
 ) AS l

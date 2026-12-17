@@ -25,7 +25,7 @@ message IntValidatorAttributionStakalytics {
   string allocator_basis = 17;
   // Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute
   string allocator_method = 18;
-  // Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator; empty otherwise
+  // Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise
   string operator = 19;
   // Organisation running the operator, set as operator is
   string operator_organisation = 20;
@@ -63,7 +63,7 @@ message ListIntValidatorAttributionStakalyticsRequest {
   StringFilter allocator_basis = 7;
   // Filter by allocator_method - Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute (optional)
   StringFilter allocator_method = 8;
-  // Filter by operator - Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator; empty otherwise (optional)
+  // Filter by operator - Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise (optional)
   StringFilter operator = 9;
   // Filter by operator_organisation - Organisation running the operator, set as operator is (optional)
   StringFilter operator_organisation = 10;

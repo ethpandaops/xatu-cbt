@@ -1,8 +1,7 @@
 model: int_block_graffiti_release
 network: mainnet
 skip_wait:
-    # The Rocket Pool registry and the validator snapshot need execution and validator fixtures this test does not load.
-    - fct_rocketpool_validator
+    # The validator snapshot needs validator fixtures this test does not load.
     - dim_validator
 external_data:
     canonical_beacon_block_graffiti:

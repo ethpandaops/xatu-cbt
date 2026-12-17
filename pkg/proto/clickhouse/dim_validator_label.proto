@@ -26,7 +26,7 @@ message DimValidatorLabel {
   string basis = 18;
   // Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources
   string method = 19;
-  // Validators currently carrying the label, active or not
+  // Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0
   uint32 validator_count = 20;
 }
 
@@ -52,7 +52,7 @@ message ListDimValidatorLabelRequest {
   StringFilter basis = 8;
   // Filter by method - Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources (optional)
   StringFilter method = 9;
-  // Filter by validator_count - Validators currently carrying the label, active or not (optional)
+  // Filter by validator_count - Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0 (optional)
   UInt32Filter validator_count = 10;
 
   // The maximum number of dim_validator_label to return.

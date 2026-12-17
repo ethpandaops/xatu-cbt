@@ -44,7 +44,7 @@ type DimValidatorLabel struct {
 	Basis string `protobuf:"bytes,18,opt,name=basis,proto3" json:"basis,omitempty"`
 	// Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources
 	Method string `protobuf:"bytes,19,opt,name=method,proto3" json:"method,omitempty"`
-	// Validators currently carrying the label, active or not
+	// Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0
 	ValidatorCount uint32 `protobuf:"varint,20,opt,name=validator_count,json=validatorCount,proto3" json:"validator_count,omitempty"`
 }
 
@@ -174,7 +174,7 @@ type ListDimValidatorLabelRequest struct {
 	Basis *StringFilter `protobuf:"bytes,8,opt,name=basis,proto3" json:"basis,omitempty"`
 	// Filter by method - Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources (optional)
 	Method *StringFilter `protobuf:"bytes,9,opt,name=method,proto3" json:"method,omitempty"`
-	// Filter by validator_count - Validators currently carrying the label, active or not (optional)
+	// Filter by validator_count - Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0 (optional)
 	ValidatorCount *UInt32Filter `protobuf:"bytes,10,opt,name=validator_count,json=validatorCount,proto3" json:"validator_count,omitempty"`
 	// The maximum number of dim_validator_label to return.
 	// If unspecified, at most 100 items will be returned.

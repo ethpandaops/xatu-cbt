@@ -43,7 +43,7 @@ type IntValidatorAttributionStakalytics struct {
 	AllocatorBasis string `protobuf:"bytes,17,opt,name=allocator_basis,json=allocatorBasis,proto3" json:"allocator_basis,omitempty"`
 	// Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute
 	AllocatorMethod string `protobuf:"bytes,18,opt,name=allocator_method,json=allocatorMethod,proto3" json:"allocator_method,omitempty"`
-	// Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator; empty otherwise
+	// Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise
 	Operator string `protobuf:"bytes,19,opt,name=operator,proto3" json:"operator,omitempty"`
 	// Organisation running the operator, set as operator is
 	OperatorOrganisation string `protobuf:"bytes,20,opt,name=operator_organisation,json=operatorOrganisation,proto3" json:"operator_organisation,omitempty"`
@@ -227,7 +227,7 @@ type ListIntValidatorAttributionStakalyticsRequest struct {
 	AllocatorBasis *StringFilter `protobuf:"bytes,7,opt,name=allocator_basis,json=allocatorBasis,proto3" json:"allocator_basis,omitempty"`
 	// Filter by allocator_method - Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute (optional)
 	AllocatorMethod *StringFilter `protobuf:"bytes,8,opt,name=allocator_method,json=allocatorMethod,proto3" json:"allocator_method,omitempty"`
-	// Filter by operator - Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator; empty otherwise (optional)
+	// Filter by operator - Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise (optional)
 	Operator *StringFilter `protobuf:"bytes,9,opt,name=operator,proto3" json:"operator,omitempty"`
 	// Filter by operator_organisation - Organisation running the operator, set as operator is (optional)
 	OperatorOrganisation *StringFilter `protobuf:"bytes,10,opt,name=operator_organisation,json=operatorOrganisation,proto3" json:"operator_organisation,omitempty"`

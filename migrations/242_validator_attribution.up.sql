@@ -14,7 +14,7 @@ CREATE TABLE int_validator_attribution_stakalytics_local ON CLUSTER '{cluster}' 
     `allocator` LowCardinality(String) COMMENT 'Staking product or protocol module that chose the operator, such as coinbase/prime or lido/1, empty when unattributed',
     `allocator_basis` LowCardinality(String) COMMENT 'How the allocator is known: derived (read from protocol contracts), asserted (a recorded decision) or inferred (a heuristic)',
     `allocator_method` LowCardinality(String) COMMENT 'Stakalytics method behind the allocator, such as lido.signing_key or decision.attribute',
-    `operator` String COMMENT 'Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator; empty otherwise' CODEC(ZSTD(1)),
+    `operator` String COMMENT 'Who runs the keys, such as a Lido node operator lido/1/10. Set on the interval holding snapshot_epoch, and on earlier intervals when every current validator of the box shares it or the validator kept its allocator, empty otherwise' CODEC(ZSTD(1)),
     `operator_organisation` LowCardinality(String) COMMENT 'Organisation running the operator, set as operator is',
     `operator_basis` LowCardinality(String) COMMENT 'How the operator is known: derived, asserted or inferred',
     `operator_method` LowCardinality(String) COMMENT 'Stakalytics method behind the operator',
@@ -719,7 +719,7 @@ CREATE TABLE dim_validator_label_local ON CLUSTER '{cluster}' (
     `source` LowCardinality(String) COMMENT 'Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster',
     `basis` LowCardinality(String) COMMENT 'How most of them are known: derived, asserted, inferred or legacy, empty for a principal or custodian Stakalytics names',
     `method` LowCardinality(String) COMMENT 'Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources',
-    `validator_count` UInt32 COMMENT 'Validators currently carrying the label, active or not' CODEC(ZSTD(1))
+    `validator_count` UInt32 COMMENT 'Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',
