@@ -68,6 +68,10 @@ message FctOpWithdrawal {
   google.protobuf.StringValue finalized_transaction_hash = 37;
   // Submitter whose proof the finalization used, on OptimismPortal2
   google.protobuf.StringValue finalized_proof_submitter = 38;
+  // Latest answer from int_op_withdrawal_check on whether L2 sent the withdrawal, NULL when no read has answered yet
+  google.protobuf.BoolValue l2_sent = 39;
+  // Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent
+  bool l2_sent_confirmed_false = 40;
 }
 
 // Request for listing fct_op_withdrawal records
@@ -130,6 +134,10 @@ message ListFctOpWithdrawalRequest {
   NullableStringFilter finalized_transaction_hash = 27 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_proof_submitter - Submitter whose proof the finalization used, on OptimismPortal2 (optional)
   NullableStringFilter finalized_proof_submitter = 28 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_sent - Latest answer from int_op_withdrawal_check on whether L2 sent the withdrawal, NULL when no read has answered yet (optional)
+  NullableBoolFilter l2_sent = 29 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by l2_sent_confirmed_false - Whether two L2 endpoints agreed the withdrawal was not sent and no read has found it sent (optional)
+  BoolFilter l2_sent_confirmed_false = 30 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_op_withdrawal to return.
   // If unspecified, at most 100 items will be returned.
