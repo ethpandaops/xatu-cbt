@@ -25,8 +25,8 @@ dependencies:
 -- finalization. It needs a new proof once the chain stops using its factory or
 -- L2OutputOracle, at the block after that contract's last block in
 -- dim_bridge_contract, or at once when dim_bridge_contract never listed it, and
--- once its game is retired or blacklisted, or at once when the game was not of
--- the respected type when created. Otherwise it could have been finalized once
+-- once its game is retired or blacklisted. The respected game type needs no
+-- check, as fct_op_withdrawal explains. Otherwise it could have been finalized once
 -- the proof is more than the proof maturity delay old and its game resolved for
 -- the defender more than the finality delay before, with the delays in force at
 -- the end of the day, as in fct_op_withdrawal. Proofs made against an
@@ -101,7 +101,7 @@ games AS (
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
 ),
 game_rule_events AS (
-    -- Retirements, respected game types and blacklisted games, for every chain
+    -- Retirements and blacklisted games, for every chain
     -- the emitting portal or AnchorStateRegistry serves.
     SELECT
         r.served_chain AS served_chain,
@@ -113,11 +113,6 @@ game_rule_events AS (
             c.event_name = 'respected_game_type_set' AND c.topic2 != '', toDateTime(reinterpretAsUInt64(reverse(unhex(substring(c.topic2, 51, 16))))),
             NULL
         ) AS retire_created_until,
-        multiIf(
-            c.event_name = 'respected_game_type_set' AND c.topic1 != '', reinterpretAsUInt32(reverse(unhex(substring(c.topic1, 59, 8)))),
-            c.event_name = 'respected_game_type_set', reinterpretAsUInt32(reverse(unhex(substring(c.data, 59, 8)))),
-            NULL
-        ) AS respected_game_type,
         if(c.event_name = 'dispute_game_blacklisted', lower(concat('0x', substring(c.topic1, 27, 40))), '') AS blacklisted_game
     FROM {{ index .dep "{{transformation}}" "int_bridge_contract_change" "helpers" "from" }} AS c FINAL
     GLOBAL INNER JOIN (
@@ -151,21 +146,10 @@ chain_retirements AS (
     GROUP BY served_chain
 ),
 game_validity AS (
-    -- When each game was blacklisted for each chain it secures, and whether its
-    -- type was the respected one when it was created.
-    SELECT
-        g.served_chain AS served_chain,
-        g.game_address AS game_address,
-        minIf(toNullable(e.event_date_time), e.blacklisted_game = g.game_address) AS blacklisted_date_time,
-        argMaxIf(e.respected_game_type, e.event_date_time,
-            e.respected_game_type IS NOT NULL AND e.respected_game_type != 4294967295 AND e.event_date_time <= g.created_date_time) AS respected_at_creation,
-        countIf(e.respected_game_type IS NOT NULL AND e.respected_game_type != 4294967295 AND e.event_date_time <= g.created_date_time) > 0
-            AND respected_at_creation != any(g.game_type) AS not_respected
-    FROM (
-        SELECT game_address, game_type, created_date_time, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
-        FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
-    ) AS g
-    GLOBAL INNER JOIN game_rule_events AS e ON e.served_chain = g.served_chain
+    -- When each game was blacklisted for each chain it secures.
+    SELECT served_chain, blacklisted_game AS game_address, min(event_date_time) AS blacklisted_date_time
+    FROM game_rule_events
+    WHERE blacklisted_game != ''
     GROUP BY served_chain, game_address
 ),
 
@@ -203,8 +187,7 @@ open_days AS (
             r.served_chain IS NULL
             OR r.retired_date_time < day_end
             OR arrayExists((t, u) -> t < day_end AND (s.proven_date_time <= u OR ifNull(g.created_date_time <= u, false)), cr.retired_times, cr.retired_untils)
-            OR gv.blacklisted_date_time < day_end
-            OR gv.not_respected,
+            OR gv.blacklisted_date_time < day_end,
             false) AS reproving,
         NOT reproving AND s.source IS NOT NULL AND ifNull(
             s.proven_date_time + toIntervalSecond(
