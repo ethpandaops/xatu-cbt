@@ -17,7 +17,7 @@ message FctValidatorStakeByLabelDaily {
   string day_start_date = 12;
   // Epoch of the day's snapshot, the same as fct_validator_stake_by_entity_daily
   uint32 epoch = 13;
-  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another)
+  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
   string role = 14;
   // The role's label from dim_validator_attribution as of the snapshot epoch, unknown when the validator has none
   string label = 15;
@@ -32,7 +32,7 @@ message ListFctValidatorStakeByLabelDailyRequest {
   // Filter by day_start_date - Start of the UTC day (PRIMARY KEY - required)
   StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
 
-  // Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another) (ORDER BY column 2 - optional)
+  // Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it) (ORDER BY column 2 - optional)
   StringFilter role = 2 [(google.api.field_behavior) = OPTIONAL];
 
   // Filter by label - The role's label from dim_validator_attribution as of the snapshot epoch, unknown when the validator has none (ORDER BY column 3 - optional)

@@ -33,9 +33,9 @@ GLOBAL ASOF LEFT JOIN (
     SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(allocator, '') AS allocator,
         nullIf(operator_organisation, '') AS operator_organisation, nullIf(operator, '') AS operator
     FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
-    -- Fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
-    WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0
-        AND validator_index GLOBAL IN (SELECT proposer_validator_index FROM {{ index .dep "{{transformation}}" "fct_block_proposer_head" "helpers" "from" }} FINAL WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }}))
+    -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+    {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0
+        AND {{ else }}WHERE {{ end }}validator_index GLOBAL IN (SELECT proposer_validator_index FROM {{ index .dep "{{transformation}}" "fct_block_proposer_head" "helpers" "from" }} FINAL WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }}))
 ) AS va
     ON bph.proposer_validator_index = va.validator_index
     AND bph.epoch >= va.from_epoch

@@ -12,7 +12,8 @@ SELF_TABLE picks what is loaded:
   describes the latest epoch: the interval holding it takes the validator's operator, principal and custodian, and
   an earlier interval takes the operator its box's current validators all share, else the validator's current
   operator when the allocator is the same. Exited validators in boxes with several operators have none.
-  A dataset older than the one loaded is skipped, and everything is written in one insert.
+  Operators carried back to earlier intervals are marked inferred. A dataset older than the one loaded is
+  skipped, one far smaller than it is refused, and everything is written in one request.
 - dim_stakalytics_entity: entities.csv, with the owner of each operator organisation from validators.csv.gz.
 
 Only STAKALYTICS_NETWORK (mainnet) has data; other networks load nothing. STAKALYTICS_URL may be a file:// URL,
@@ -34,12 +35,25 @@ from datetime import datetime, timezone
 
 DEFAULT_URL = "https://pintail.xyz/staking/treemap/data/dataset/"
 LICENCE = "CC-BY-4.0"
-FORMAT_PREFIX = "stakalytics-treemap-dataset/"
+FORMAT = "stakalytics-treemap-dataset/2"
+MIN_SHARE_OF_PREVIOUS = 0.8
 HTTP_TIMEOUT = 300
 USER_AGENT = "ethpandaops/xatu-cbt"
 
 
-def clickhouse(query, data=b"", params=None, settings=None):
+def multipart(files):
+    boundary = "stakalytics-" + hashlib.sha256(os.urandom(16)).hexdigest()[:24]
+    body = b""
+    for name, content in files.items():
+        body += (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{name}\"\r\n"
+            "Content-Type: application/octet-stream\r\n\r\n"
+        ).encode() + content + b"\r\n"
+    return body + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
+
+
+def clickhouse(query, data=b"", params=None, settings=None, tables=None):
+    """Runs query over HTTP. tables maps an external table name to (format, structure, content), sent with the query."""
     parsed = urllib.parse.urlparse(os.environ["CLICKHOUSE_URL"])
     netloc = parsed.hostname + (f":{parsed.port}" if parsed.port else "")
     args = dict(urllib.parse.parse_qsl(parsed.query))
@@ -47,8 +61,16 @@ def clickhouse(query, data=b"", params=None, settings=None):
     for name, value in (params or {}).items():
         args[f"param_{name}"] = value
     args.update(settings or {})
+    content_type = None
+    if tables:
+        for name, (fmt, structure, _) in tables.items():
+            args[f"{name}_format"] = fmt
+            args[f"{name}_structure"] = structure
+        data, content_type = multipart({name: content for name, (_, _, content) in tables.items()})
     target = urllib.parse.urlunparse((parsed.scheme, netloc, parsed.path or "/", "", urllib.parse.urlencode(args), ""))
     request = urllib.request.Request(target, data=data, method="POST")
+    if content_type:
+        request.add_header("Content-Type", content_type)
     if parsed.username:
         credentials = f"{urllib.parse.unquote(parsed.username)}:{urllib.parse.unquote(parsed.password or '')}"
         request.add_header("Authorization", "Basic " + base64.b64encode(credentials.encode()).decode())
@@ -71,9 +93,10 @@ class Dataset:
         self.manifest = json.loads(fetch(self.base + "manifest.json"))
         if self.manifest.get("licence") != LICENCE:
             raise ValueError(f"manifest licence is {self.manifest.get('licence')!r}, expected {LICENCE}")
-        if not str(self.manifest.get("format", "")).startswith(FORMAT_PREFIX):
+        if self.manifest.get("format") != FORMAT:
             raise ValueError(f"unknown dataset format {self.manifest.get('format')!r}")
         self.hashes = {f["name"]: f["sha256"] for f in self.manifest["files"]}
+        self.rows = {f["name"]: int(f.get("rows") or 0) for f in self.manifest["files"]}
         self.through_epoch = int(self.manifest["through_epoch"])
         self.through_time = datetime.fromisoformat(self.manifest["through_time"].replace("Z", "+00:00"))
 
@@ -125,10 +148,13 @@ def box_operators(validators):
 
 
 def load_attribution(dataset, table, task_start):
-    loaded = clickhouse(f"SELECT max(snapshot_epoch) FROM {target(table)} FORMAT TSV").strip()
-    if loaded and int(loaded) > dataset.through_epoch:
+    loaded, previous = clickhouse(f"SELECT max(snapshot_epoch), count() FROM {target(table)} FINAL FORMAT TSV").split()
+    if int(loaded) > dataset.through_epoch:
         print(f"Already loaded data through epoch {loaded}, newer than this dataset's {dataset.through_epoch}; nothing to load")
         return
+    intervals = dataset.rows.get("attributions.parquet", 0)
+    if intervals < MIN_SHARE_OF_PREVIOUS * int(previous):
+        raise ValueError(f"attributions.parquet has {intervals} intervals, under {MIN_SHARE_OF_PREVIOUS:.0%} of the {previous} loaded")
     boxes = list(csv.DictReader(io.StringIO(dataset.csv("boxes.csv").decode())))
     attributions = dataset.file("attributions.parquet")
     validators = dataset.csv("validators.csv.gz")
@@ -136,50 +162,37 @@ def load_attribution(dataset, table, task_start):
     quote = lambda value: "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
     as_array = lambda values: "[" + ",".join(quote(v) for v in values) + "]"
     box_field = lambda field: as_array(operators.get(b["box_id"], {}).get(field, "") for b in boxes)
-    session = {"session_id": f"stakalytics-{os.environ['SELF_DATABASE']}-{task_start}", "session_timeout": "600"}
-    clickhouse(
-        """CREATE TEMPORARY TABLE current_validators (validator_index UInt32, allocator String, operator String, operator_basis String,
-            operator_method String, operator_organisation String, operator_owner String, principal String,
-            custodian String) ENGINE = Memory""",
-        settings=session,
-    )
-    clickhouse(
-        "INSERT INTO current_validators FORMAT CSVWithNames",
-        validators,
-        settings={**session, "input_format_skip_unknown_fields": "1"},
-    )
-    current = f"from_epoch <= {dataset.through_epoch} AND (to_epoch IS NULL OR to_epoch > {dataset.through_epoch})"
+    current = f"a.from_epoch <= {dataset.through_epoch} AND (a.to_epoch IS NULL OR a.to_epoch > {dataset.through_epoch})"
     box = lambda name: f"transform(a.node_id, {{box:Array(Int64)}}, {{{name}:Array(String)}}, '')"
     same_allocator = f"v.allocator != '' AND v.allocator = {box('allocator')}"
     known = f"{box('box_operator')} != '' OR {box('box_operator_organisation')} != ''"
     operator = lambda name: f"multiIf({current}, v.{name}, {known}, {box('box_' + name)}, {same_allocator}, v.{name}, '')"
+    projected = f"NOT ({current}) AND ({known} OR {same_allocator})"
     clickhouse(
         f"""INSERT INTO {target(table)} (updated_date_time, validator_index, from_epoch, to_epoch, organisation,
             allocator, allocator_basis, allocator_method, operator, operator_organisation, operator_basis,
             operator_method, operator_owner, principal, custodian, snapshot_epoch)
         SELECT
             fromUnixTimestamp({task_start}),
-            toUInt32(a.validator_index) AS validator_index,
-            toUInt32(a.from_epoch) AS from_epoch,
-            CAST(a.to_epoch AS Nullable(UInt32)) AS to_epoch,
+            toUInt32(a.validator_index),
+            toUInt32(a.from_epoch),
+            CAST(a.to_epoch AS Nullable(UInt32)),
             {box("organisation")},
             {box("allocator")},
             {box("basis")},
             {box("method")},
             {operator("operator")},
             {operator("operator_organisation")},
-            {operator("operator_basis")},
+            if({projected}, 'inferred', {operator("operator_basis")}),
             {operator("operator_method")},
             {operator("operator_owner")},
             if({current}, v.principal, ''),
             if({current}, v.custodian, ''),
             {dataset.through_epoch}
-        FROM input('validator_index Int64, from_epoch Int64, to_epoch Nullable(Int64), node_id Int64') AS a
-        LEFT JOIN current_validators AS v ON v.validator_index = toUInt32(a.validator_index)
-        SETTINGS join_use_nulls = 0
-        FORMAT Parquet""",
-        attributions,
-        {
+        FROM attributions AS a
+        LEFT JOIN validators AS v ON v.validator_index = toUInt32(a.validator_index)
+        SETTINGS join_use_nulls = 0""",
+        params={
             "box": "[" + ",".join(b["box_id"] for b in boxes) + "]",
             "organisation": as_array(b["organisation"] for b in boxes),
             "allocator": as_array(b["allocator"] for b in boxes),
@@ -191,7 +204,20 @@ def load_attribution(dataset, table, task_start):
             "box_operator_method": box_field("operator_method"),
             "box_operator_owner": box_field("operator_owner"),
         },
-        settings=session,
+        settings={"input_format_skip_unknown_fields": "1"},
+        tables={
+            "attributions": (
+                "Parquet",
+                "validator_index Int64, from_epoch Int64, to_epoch Nullable(Int64), node_id Int64",
+                attributions,
+            ),
+            "validators": (
+                "CSVWithNames",
+                "validator_index UInt32, allocator String, operator String, operator_basis String, operator_method String, "
+                "operator_organisation String, operator_owner String, principal String, custodian String",
+                validators,
+            ),
+        },
     )
     cleanup(table, task_start)
     rows = clickhouse(f"SELECT count(), countIf(operator_organisation != '') FROM {target(table)} FINAL FORMAT TSV").split()

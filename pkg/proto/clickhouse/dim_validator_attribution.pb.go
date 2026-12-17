@@ -51,7 +51,7 @@ type DimValidatorAttribution struct {
 	OrganisationSource string `protobuf:"bytes,21,opt,name=organisation_source,json=organisationSource,proto3" json:"organisation_source,omitempty"`
 	// How the organisation is known: derived, asserted or inferred (Stakalytics and our own matching), or legacy (the address seed)
 	OrganisationBasis string `protobuf:"bytes,22,opt,name=organisation_basis,json=organisationBasis,proto3" json:"organisation_basis,omitempty"`
-	// Source of the operator and operator organisation, as organisation_source
+	// Source of the operator, or of the operator organisation where there is no operator, as organisation_source. Where the Rocket Pool registry names the node, the operator organisation can still come from Stakalytics
 	OperatorSource string `protobuf:"bytes,23,opt,name=operator_source,json=operatorSource,proto3" json:"operator_source,omitempty"`
 	// How the operator is known, as organisation_basis
 	OperatorBasis string `protobuf:"bytes,24,opt,name=operator_basis,json=operatorBasis,proto3" json:"operator_basis,omitempty"`
@@ -217,7 +217,7 @@ type ListDimValidatorAttributionRequest struct {
 	OrganisationSource *StringFilter `protobuf:"bytes,11,opt,name=organisation_source,json=organisationSource,proto3" json:"organisation_source,omitempty"`
 	// Filter by organisation_basis - How the organisation is known: derived, asserted or inferred (Stakalytics and our own matching), or legacy (the address seed) (optional)
 	OrganisationBasis *StringFilter `protobuf:"bytes,12,opt,name=organisation_basis,json=organisationBasis,proto3" json:"organisation_basis,omitempty"`
-	// Filter by operator_source - Source of the operator and operator organisation, as organisation_source (optional)
+	// Filter by operator_source - Source of the operator, or of the operator organisation where there is no operator, as organisation_source. Where the Rocket Pool registry names the node, the operator organisation can still come from Stakalytics (optional)
 	OperatorSource *StringFilter `protobuf:"bytes,13,opt,name=operator_source,json=operatorSource,proto3" json:"operator_source,omitempty"`
 	// Filter by operator_basis - How the operator is known, as organisation_basis (optional)
 	OperatorBasis *StringFilter `protobuf:"bytes,14,opt,name=operator_basis,json=operatorBasis,proto3" json:"operator_basis,omitempty"`

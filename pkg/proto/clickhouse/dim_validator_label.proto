@@ -10,7 +10,7 @@ option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 message DimValidatorLabel {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
-  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another)
+  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
   string role = 12;
   // The label, as dim_validator_attribution writes it
   string label = 13;
@@ -22,7 +22,7 @@ message DimValidatorLabel {
   string url = 16;
   // Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster
   string source = 17;
-  // How most of them are known: derived, asserted, inferred or legacy, empty for a principal or custodian Stakalytics names
+  // How most of them are known: derived, asserted, inferred or legacy, empty for principal and custodian
   string basis = 18;
   // Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources
   string method = 19;
@@ -32,7 +32,7 @@ message DimValidatorLabel {
 
 // Request for listing dim_validator_label records
 message ListDimValidatorLabelRequest {
-  // Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another) (PRIMARY KEY - required)
+  // Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it) (PRIMARY KEY - required)
   StringFilter role = 1;
 
   // Filter by label - The label, as dim_validator_attribution writes it (ORDER BY column 2 - optional)
@@ -48,7 +48,7 @@ message ListDimValidatorLabelRequest {
   StringFilter url = 6;
   // Filter by source - Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster (optional)
   StringFilter source = 7;
-  // Filter by basis - How most of them are known: derived, asserted, inferred or legacy, empty for a principal or custodian Stakalytics names (optional)
+  // Filter by basis - How most of them are known: derived, asserted, inferred or legacy, empty for principal and custodian (optional)
   StringFilter basis = 8;
   // Filter by method - Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources (optional)
   StringFilter method = 9;
@@ -79,7 +79,7 @@ message ListDimValidatorLabelResponse {
 
 // Request for getting a single dim_validator_label record by primary key
 message GetDimValidatorLabelRequest {
-  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another)
+  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
   string role = 1; // Primary key (required)
 }
 

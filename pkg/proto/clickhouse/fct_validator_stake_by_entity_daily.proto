@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Active validators and stake by organisation and operator organisation and withdrawal credential type, one snapshot per day
+// Active validators and stake by organisation and operator organisation and withdrawal credential type, one snapshot per day. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctValidatorStakeByEntityDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -23,14 +23,16 @@ message FctValidatorStakeByEntityDaily {
   string organisation = 15;
   // Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, unknown when not attributed
   string operator_organisation = 16;
+  // The organisation, under the column name readers used before the attribution roles
+  string entity = 17;
   // Withdrawal credential prefix at the snapshot: 0x00, 0x01 or 0x02
-  string credential_type = 17;
+  string credential_type = 18;
   // Active validators (active_ongoing, active_exiting, active_slashed)
-  uint32 active_validator_count = 18;
+  uint32 active_validator_count = 19;
   // Sum of active validators' effective balance in Gwei (active stake)
-  uint64 active_effective_balance = 19;
+  uint64 active_effective_balance = 20;
   // Sum of active validators' balance in Gwei
-  uint64 active_balance = 20;
+  uint64 active_balance = 21;
 }
 
 // Request for listing fct_validator_stake_by_entity_daily records
@@ -53,24 +55,26 @@ message ListFctValidatorStakeByEntityDailyRequest {
   UInt32Filter epoch = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by epoch_start_date_time - Wall clock time when the snapshot epoch started (optional)
   UInt32Filter epoch_start_date_time = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  StringFilter entity = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by active_validator_count - Active validators (active_ongoing, active_exiting, active_slashed) (optional)
-  UInt32Filter active_validator_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter active_validator_count = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by active_effective_balance - Sum of active validators' effective balance in Gwei (active stake) (optional)
-  UInt64Filter active_effective_balance = 9 [(google.api.field_behavior) = OPTIONAL];
+  UInt64Filter active_effective_balance = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by active_balance - Sum of active validators' balance in Gwei (optional)
-  UInt64Filter active_balance = 10 [(google.api.field_behavior) = OPTIONAL];
+  UInt64Filter active_balance = 11 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_validator_stake_by_entity_daily to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 11 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 12 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctValidatorStakeByEntityDaily` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 12 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 13 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 13 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 14 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_validator_stake_by_entity_daily records
@@ -95,7 +99,7 @@ message GetFctValidatorStakeByEntityDailyResponse {
 
 // Query fct_validator_stake_by_entity_daily data
 service FctValidatorStakeByEntityDailyService {
-  // List records | Active validators and stake by organisation and operator organisation and withdrawal credential type, one snapshot per day
+  // List records | Active validators and stake by organisation and operator organisation and withdrawal credential type, one snapshot per day. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctValidatorStakeByEntityDailyRequest) returns (ListFctValidatorStakeByEntityDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_validator_stake_by_entity_daily"

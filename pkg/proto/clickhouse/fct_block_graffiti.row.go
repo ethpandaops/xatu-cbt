@@ -28,6 +28,7 @@ type FctBlockGraffitiRow struct {
 	Allocator string `ch:"allocator" json:"allocator"`
 	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Operator string `ch:"operator" json:"operator"`
+	Entity string `ch:"entity" json:"entity"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -57,5 +58,6 @@ func (r *FctBlockGraffitiRow) ToProto() *FctBlockGraffiti {
 	p.Allocator = r.Allocator
 	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Operator = r.Operator
+	p.Entity = r.Entity
 	return p
 }

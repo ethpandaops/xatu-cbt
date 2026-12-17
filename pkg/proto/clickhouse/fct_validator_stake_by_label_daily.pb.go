@@ -34,7 +34,7 @@ type FctValidatorStakeByLabelDaily struct {
 	DayStartDate string `protobuf:"bytes,12,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
 	// Epoch of the day's snapshot, the same as fct_validator_stake_by_entity_daily
 	Epoch uint32 `protobuf:"varint,13,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	// Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another)
+	// Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
 	Role string `protobuf:"bytes,14,opt,name=role,proto3" json:"role,omitempty"`
 	// The role's label from dim_validator_attribution as of the snapshot epoch, unknown when the validator has none
 	Label string `protobuf:"bytes,15,opt,name=label,proto3" json:"label,omitempty"`
@@ -133,7 +133,7 @@ type ListFctValidatorStakeByLabelDailyRequest struct {
 
 	// Filter by day_start_date - Start of the UTC day (PRIMARY KEY - required)
 	DayStartDate *StringFilter `protobuf:"bytes,1,opt,name=day_start_date,json=dayStartDate,proto3" json:"day_start_date,omitempty"`
-	// Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another) (ORDER BY column 2 - optional)
+	// Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it) (ORDER BY column 2 - optional)
 	Role *StringFilter `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
 	// Filter by label - The role's label from dim_validator_attribution as of the snapshot epoch, unknown when the validator has none (ORDER BY column 3 - optional)
 	Label *StringFilter `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`

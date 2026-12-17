@@ -333,6 +333,40 @@ func BuildListFctBlockProposerEntityQuery(req *ListFctBlockProposerEntityRequest
 		}
 	}
 
+	// Add filter for column: entity
+	if req.Entity != nil {
+		switch filter := req.Entity.Filter.(type) {
+		case *NullableStringFilter_Eq:
+			qb.AddCondition("entity", "=", filter.Eq)
+		case *NullableStringFilter_Ne:
+			qb.AddCondition("entity", "!=", filter.Ne)
+		case *NullableStringFilter_Contains:
+			qb.AddLikeCondition("entity", "%" + filter.Contains + "%")
+		case *NullableStringFilter_StartsWith:
+			qb.AddLikeCondition("entity", filter.StartsWith + "%")
+		case *NullableStringFilter_EndsWith:
+			qb.AddLikeCondition("entity", "%" + filter.EndsWith)
+		case *NullableStringFilter_Like:
+			qb.AddLikeCondition("entity", filter.Like)
+		case *NullableStringFilter_NotLike:
+			qb.AddNotLikeCondition("entity", filter.NotLike)
+		case *NullableStringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("entity", StringSliceToInterface(filter.In.Values))
+			}
+		case *NullableStringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("entity", StringSliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableStringFilter_IsNull:
+			qb.AddIsNullCondition("entity")
+		case *NullableStringFilter_IsNotNull:
+			qb.AddIsNotNullCondition("entity")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -358,7 +392,7 @@ func BuildListFctBlockProposerEntityQuery(req *ListFctBlockProposerEntityRequest
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "organisation", "allocator", "operator_organisation", "operator"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "organisation", "allocator", "operator_organisation", "operator", "entity"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -370,7 +404,7 @@ func BuildListFctBlockProposerEntityQuery(req *ListFctBlockProposerEntityRequest
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "entity"}
 
 	return BuildParameterizedQuery("fct_block_proposer_entity", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -390,7 +424,7 @@ func BuildGetFctBlockProposerEntityQuery(req *GetFctBlockProposerEntityRequest, 
 	orderByClause := " ORDER BY slot_start_date_time"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "organisation", "allocator", "operator_organisation", "operator", "entity"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_proposer_entity", columns, qb, orderByClause, 1, 0, options...)

@@ -28,7 +28,7 @@ type DimValidatorLabel struct {
 
 	// Timestamp when the record was last updated
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another)
+	// Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
 	Role string `protobuf:"bytes,12,opt,name=role,proto3" json:"role,omitempty"`
 	// The label, as dim_validator_attribution writes it
 	Label string `protobuf:"bytes,13,opt,name=label,proto3" json:"label,omitempty"`
@@ -40,7 +40,7 @@ type DimValidatorLabel struct {
 	Url string `protobuf:"bytes,16,opt,name=url,proto3" json:"url,omitempty"`
 	// Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster
 	Source string `protobuf:"bytes,17,opt,name=source,proto3" json:"source,omitempty"`
-	// How most of them are known: derived, asserted, inferred or legacy, empty for a principal or custodian Stakalytics names
+	// How most of them are known: derived, asserted, inferred or legacy, empty for principal and custodian
 	Basis string `protobuf:"bytes,18,opt,name=basis,proto3" json:"basis,omitempty"`
 	// Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources
 	Method string `protobuf:"bytes,19,opt,name=method,proto3" json:"method,omitempty"`
@@ -156,7 +156,7 @@ type ListDimValidatorLabelRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another) (PRIMARY KEY - required)
+	// Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it) (PRIMARY KEY - required)
 	Role *StringFilter `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`
 	// Filter by label - The label, as dim_validator_attribution writes it (ORDER BY column 2 - optional)
 	Label *StringFilter `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
@@ -170,7 +170,7 @@ type ListDimValidatorLabelRequest struct {
 	Url *StringFilter `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
 	// Filter by source - Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster (optional)
 	Source *StringFilter `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
-	// Filter by basis - How most of them are known: derived, asserted, inferred or legacy, empty for a principal or custodian Stakalytics names (optional)
+	// Filter by basis - How most of them are known: derived, asserted, inferred or legacy, empty for principal and custodian (optional)
 	Basis *StringFilter `protobuf:"bytes,8,opt,name=basis,proto3" json:"basis,omitempty"`
 	// Filter by method - Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources (optional)
 	Method *StringFilter `protobuf:"bytes,9,opt,name=method,proto3" json:"method,omitempty"`
@@ -377,7 +377,7 @@ type GetDimValidatorLabelRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, the organisation unless Stakalytics names another) or custodian (who holds the withdrawal address, the principal unless Stakalytics names another)
+	// Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
 	Role string `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"` // Primary key (required)
 }
 

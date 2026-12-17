@@ -10,7 +10,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Every slot of the finalized chain with the organisation and operator of its scheduled proposer and how the proposal ended: canonical, orphaned or missed. Validators map to their organisation and operator organisation in dim_validator_attribution as of the epoch, and validators it does not name are unknown
+// Every slot of the finalized chain with the organisation and operator of its scheduled proposer and how the proposal ended: canonical, orphaned or missed. Validators map to their organisation and operator organisation in dim_validator_attribution as of the epoch, and validators it does not name are unknown. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctBlockProposerByEntity {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -30,12 +30,14 @@ message FctBlockProposerByEntity {
   string operator_organisation = 18;
   // The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, unknown when not attributed
   string operator = 19;
+  // The organisation, under the column name readers used before the attribution roles
+  string entity = 20;
   // The validator index of the scheduled proposer
-  uint32 proposer_validator_index = 20;
+  uint32 proposer_validator_index = 21;
   // The beacon block root, NULL when the slot was missed
-  google.protobuf.StringValue block_root = 21;
+  google.protobuf.StringValue block_root = 22;
   // canonical, orphaned (a block was seen but is not on the finalized chain) or missed (no block was seen)
-  string status = 22;
+  string status = 23;
 }
 
 // Request for listing fct_block_proposer_by_entity records
@@ -59,24 +61,26 @@ message ListFctBlockProposerByEntityRequest {
   StringFilter operator_organisation = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by operator - The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, unknown when not attributed (optional)
   StringFilter operator = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  StringFilter entity = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by proposer_validator_index - The validator index of the scheduled proposer (optional)
-  UInt32Filter proposer_validator_index = 10 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter proposer_validator_index = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_root - The beacon block root, NULL when the slot was missed (optional)
-  NullableStringFilter block_root = 11 [(google.api.field_behavior) = OPTIONAL];
+  NullableStringFilter block_root = 12 [(google.api.field_behavior) = OPTIONAL];
   // Filter by status - canonical, orphaned (a block was seen but is not on the finalized chain) or missed (no block was seen) (optional)
-  StringFilter status = 12 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter status = 13 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_block_proposer_by_entity to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 13 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 14 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctBlockProposerByEntity` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 14 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 15 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 15 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 16 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_block_proposer_by_entity records
@@ -101,7 +105,7 @@ message GetFctBlockProposerByEntityResponse {
 
 // Query fct_block_proposer_by_entity data
 service FctBlockProposerByEntityService {
-  // List records | Every slot of the finalized chain with the organisation and operator of its scheduled proposer and how the proposal ended: canonical, orphaned or missed. Validators map to their organisation and operator organisation in dim_validator_attribution as of the epoch, and validators it does not name are unknown
+  // List records | Every slot of the finalized chain with the organisation and operator of its scheduled proposer and how the proposal ended: canonical, orphaned or missed. Validators map to their organisation and operator organisation in dim_validator_attribution as of the epoch, and validators it does not name are unknown. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctBlockProposerByEntityRequest) returns (ListFctBlockProposerByEntityResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_block_proposer_by_entity"

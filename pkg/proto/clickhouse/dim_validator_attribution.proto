@@ -33,7 +33,7 @@ message DimValidatorAttribution {
   string organisation_source = 21;
   // How the organisation is known: derived, asserted or inferred (Stakalytics and our own matching), or legacy (the address seed)
   string organisation_basis = 22;
-  // Source of the operator and operator organisation, as organisation_source
+  // Source of the operator, or of the operator organisation where there is no operator, as organisation_source. Where the Rocket Pool registry names the node, the operator organisation can still come from Stakalytics
   string operator_source = 23;
   // How the operator is known, as organisation_basis
   string operator_basis = 24;
@@ -67,7 +67,7 @@ message ListDimValidatorAttributionRequest {
   StringFilter organisation_source = 11;
   // Filter by organisation_basis - How the organisation is known: derived, asserted or inferred (Stakalytics and our own matching), or legacy (the address seed) (optional)
   StringFilter organisation_basis = 12;
-  // Filter by operator_source - Source of the operator and operator organisation, as organisation_source (optional)
+  // Filter by operator_source - Source of the operator, or of the operator organisation where there is no operator, as organisation_source. Where the Rocket Pool registry names the node, the operator organisation can still come from Stakalytics (optional)
   StringFilter operator_source = 13;
   // Filter by operator_basis - How the operator is known, as organisation_basis (optional)
   StringFilter operator_basis = 14;
