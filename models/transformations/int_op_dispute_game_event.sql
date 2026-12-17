@@ -5,25 +5,24 @@ interval:
   type: block
   max: 50000
 fill:
-  direction: "tail"
+  direction: "head"
   allow_gap_skipping: false
 schedules:
   forwardfill: "@every 1m"
+  backfill: "@every 30s"
 tags:
   - execution
   - bridge
 dependencies:
-  - "{{transformation}}.int_op_dispute_game"
   - "{{external}}.canonical_execution_logs"
   - "{{external}}.canonical_execution_block"
 ---
--- Moves and resolutions of the games in int_op_dispute_game:
+-- Moves and resolutions of OP Stack dispute games, found by their signatures:
 --   Move(uint256 indexed parentIndex, bytes32 indexed claim, address indexed claimant)
 --   Resolved(uint8 indexed status)
 -- Some game types, such as Base's 621, emit Resolved with the status unindexed,
--- in the data.
--- A game only emits events after it is created, so this model follows
--- int_op_dispute_game and reads the games it already holds.
+-- in the data. Other contracts emitting the same signatures are kept too, and
+-- fct_op_dispute_game reads only the games int_op_dispute_game holds.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 logs AS (
@@ -37,11 +36,6 @@ logs AS (
         )
         AND (topic0 = '0x5e186f09b9c93491f14e277eea7faa5de6a2d4bda75a79af7a3684fbfb42da60'
             OR (topic1 IS NOT NULL AND topic2 IS NOT NULL AND topic3 IS NOT NULL))
-        AND address GLOBAL IN (
-            SELECT game_address
-            FROM {{ index .dep "{{transformation}}" "int_op_dispute_game" "helpers" "from" }} FINAL
-            WHERE block_number <= {{ .bounds.end }}
-        )
 ),
 blocks AS (
     SELECT block_number, block_date_time

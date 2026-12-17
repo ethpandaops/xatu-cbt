@@ -111,6 +111,40 @@ FROM values(
     ('robinhood_chain', 'arbitrum', 'erc20_gateway', '0x85001cc4867c5e1c22da4b79bb8852b9e2a06da0', 24994239, NULL, false, true, [], 'L1ERC20Gateway'),
     ('robinhood_chain', 'arbitrum', 'custom_gateway', '0x9368eaebfe6e063c69dcf8126711a6997e0ecee1', 24994239, NULL, false, true, [], 'L1CustomGateway'),
     ('robinhood_chain', 'arbitrum', 'weth_gateway', '0xf7e12b9614b509c747ab4423bc4acf923759cf1b', 24994239, NULL, false, false, [], 'L1WethGateway'),
+    -- Contracts that upgrade, own or pause the ones above. OP Mainnet, Unichain and,
+    -- until it moved to its own on 3 Mar 2026, Base pause through one SuperchainConfig.
+    ('op_mainnet', 'op_stack', 'proxy_admin', '0x543ba4aadbab8f9025686bd03993043599c6fb04', 17365800, NULL, false, false, [], 'ProxyAdmin'),
+    ('op_mainnet', 'op_stack', 'proxy_admin_owner', '0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a', 19193284, 25976343, false, false, [], 'ProxyAdmin owner Safe'),
+    ('op_mainnet', 'op_stack', 'proxy_admin_owner', '0x5a0aae59d09fccbddb6c6cceb07b7279367c3d2a', 25976344, NULL, false, false, ['unichain'], 'ProxyAdmin owner Safe'),
+    ('op_mainnet', 'op_stack', 'address_manager', '0xde1fcfb0851916ca5101820a69b13a4e276bd81f', 12686687, NULL, false, false, [], 'AddressManager'),
+    ('op_mainnet', 'op_stack', 'superchain_config', '0x95703e0982140d16f8eba6d158fccede42f04a4c', 19064589, 24578432, false, false, ['unichain', 'base'], 'SuperchainConfig'),
+    ('op_mainnet', 'op_stack', 'superchain_config', '0x95703e0982140d16f8eba6d158fccede42f04a4c', 24578433, NULL, false, false, ['unichain'], 'SuperchainConfig'),
+    ('unichain', 'op_stack', 'proxy_admin', '0x3b73fa8d82f511a3cae17b5a26e4e1a2d5e2f2a4', 21116348, NULL, false, false, [], 'ProxyAdmin'),
+    ('unichain', 'op_stack', 'address_manager', '0x8098f676033a377b9defe302e9fe6877cd63d575', 21116347, NULL, false, false, [], 'AddressManager'),
+    ('base', 'op_stack', 'proxy_admin', '0x0475cbcaebd9ce8afa5025828d5b98dfb67e059e', 17482143, NULL, false, false, [], 'ProxyAdmin'),
+    ('base', 'op_stack', 'proxy_admin_owner', '0x7bb41c3008b3f03fe483b28b8db90e19cf07595c', 17872326, NULL, false, false, [], 'ProxyAdmin owner Safe'),
+    ('base', 'op_stack', 'address_manager', '0x8efb6b5c4767b09dc9aa6af4eaa89f749522bae2', 17482143, NULL, false, false, [], 'AddressManager'),
+    ('base', 'op_stack', 'superchain_config', '0xb535ff7f118260a952ce65e7ff41b1743de8ee6c', 24578433, NULL, false, false, [], 'SuperchainConfig'),
+    -- Lighter. The rollup contract holds every asset, and took ETH once ETH became an
+    -- asset. Batch proofs go to the verifier proxy, whose implementation upgrades replace.
+    ('lighter', 'lighter', 'rollup', '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7', 21642011, 23939551, false, true, [], 'ZkLighter'),
+    ('lighter', 'lighter', 'rollup', '0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7', 23939552, NULL, true, true, [], 'ZkLighter'),
+    ('lighter', 'lighter', 'verifier', '0xac3ce44b6ff4e402858c99d5699ff63131572baa', 21642011, NULL, false, false, [], 'ZkLighterVerifier'),
+    ('lighter', 'lighter', 'governance', '0xa464da0b43f80ee3ffc4795cbbfc78472b5c81a1', 21642011, NULL, false, false, [], 'Governance'),
+    ('lighter', 'lighter', 'upgrade_gatekeeper', '0x94da8a995d0d82ef0fe7e509c6d76c22603b6f67', 21642011, NULL, false, false, [], 'UpgradeGatekeeper'),
+    -- Validity rollups, and the routers and gateways their proof checks go through.
+    -- Each router or gateway picks the verifier for a proof, and the verifiers behind
+    -- them are replaced often (Linea's about monthly), so they are not listed here.
+    -- Custody of these rollups is not checked yet.
+    ('zksync_era', 'zk_stack', 'rollup', '0x32400084c286cf3e17e7b677ea9583e60a000324', 16621828, NULL, false, false, [], 'Diamond proxy'),
+    ('zk_stack', 'zk_stack', 'verifier', '0x5d5d33b16d9e79d9d9b8196ec760e70a31a44711', 26129571, NULL, false, false, ['zksync_era'], 'DualVerifier (router)'),
+    ('linea', 'linea', 'rollup', '0xd19d4b5d358258f05d7b411e21a1460d11b0876f', 17677070, NULL, false, false, [], 'LineaRollup'),
+    ('scroll', 'scroll', 'rollup', '0xa13baf47339d63b743e7da8741db5456dac1e556', 18306934, NULL, false, false, [], 'ScrollChain'),
+    ('scroll', 'scroll', 'verifier', '0x4cea3e866e7c57fd75cb0ca3e9f5f1151d4ead3f', 20460107, NULL, false, false, [], 'MultipleVersionRollupVerifier (router)'),
+    ('starknet', 'starknet', 'rollup', '0xc662c410c0ecf747543f5ba90660f6abebd9c8c4', 13620297, NULL, false, false, [], 'Starknet core'),
+    ('agglayer', 'agglayer', 'rollup_manager', '0x5132a183e9f3cb7c848b0aac5ae0c4f0491b7ab2', 16896721, NULL, false, false, [], 'PolygonRollupManager'),
+    ('agglayer', 'agglayer', 'verifier', '0x046bb8bb98db4cecbb2929542686b74b516274b3', 22717971, NULL, false, false, [], 'SP1 verifier route (proxy)'),
+    ('sp1', 'sp1', 'verifier', '0x3b6041173b80e77f038f3f2c0f9744f04837185e', 20233410, NULL, false, false, [], 'SP1VerifierGateway (PLONK)'),
     -- LayerZero v2. The endpoint registered its message libraries in these
     -- blocks. USDT0's OFTAdapter and the Stargate pools hold what they lock, ETH
     -- in the native pool and a token in the others. The pools send through the

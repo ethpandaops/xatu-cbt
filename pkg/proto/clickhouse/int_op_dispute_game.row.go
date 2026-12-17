@@ -16,7 +16,6 @@ import (
 type IntOpDisputeGameRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	Factory string `ch:"factory" json:"factory"`
-	GameIndex uint64 `ch:"game_index" json:"game_index"`
 	GameAddress string `ch:"game_address" json:"game_address"`
 	GameType uint32 `ch:"game_type" json:"game_type"`
 	RootClaim *string `ch:"root_claim" json:"root_claim"`
@@ -40,7 +39,6 @@ func (r *IntOpDisputeGameRow) ToProto() *IntOpDisputeGame {
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.Factory = r.Factory
-	p.GameIndex = r.GameIndex
 	p.GameAddress = r.GameAddress
 	p.GameType = r.GameType
 	if r.RootClaim != nil {
