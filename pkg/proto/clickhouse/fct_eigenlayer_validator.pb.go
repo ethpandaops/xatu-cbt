@@ -53,9 +53,9 @@ type FctEigenlayerValidator struct {
 	WithdrawnDateTime *wrapperspb.UInt32Value `protobuf:"bytes,21,opt,name=withdrawn_date_time,json=withdrawnDateTime,proto3" json:"withdrawn_date_time,omitempty"`
 	// Whether the pod has proved the validator and not proved it fully withdrawn since
 	IsRestaked bool `protobuf:"varint,22,opt,name=is_restaked,json=isRestaked,proto3" json:"is_restaked,omitempty"`
-	// The validator balance in gwei from the latest balance proof of the pod, null when none
+	// The validator balance in gwei from the latest balance update the pod emitted, null when none. Capped at 32 ETH before checkpoints, and checkpoints emit an update only when the balance changed
 	LastBalanceGwei *wrapperspb.UInt64Value `protobuf:"bytes,23,opt,name=last_balance_gwei,json=lastBalanceGwei,proto3" json:"last_balance_gwei,omitempty"`
-	// The beacon chain timestamp of that balance proof, null when none
+	// The beacon chain timestamp that balance update proves against, null when none or when the pod had never checkpointed
 	LastBalanceProofDateTime *wrapperspb.UInt32Value `protobuf:"bytes,24,opt,name=last_balance_proof_date_time,json=lastBalanceProofDateTime,proto3" json:"last_balance_proof_date_time,omitempty"`
 }
 
@@ -219,9 +219,9 @@ type ListFctEigenlayerValidatorRequest struct {
 	WithdrawnDateTime *NullableUInt32Filter `protobuf:"bytes,11,opt,name=withdrawn_date_time,json=withdrawnDateTime,proto3" json:"withdrawn_date_time,omitempty"`
 	// Filter by is_restaked - Whether the pod has proved the validator and not proved it fully withdrawn since (optional)
 	IsRestaked *BoolFilter `protobuf:"bytes,12,opt,name=is_restaked,json=isRestaked,proto3" json:"is_restaked,omitempty"`
-	// Filter by last_balance_gwei - The validator balance in gwei from the latest balance proof of the pod, null when none (optional)
+	// Filter by last_balance_gwei - The validator balance in gwei from the latest balance update the pod emitted, null when none. Capped at 32 ETH before checkpoints, and checkpoints emit an update only when the balance changed (optional)
 	LastBalanceGwei *NullableUInt64Filter `protobuf:"bytes,13,opt,name=last_balance_gwei,json=lastBalanceGwei,proto3" json:"last_balance_gwei,omitempty"`
-	// Filter by last_balance_proof_date_time - The beacon chain timestamp of that balance proof, null when none (optional)
+	// Filter by last_balance_proof_date_time - The beacon chain timestamp that balance update proves against, null when none or when the pod had never checkpointed (optional)
 	LastBalanceProofDateTime *NullableUInt32Filter `protobuf:"bytes,14,opt,name=last_balance_proof_date_time,json=lastBalanceProofDateTime,proto3" json:"last_balance_proof_date_time,omitempty"`
 	// The maximum number of fct_eigenlayer_validator to return.
 	// If unspecified, at most 100 items will be returned.

@@ -43,7 +43,7 @@ type DimEigenlayerOperator struct {
 	AvsCount uint32 `protobuf:"varint,17,opt,name=avs_count,json=avsCount,proto3" json:"avs_count,omitempty"`
 	// Operator sets the operator is currently a member of in the AllocationManager
 	OperatorSetCount uint32 `protobuf:"varint,18,opt,name=operator_set_count,json=operatorSetCount,proto3" json:"operator_set_count,omitempty"`
-	// Stakers currently delegated to the operator
+	// Stakers currently delegated to the operator, not counting the operator itself
 	DelegatedStakerCount uint32 `protobuf:"varint,19,opt,name=delegated_staker_count,json=delegatedStakerCount,proto3" json:"delegated_staker_count,omitempty"`
 	// Restaked beacon chain validators whose pod owner is currently delegated to the operator
 	RestakedValidatorCount uint32 `protobuf:"varint,20,opt,name=restaked_validator_count,json=restakedValidatorCount,proto3" json:"restaked_validator_count,omitempty"`
@@ -191,7 +191,7 @@ type ListDimEigenlayerOperatorRequest struct {
 	AvsCount *UInt32Filter `protobuf:"bytes,7,opt,name=avs_count,json=avsCount,proto3" json:"avs_count,omitempty"`
 	// Filter by operator_set_count - Operator sets the operator is currently a member of in the AllocationManager (optional)
 	OperatorSetCount *UInt32Filter `protobuf:"bytes,8,opt,name=operator_set_count,json=operatorSetCount,proto3" json:"operator_set_count,omitempty"`
-	// Filter by delegated_staker_count - Stakers currently delegated to the operator (optional)
+	// Filter by delegated_staker_count - Stakers currently delegated to the operator, not counting the operator itself (optional)
 	DelegatedStakerCount *UInt32Filter `protobuf:"bytes,9,opt,name=delegated_staker_count,json=delegatedStakerCount,proto3" json:"delegated_staker_count,omitempty"`
 	// Filter by restaked_validator_count - Restaked beacon chain validators whose pod owner is currently delegated to the operator (optional)
 	RestakedValidatorCount *UInt32Filter `protobuf:"bytes,10,opt,name=restaked_validator_count,json=restakedValidatorCount,proto3" json:"restaked_validator_count,omitempty"`

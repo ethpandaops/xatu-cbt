@@ -12,7 +12,7 @@ message IntEigenlayerStakerEvent {
   uint32 updated_date_time = 11;
   // The event in snake_case: deposit, pod_shares_updated, new_total_shares, staker_delegated, staker_undelegated, staker_force_undelegated, operator_shares_increased or operator_shares_decreased
   string event_name = 12;
-  // The staker (the pod owner for pod share events), lowercase 0x-prefixed
+  // The staker (the pod owner for pod share events), lowercase 0x-prefixed. Empty for operator_shares_decreased events caused by slashing
   string staker = 13;
   // The operator for delegation and operator share events, lowercase 0x-prefixed, otherwise empty
   string operator = 14;
@@ -20,7 +20,7 @@ message IntEigenlayerStakerEvent {
   string strategy = 15;
   // The deposited token for deposit events before the slashing upgrade, lowercase 0x-prefixed, otherwise empty
   string token = 16;
-  // Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events
+  // Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events. Pod share removals emit only new_total_shares or nothing, so pod_shares_updated does not sum to a balance
   string shares = 17;
   // Execution block number the event was emitted in
   uint64 event_block_number = 18;
@@ -34,7 +34,7 @@ message IntEigenlayerStakerEvent {
 
 // Request for listing int_eigenlayer_staker_event records
 message ListIntEigenlayerStakerEventRequest {
-  // Filter by staker - The staker (the pod owner for pod share events), lowercase 0x-prefixed (PRIMARY KEY - required)
+  // Filter by staker - The staker (the pod owner for pod share events), lowercase 0x-prefixed. Empty for operator_shares_decreased events caused by slashing (PRIMARY KEY - required)
   StringFilter staker = 1;
 
   // Filter by event_block_number - Execution block number the event was emitted in (ORDER BY column 2 - optional)
@@ -53,7 +53,7 @@ message ListIntEigenlayerStakerEventRequest {
   StringFilter strategy = 7;
   // Filter by token - The deposited token for deposit events before the slashing upgrade, lowercase 0x-prefixed, otherwise empty (optional)
   StringFilter token = 8;
-  // Filter by shares - Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events (optional)
+  // Filter by shares - Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events. Pod share removals emit only new_total_shares or nothing, so pod_shares_updated does not sum to a balance (optional)
   StringFilter shares = 9;
   // Filter by event_date_time - Timestamp of the block the event was emitted in (optional)
   UInt32Filter event_date_time = 10;
@@ -84,7 +84,7 @@ message ListIntEigenlayerStakerEventResponse {
 
 // Request for getting a single int_eigenlayer_staker_event record by primary key
 message GetIntEigenlayerStakerEventRequest {
-  // The staker (the pod owner for pod share events), lowercase 0x-prefixed
+  // The staker (the pod owner for pod share events), lowercase 0x-prefixed. Empty for operator_shares_decreased events caused by slashing
   string staker = 1; // Primary key (required)
 }
 

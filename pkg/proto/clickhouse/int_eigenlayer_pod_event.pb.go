@@ -41,9 +41,9 @@ type IntEigenlayerPodEvent struct {
 	PubkeyHash string `protobuf:"bytes,16,opt,name=pubkey_hash,json=pubkeyHash,proto3" json:"pubkey_hash,omitempty"`
 	// The pubkey hash of the target validator for consolidation_requested events, lowercase 0x-prefixed, otherwise empty
 	TargetPubkeyHash string `protobuf:"bytes,17,opt,name=target_pubkey_hash,json=targetPubkeyHash,proto3" json:"target_pubkey_hash,omitempty"`
-	// Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp
+	// Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp. Null when the event has none, or when a balance proof comes from a pod that has never checkpointed
 	ProofDateTime *wrapperspb.UInt32Value `protobuf:"bytes,18,opt,name=proof_date_time,json=proofDateTime,proto3" json:"proof_date_time,omitempty"`
-	// The proven validator balance for validator_balance_updated, the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei
+	// The proven validator balance for validator_balance_updated (capped at 32 ETH before checkpoints, and emitted by checkpoints only when it changed), the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei
 	AmountGwei *wrapperspb.UInt64Value `protobuf:"bytes,19,opt,name=amount_gwei,json=amountGwei,proto3" json:"amount_gwei,omitempty"`
 	// The ETH amount for restaked_beacon_chain_eth_withdrawn and non_beacon_chain_eth_received, or the total share change for checkpoint_finalized, in wei
 	AmountWei *wrapperspb.StringValue `protobuf:"bytes,20,opt,name=amount_wei,json=amountWei,proto3" json:"amount_wei,omitempty"`
@@ -229,9 +229,9 @@ type ListIntEigenlayerPodEventRequest struct {
 	PubkeyHash *StringFilter `protobuf:"bytes,8,opt,name=pubkey_hash,json=pubkeyHash,proto3" json:"pubkey_hash,omitempty"`
 	// Filter by target_pubkey_hash - The pubkey hash of the target validator for consolidation_requested events, lowercase 0x-prefixed, otherwise empty (optional)
 	TargetPubkeyHash *StringFilter `protobuf:"bytes,9,opt,name=target_pubkey_hash,json=targetPubkeyHash,proto3" json:"target_pubkey_hash,omitempty"`
-	// Filter by proof_date_time - Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp (optional)
+	// Filter by proof_date_time - Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp. Null when the event has none, or when a balance proof comes from a pod that has never checkpointed (optional)
 	ProofDateTime *NullableUInt32Filter `protobuf:"bytes,10,opt,name=proof_date_time,json=proofDateTime,proto3" json:"proof_date_time,omitempty"`
-	// Filter by amount_gwei - The proven validator balance for validator_balance_updated, the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei (optional)
+	// Filter by amount_gwei - The proven validator balance for validator_balance_updated (capped at 32 ETH before checkpoints, and emitted by checkpoints only when it changed), the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei (optional)
 	AmountGwei *NullableUInt64Filter `protobuf:"bytes,11,opt,name=amount_gwei,json=amountGwei,proto3" json:"amount_gwei,omitempty"`
 	// Filter by amount_wei - The ETH amount for restaked_beacon_chain_eth_withdrawn and non_beacon_chain_eth_received, or the total share change for checkpoint_finalized, in wei (optional)
 	AmountWei *NullableStringFilter `protobuf:"bytes,12,opt,name=amount_wei,json=amountWei,proto3" json:"amount_wei,omitempty"`

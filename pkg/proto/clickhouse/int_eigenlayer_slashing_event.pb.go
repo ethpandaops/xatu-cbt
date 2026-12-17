@@ -29,7 +29,7 @@ type IntEigenlayerSlashingEvent struct {
 
 	// Timestamp when the record was last updated
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// operator_slashed, operator_shares_slashed, beacon_chain_slashing_factor_decreased, burn_or_redistributable_shares_increased, burn_or_redistributable_shares_decreased or burnable_shares_decreased
+	// operator_slashed, operator_shares_slashed, beacon_chain_slashing_factor_decreased, burn_or_redistributable_shares_increased, burn_or_redistributable_shares_decreased, burnable_shares_decreased or burnable_eth_shares_increased. beacon_chain_slashing_factor_decreased follows any net balance decrease a pod checkpoint proves, not only beacon chain slashings
 	EventName string `protobuf:"bytes,12,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
 	// The slashed operator, lowercase 0x-prefixed, empty when the event has none
 	Operator string `protobuf:"bytes,13,opt,name=operator,proto3" json:"operator,omitempty"`
@@ -41,11 +41,11 @@ type IntEigenlayerSlashingEvent struct {
 	OperatorSetId *wrapperspb.UInt32Value `protobuf:"bytes,16,opt,name=operator_set_id,json=operatorSetId,proto3" json:"operator_set_id,omitempty"`
 	// The slash id within the operator set, for burn or redistribution events
 	SlashId *wrapperspb.UInt64Value `protobuf:"bytes,17,opt,name=slash_id,json=slashId,proto3" json:"slash_id,omitempty"`
-	// The slashed strategy, lowercase 0x-prefixed, empty for beacon_chain_slashing_factor_decreased
+	// The slashed strategy, lowercase 0x-prefixed. The native ETH placeholder 0xbeac0eeeeeeeeeeeeeeeeeeeeeeeeeeeeeebeac0 for burnable_eth_shares_increased. Empty for beacon_chain_slashing_factor_decreased and for an operator_slashed event that lists no strategies
 	Strategy string `protobuf:"bytes,18,opt,name=strategy,proto3" json:"strategy,omitempty"`
-	// The fraction of the operator allocation slashed in the strategy, where 1e18 is all of it, for operator_slashed
+	// The fraction of the whole stake of the operator in the strategy that was slashed, where 1e18 is all of it, for operator_slashed
 	WadSlashed *wrapperspb.StringValue `protobuf:"bytes,19,opt,name=wad_slashed,json=wadSlashed,proto3" json:"wad_slashed,omitempty"`
-	// Shares slashed from the operator, or shares marked for or cleared from burning or redistribution
+	// Shares slashed from the operator and its queued withdrawals for operator_shares_slashed, or shares marked for or cleared from burning or redistribution
 	Shares *wrapperspb.StringValue `protobuf:"bytes,20,opt,name=shares,proto3" json:"shares,omitempty"`
 	// The beacon chain slashing factor of the pod owner before the decrease, where 1e18 is unslashed
 	SlashingFactorBefore *wrapperspb.UInt64Value `protobuf:"bytes,21,opt,name=slashing_factor_before,json=slashingFactorBefore,proto3" json:"slashing_factor_before,omitempty"`
@@ -224,11 +224,11 @@ type ListIntEigenlayerSlashingEventRequest struct {
 	EventBlockNumber *UInt64Filter `protobuf:"bytes,1,opt,name=event_block_number,json=eventBlockNumber,proto3" json:"event_block_number,omitempty"`
 	// Filter by log_index - Log index of the event within the block (ORDER BY column 2 - optional)
 	LogIndex *UInt32Filter `protobuf:"bytes,2,opt,name=log_index,json=logIndex,proto3" json:"log_index,omitempty"`
-	// Filter by strategy - The slashed strategy, lowercase 0x-prefixed, empty for beacon_chain_slashing_factor_decreased (ORDER BY column 3 - optional)
+	// Filter by strategy - The slashed strategy, lowercase 0x-prefixed. The native ETH placeholder 0xbeac0eeeeeeeeeeeeeeeeeeeeeeeeeeeeeebeac0 for burnable_eth_shares_increased. Empty for beacon_chain_slashing_factor_decreased and for an operator_slashed event that lists no strategies (ORDER BY column 3 - optional)
 	Strategy *StringFilter `protobuf:"bytes,3,opt,name=strategy,proto3" json:"strategy,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by event_name - operator_slashed, operator_shares_slashed, beacon_chain_slashing_factor_decreased, burn_or_redistributable_shares_increased, burn_or_redistributable_shares_decreased or burnable_shares_decreased (optional)
+	// Filter by event_name - operator_slashed, operator_shares_slashed, beacon_chain_slashing_factor_decreased, burn_or_redistributable_shares_increased, burn_or_redistributable_shares_decreased, burnable_shares_decreased or burnable_eth_shares_increased. beacon_chain_slashing_factor_decreased follows any net balance decrease a pod checkpoint proves, not only beacon chain slashings (optional)
 	EventName *StringFilter `protobuf:"bytes,5,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
 	// Filter by operator - The slashed operator, lowercase 0x-prefixed, empty when the event has none (optional)
 	Operator *StringFilter `protobuf:"bytes,6,opt,name=operator,proto3" json:"operator,omitempty"`
@@ -240,9 +240,9 @@ type ListIntEigenlayerSlashingEventRequest struct {
 	OperatorSetId *NullableUInt32Filter `protobuf:"bytes,9,opt,name=operator_set_id,json=operatorSetId,proto3" json:"operator_set_id,omitempty"`
 	// Filter by slash_id - The slash id within the operator set, for burn or redistribution events (optional)
 	SlashId *NullableUInt64Filter `protobuf:"bytes,10,opt,name=slash_id,json=slashId,proto3" json:"slash_id,omitempty"`
-	// Filter by wad_slashed - The fraction of the operator allocation slashed in the strategy, where 1e18 is all of it, for operator_slashed (optional)
+	// Filter by wad_slashed - The fraction of the whole stake of the operator in the strategy that was slashed, where 1e18 is all of it, for operator_slashed (optional)
 	WadSlashed *NullableStringFilter `protobuf:"bytes,11,opt,name=wad_slashed,json=wadSlashed,proto3" json:"wad_slashed,omitempty"`
-	// Filter by shares - Shares slashed from the operator, or shares marked for or cleared from burning or redistribution (optional)
+	// Filter by shares - Shares slashed from the operator and its queued withdrawals for operator_shares_slashed, or shares marked for or cleared from burning or redistribution (optional)
 	Shares *NullableStringFilter `protobuf:"bytes,12,opt,name=shares,proto3" json:"shares,omitempty"`
 	// Filter by slashing_factor_before - The beacon chain slashing factor of the pod owner before the decrease, where 1e18 is unslashed (optional)
 	SlashingFactorBefore *NullableUInt64Filter `protobuf:"bytes,13,opt,name=slashing_factor_before,json=slashingFactorBefore,proto3" json:"slashing_factor_before,omitempty"`

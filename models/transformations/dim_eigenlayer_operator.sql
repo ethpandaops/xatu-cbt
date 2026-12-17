@@ -66,7 +66,8 @@ stakers AS (
         WHERE event_name IN ('staker_delegated', 'staker_undelegated', 'staker_force_undelegated')
         GROUP BY staker
     )
-    WHERE operator != ''
+    -- Registering as an operator delegates the operator to itself.
+    WHERE operator != '' AND staker != operator
     GROUP BY operator
 ),
 validators AS (

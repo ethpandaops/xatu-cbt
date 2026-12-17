@@ -30,7 +30,7 @@ message FctEigenlayerWithdrawal {
   google.protobuf.UInt32Value start_block = 18;
   // Strategies being withdrawn
   repeated string strategies = 19;
-  // Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares
+  // Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares: the payout is the scaled shares times the slashing factor at completion
   repeated string shares = 20;
   // Shares per strategy the staker withdraws at queue time, for withdrawals queued after the slashing upgrade only
   repeated string shares_to_withdraw = 21;
@@ -40,7 +40,7 @@ message FctEigenlayerWithdrawal {
   uint32 queued_date_time = 23;
   // Execution transaction hash that queued the withdrawal
   string queued_transaction_hash = 24;
-  // queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager under a new root)
+  // queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager, where migrated_to_withdrawal_root has its own row)
   string status = 25;
   // Execution block number the withdrawal was completed in, null while queued
   google.protobuf.UInt64Value completed_block_number = 26;
@@ -73,7 +73,7 @@ message ListFctEigenlayerWithdrawalRequest {
   NullableUInt32Filter start_block = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by strategies - Strategies being withdrawn (optional)
   ArrayStringFilter strategies = 9 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by shares - Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares (optional)
+  // Filter by shares - Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares: the payout is the scaled shares times the slashing factor at completion (optional)
   ArrayStringFilter shares = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by shares_to_withdraw - Shares per strategy the staker withdraws at queue time, for withdrawals queued after the slashing upgrade only (optional)
   ArrayStringFilter shares_to_withdraw = 11 [(google.api.field_behavior) = OPTIONAL];
@@ -83,7 +83,7 @@ message ListFctEigenlayerWithdrawalRequest {
   UInt32Filter queued_date_time = 13 [(google.api.field_behavior) = OPTIONAL];
   // Filter by queued_transaction_hash - Execution transaction hash that queued the withdrawal (optional)
   StringFilter queued_transaction_hash = 14 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by status - queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager under a new root) (optional)
+  // Filter by status - queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager, where migrated_to_withdrawal_root has its own row) (optional)
   StringFilter status = 15 [(google.api.field_behavior) = OPTIONAL];
   // Filter by completed_block_number - Execution block number the withdrawal was completed in, null while queued (optional)
   NullableUInt64Filter completed_block_number = 16 [(google.api.field_behavior) = OPTIONAL];

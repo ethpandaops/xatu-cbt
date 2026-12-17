@@ -41,33 +41,32 @@ pubkeys AS (
     GROUP BY `index`
 ),
 -- Pods name validators by index up to v1.5.0 and by pubkey hash afterwards, so a validator's
--- history can sit under both. Events named by hash are the later ones.
-events_by_index AS (
+-- history can sit under both. Hash-named events are mapped back to the validator index.
+pod_events AS (
     SELECT
-        pod_address,
-        assumeNotNull(validator_index) AS validator_index,
+        e.pod_address AS event_pod_address,
+        if(e.validator_index IS NULL, h.validator_index, assumeNotNull(e.validator_index)) AS event_validator_index,
+        e.event_name AS event_name,
+        e.event_date_time AS event_date_time,
+        e.amount_gwei AS amount_gwei,
+        e.proof_date_time AS proof_date_time,
+        e.event_block_number AS event_block_number,
+        e.log_index AS log_index
+    FROM {{ index .dep "{{transformation}}" "int_eigenlayer_pod_event" "helpers" "from" }} AS e FINAL
+    GLOBAL LEFT JOIN pubkeys AS h ON e.pubkey_hash = h.pubkey_hash
+    WHERE e.event_name IN ('validator_restaked', 'validator_withdrawn', 'full_withdrawal_redeemed', 'validator_balance_updated')
+        AND (e.validator_index IS NOT NULL OR h.pubkey_hash != '')
+),
+validator_events AS (
+    SELECT
+        event_pod_address,
+        event_validator_index,
         maxIf(toNullable(event_date_time), event_name = 'validator_restaked') AS restaked_date_time,
         maxIf(toNullable(event_date_time), event_name IN ('validator_withdrawn', 'full_withdrawal_redeemed')) AS withdrawn_date_time,
         argMaxIf(amount_gwei, (event_block_number, log_index), event_name = 'validator_balance_updated') AS last_balance_gwei,
         argMaxIf(proof_date_time, (event_block_number, log_index), event_name = 'validator_balance_updated') AS last_balance_proof_date_time
-    FROM {{ index .dep "{{transformation}}" "int_eigenlayer_pod_event" "helpers" "from" }} FINAL
-    WHERE validator_index IS NOT NULL
-        AND event_name IN ('validator_restaked', 'validator_withdrawn', 'full_withdrawal_redeemed', 'validator_balance_updated')
-    GROUP BY pod_address, validator_index
-),
-events_by_hash AS (
-    SELECT
-        pod_address,
-        pubkey_hash,
-        maxIf(toNullable(event_date_time), event_name = 'validator_restaked') AS restaked_date_time,
-        maxIf(toNullable(event_date_time), event_name = 'validator_withdrawn') AS withdrawn_date_time,
-        argMaxIf(amount_gwei, (event_block_number, log_index), event_name = 'validator_balance_updated') AS last_balance_gwei,
-        argMaxIf(proof_date_time, (event_block_number, log_index), event_name = 'validator_balance_updated') AS last_balance_proof_date_time
-    FROM {{ index .dep "{{transformation}}" "int_eigenlayer_pod_event" "helpers" "from" }} FINAL
-    WHERE validator_index IS NULL
-        AND pubkey_hash != ''
-        AND event_name IN ('validator_restaked', 'validator_withdrawn', 'validator_balance_updated')
-    GROUP BY pod_address, pubkey_hash
+    FROM pod_events
+    GROUP BY event_pod_address, event_validator_index
 ),
 delegation AS (
     SELECT
@@ -102,15 +101,13 @@ SELECT
     v.pod_owner,
     v.pod_created_date_time,
     v.operator,
-    coalesce(h.restaked_date_time, i.restaked_date_time) AS restaked_date_time,
-    coalesce(h.withdrawn_date_time, i.withdrawn_date_time) AS withdrawn_date_time,
-    coalesce(h.restaked_date_time, i.restaked_date_time) IS NOT NULL
-        AND ifNull(coalesce(h.withdrawn_date_time, i.withdrawn_date_time) < coalesce(h.restaked_date_time, i.restaked_date_time), true) AS is_restaked,
-    coalesce(h.last_balance_gwei, i.last_balance_gwei) AS last_balance_gwei,
-    coalesce(h.last_balance_proof_date_time, i.last_balance_proof_date_time) AS last_balance_proof_date_time
+    ve.restaked_date_time,
+    ve.withdrawn_date_time,
+    ve.restaked_date_time IS NOT NULL AND ifNull(ve.withdrawn_date_time < ve.restaked_date_time, true) AS is_restaked,
+    ve.last_balance_gwei,
+    ve.last_balance_proof_date_time
 FROM validators AS v
-GLOBAL LEFT JOIN events_by_index AS i ON v.pod_address = i.pod_address AND v.validator_index = i.validator_index
-GLOBAL LEFT JOIN events_by_hash AS h ON v.pod_address = h.pod_address AND v.pubkey_hash = h.pubkey_hash;
+GLOBAL LEFT JOIN validator_events AS ve ON v.pod_address = ve.event_pod_address AND v.validator_index = ve.event_validator_index;
 
 DELETE FROM
   `{{ .self.database }}`.`{{ .self.table }}{{ if .clickhouse.cluster }}{{ .clickhouse.local_suffix }}{{ end }}`

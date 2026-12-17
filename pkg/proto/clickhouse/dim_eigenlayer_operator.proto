@@ -25,7 +25,7 @@ message DimEigenlayerOperator {
   uint32 avs_count = 17;
   // Operator sets the operator is currently a member of in the AllocationManager
   uint32 operator_set_count = 18;
-  // Stakers currently delegated to the operator
+  // Stakers currently delegated to the operator, not counting the operator itself
   uint32 delegated_staker_count = 19;
   // Restaked beacon chain validators whose pod owner is currently delegated to the operator
   uint32 restaked_validator_count = 20;
@@ -54,7 +54,7 @@ message ListDimEigenlayerOperatorRequest {
   UInt32Filter avs_count = 7;
   // Filter by operator_set_count - Operator sets the operator is currently a member of in the AllocationManager (optional)
   UInt32Filter operator_set_count = 8;
-  // Filter by delegated_staker_count - Stakers currently delegated to the operator (optional)
+  // Filter by delegated_staker_count - Stakers currently delegated to the operator, not counting the operator itself (optional)
   UInt32Filter delegated_staker_count = 9;
   // Filter by restaked_validator_count - Restaked beacon chain validators whose pod owner is currently delegated to the operator (optional)
   UInt32Filter restaked_validator_count = 10;

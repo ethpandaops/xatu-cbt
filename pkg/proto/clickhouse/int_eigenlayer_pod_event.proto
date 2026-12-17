@@ -23,9 +23,9 @@ message IntEigenlayerPodEvent {
   string pubkey_hash = 16;
   // The pubkey hash of the target validator for consolidation_requested events, lowercase 0x-prefixed, otherwise empty
   string target_pubkey_hash = 17;
-  // Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp
+  // Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp. Null when the event has none, or when a balance proof comes from a pod that has never checkpointed
   google.protobuf.UInt32Value proof_date_time = 18;
-  // The proven validator balance for validator_balance_updated, the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei
+  // The proven validator balance for validator_balance_updated (capped at 32 ETH before checkpoints, and emitted by checkpoints only when it changed), the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei
   google.protobuf.UInt64Value amount_gwei = 19;
   // The ETH amount for restaked_beacon_chain_eth_withdrawn and non_beacon_chain_eth_received, or the total share change for checkpoint_finalized, in wei
   google.protobuf.StringValue amount_wei = 20;
@@ -66,9 +66,9 @@ message ListIntEigenlayerPodEventRequest {
   StringFilter pubkey_hash = 8;
   // Filter by target_pubkey_hash - The pubkey hash of the target validator for consolidation_requested events, lowercase 0x-prefixed, otherwise empty (optional)
   StringFilter target_pubkey_hash = 9;
-  // Filter by proof_date_time - Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp (optional)
+  // Filter by proof_date_time - Beacon chain timestamp the event proves against: the checkpoint timestamp, the balance timestamp, or the withdrawal timestamp. Null when the event has none, or when a balance proof comes from a pod that has never checkpointed (optional)
   NullableUInt32Filter proof_date_time = 10;
-  // Filter by amount_gwei - The proven validator balance for validator_balance_updated, the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei (optional)
+  // Filter by amount_gwei - The proven validator balance for validator_balance_updated (capped at 32 ETH before checkpoints, and emitted by checkpoints only when it changed), the withdrawn amount for full_withdrawal_redeemed and partial_withdrawal_redeemed, or the requested amount for withdrawal_requested, in gwei (optional)
   NullableUInt64Filter amount_gwei = 11;
   // Filter by amount_wei - The ETH amount for restaked_beacon_chain_eth_withdrawn and non_beacon_chain_eth_received, or the total share change for checkpoint_finalized, in wei (optional)
   NullableStringFilter amount_wei = 12;

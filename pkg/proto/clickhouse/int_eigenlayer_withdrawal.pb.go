@@ -49,7 +49,7 @@ type IntEigenlayerWithdrawal struct {
 	StartBlock *wrapperspb.UInt32Value `protobuf:"bytes,20,opt,name=start_block,json=startBlock,proto3" json:"start_block,omitempty"`
 	// Strategies being withdrawn, for queued withdrawals
 	Strategies []string `protobuf:"bytes,21,rep,name=strategies,proto3" json:"strategies,omitempty"`
-	// Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares, which slashing reduces before completion
+	// Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares: the payout is the scaled shares times the slashing factor at completion
 	Shares []string `protobuf:"bytes,22,rep,name=shares,proto3" json:"shares,omitempty"`
 	// Shares per strategy the staker withdraws at queue time, for slashing_withdrawal_queued only
 	SharesToWithdraw []string `protobuf:"bytes,23,rep,name=shares_to_withdraw,json=sharesToWithdraw,proto3" json:"shares_to_withdraw,omitempty"`
@@ -246,7 +246,7 @@ type ListIntEigenlayerWithdrawalRequest struct {
 	StartBlock *NullableUInt32Filter `protobuf:"bytes,12,opt,name=start_block,json=startBlock,proto3" json:"start_block,omitempty"`
 	// Filter by strategies - Strategies being withdrawn, for queued withdrawals (optional)
 	Strategies *ArrayStringFilter `protobuf:"bytes,13,opt,name=strategies,proto3" json:"strategies,omitempty"`
-	// Filter by shares - Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares, which slashing reduces before completion (optional)
+	// Filter by shares - Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares: the payout is the scaled shares times the slashing factor at completion (optional)
 	Shares *ArrayStringFilter `protobuf:"bytes,14,opt,name=shares,proto3" json:"shares,omitempty"`
 	// Filter by shares_to_withdraw - Shares per strategy the staker withdraws at queue time, for slashing_withdrawal_queued only (optional)
 	SharesToWithdraw *ArrayStringFilter `protobuf:"bytes,15,opt,name=shares_to_withdraw,json=sharesToWithdraw,proto3" json:"shares_to_withdraw,omitempty"`

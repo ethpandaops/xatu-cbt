@@ -4,6 +4,8 @@ type: incremental
 interval:
   type: block
   max: 50000
+limits:
+  min: 17445000
 fill:
   direction: "tail"
   allow_gap_skipping: false
@@ -33,8 +35,9 @@ SELECT
     multiIf(
         topic0 IN ('0x7cfff908a4b583f36430b25d75964c458d8ede8a99bd61be750e97ee1b2f3a96', '0x5548c837ab068cf56a2c2479df0882a4922fd203edb7517321831d95078c5f62'),
             lower(concat('0x', substring(w0, 25))),
+        -- Slashing decreases operator shares with staker address(0).
         topic0 IN ('0x1ec042c965e2edd7107b51188ee0f383e22e76179041ab3a9d18ff151405166c', '0x6909600037b75d7b4733aedd815442b5ec018a827751c832aaff64eba5d6d2dd'),
-            lower(concat('0x', substring(w0, 25))),
+            if(w0 = repeat('0', 64), '', lower(concat('0x', substring(w0, 25)))),
         lower(concat('0x', substring(assumeNotNull(topic1), 27)))
     ) AS staker,
     multiIf(

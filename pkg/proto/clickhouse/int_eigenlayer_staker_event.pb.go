@@ -30,7 +30,7 @@ type IntEigenlayerStakerEvent struct {
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// The event in snake_case: deposit, pod_shares_updated, new_total_shares, staker_delegated, staker_undelegated, staker_force_undelegated, operator_shares_increased or operator_shares_decreased
 	EventName string `protobuf:"bytes,12,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
-	// The staker (the pod owner for pod share events), lowercase 0x-prefixed
+	// The staker (the pod owner for pod share events), lowercase 0x-prefixed. Empty for operator_shares_decreased events caused by slashing
 	Staker string `protobuf:"bytes,13,opt,name=staker,proto3" json:"staker,omitempty"`
 	// The operator for delegation and operator share events, lowercase 0x-prefixed, otherwise empty
 	Operator string `protobuf:"bytes,14,opt,name=operator,proto3" json:"operator,omitempty"`
@@ -38,7 +38,7 @@ type IntEigenlayerStakerEvent struct {
 	Strategy string `protobuf:"bytes,15,opt,name=strategy,proto3" json:"strategy,omitempty"`
 	// The deposited token for deposit events before the slashing upgrade, lowercase 0x-prefixed, otherwise empty
 	Token string `protobuf:"bytes,16,opt,name=token,proto3" json:"token,omitempty"`
-	// Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events
+	// Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events. Pod share removals emit only new_total_shares or nothing, so pod_shares_updated does not sum to a balance
 	Shares string `protobuf:"bytes,17,opt,name=shares,proto3" json:"shares,omitempty"`
 	// Execution block number the event was emitted in
 	EventBlockNumber uint64 `protobuf:"varint,18,opt,name=event_block_number,json=eventBlockNumber,proto3" json:"event_block_number,omitempty"`
@@ -165,7 +165,7 @@ type ListIntEigenlayerStakerEventRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Filter by staker - The staker (the pod owner for pod share events), lowercase 0x-prefixed (PRIMARY KEY - required)
+	// Filter by staker - The staker (the pod owner for pod share events), lowercase 0x-prefixed. Empty for operator_shares_decreased events caused by slashing (PRIMARY KEY - required)
 	Staker *StringFilter `protobuf:"bytes,1,opt,name=staker,proto3" json:"staker,omitempty"`
 	// Filter by event_block_number - Execution block number the event was emitted in (ORDER BY column 2 - optional)
 	EventBlockNumber *UInt64Filter `protobuf:"bytes,2,opt,name=event_block_number,json=eventBlockNumber,proto3" json:"event_block_number,omitempty"`
@@ -181,7 +181,7 @@ type ListIntEigenlayerStakerEventRequest struct {
 	Strategy *StringFilter `protobuf:"bytes,7,opt,name=strategy,proto3" json:"strategy,omitempty"`
 	// Filter by token - The deposited token for deposit events before the slashing upgrade, lowercase 0x-prefixed, otherwise empty (optional)
 	Token *StringFilter `protobuf:"bytes,8,opt,name=token,proto3" json:"token,omitempty"`
-	// Filter by shares - Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events (optional)
+	// Filter by shares - Shares deposited or added or removed for the operator, the signed share change for pod_shares_updated, or the new total of the pod owner for new_total_shares. 0 for delegation events. Pod share removals emit only new_total_shares or nothing, so pod_shares_updated does not sum to a balance (optional)
 	Shares *StringFilter `protobuf:"bytes,9,opt,name=shares,proto3" json:"shares,omitempty"`
 	// Filter by event_date_time - Timestamp of the block the event was emitted in (optional)
 	EventDateTime *UInt32Filter `protobuf:"bytes,10,opt,name=event_date_time,json=eventDateTime,proto3" json:"event_date_time,omitempty"`
@@ -395,7 +395,7 @@ type GetIntEigenlayerStakerEventRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// The staker (the pod owner for pod share events), lowercase 0x-prefixed
+	// The staker (the pod owner for pod share events), lowercase 0x-prefixed. Empty for operator_shares_decreased events caused by slashing
 	Staker string `protobuf:"bytes,1,opt,name=staker,proto3" json:"staker,omitempty"` // Primary key (required)
 }
 

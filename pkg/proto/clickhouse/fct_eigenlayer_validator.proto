@@ -36,9 +36,9 @@ message FctEigenlayerValidator {
   google.protobuf.UInt32Value withdrawn_date_time = 21;
   // Whether the pod has proved the validator and not proved it fully withdrawn since
   bool is_restaked = 22;
-  // The validator balance in gwei from the latest balance proof of the pod, null when none
+  // The validator balance in gwei from the latest balance update the pod emitted, null when none. Capped at 32 ETH before checkpoints, and checkpoints emit an update only when the balance changed
   google.protobuf.UInt64Value last_balance_gwei = 23;
-  // The beacon chain timestamp of that balance proof, null when none
+  // The beacon chain timestamp that balance update proves against, null when none or when the pod had never checkpointed
   google.protobuf.UInt32Value last_balance_proof_date_time = 24;
 }
 
@@ -69,9 +69,9 @@ message ListFctEigenlayerValidatorRequest {
   NullableUInt32Filter withdrawn_date_time = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by is_restaked - Whether the pod has proved the validator and not proved it fully withdrawn since (optional)
   BoolFilter is_restaked = 12 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_balance_gwei - The validator balance in gwei from the latest balance proof of the pod, null when none (optional)
+  // Filter by last_balance_gwei - The validator balance in gwei from the latest balance update the pod emitted, null when none. Capped at 32 ETH before checkpoints, and checkpoints emit an update only when the balance changed (optional)
   NullableUInt64Filter last_balance_gwei = 13 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by last_balance_proof_date_time - The beacon chain timestamp of that balance proof, null when none (optional)
+  // Filter by last_balance_proof_date_time - The beacon chain timestamp that balance update proves against, null when none or when the pod had never checkpointed (optional)
   NullableUInt32Filter last_balance_proof_date_time = 14 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_eigenlayer_validator to return.

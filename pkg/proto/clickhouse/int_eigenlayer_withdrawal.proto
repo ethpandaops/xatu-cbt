@@ -31,7 +31,7 @@ message IntEigenlayerWithdrawal {
   google.protobuf.UInt32Value start_block = 20;
   // Strategies being withdrawn, for queued withdrawals
   repeated string strategies = 21;
-  // Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares, which slashing reduces before completion
+  // Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares: the payout is the scaled shares times the slashing factor at completion
   repeated string shares = 22;
   // Shares per strategy the staker withdraws at queue time, for slashing_withdrawal_queued only
   repeated string shares_to_withdraw = 23;
@@ -76,7 +76,7 @@ message ListIntEigenlayerWithdrawalRequest {
   NullableUInt32Filter start_block = 12;
   // Filter by strategies - Strategies being withdrawn, for queued withdrawals (optional)
   ArrayStringFilter strategies = 13;
-  // Filter by shares - Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares, which slashing reduces before completion (optional)
+  // Filter by shares - Shares per strategy for queued withdrawals. For slashing_withdrawal_queued these are scaled shares: the payout is the scaled shares times the slashing factor at completion (optional)
   ArrayStringFilter shares = 14;
   // Filter by shares_to_withdraw - Shares per strategy the staker withdraws at queue time, for slashing_withdrawal_queued only (optional)
   ArrayStringFilter shares_to_withdraw = 15;

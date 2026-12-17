@@ -47,7 +47,7 @@ type FctEigenlayerWithdrawal struct {
 	StartBlock *wrapperspb.UInt32Value `protobuf:"bytes,18,opt,name=start_block,json=startBlock,proto3" json:"start_block,omitempty"`
 	// Strategies being withdrawn
 	Strategies []string `protobuf:"bytes,19,rep,name=strategies,proto3" json:"strategies,omitempty"`
-	// Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares
+	// Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares: the payout is the scaled shares times the slashing factor at completion
 	Shares []string `protobuf:"bytes,20,rep,name=shares,proto3" json:"shares,omitempty"`
 	// Shares per strategy the staker withdraws at queue time, for withdrawals queued after the slashing upgrade only
 	SharesToWithdraw []string `protobuf:"bytes,21,rep,name=shares_to_withdraw,json=sharesToWithdraw,proto3" json:"shares_to_withdraw,omitempty"`
@@ -57,7 +57,7 @@ type FctEigenlayerWithdrawal struct {
 	QueuedDateTime uint32 `protobuf:"varint,23,opt,name=queued_date_time,json=queuedDateTime,proto3" json:"queued_date_time,omitempty"`
 	// Execution transaction hash that queued the withdrawal
 	QueuedTransactionHash string `protobuf:"bytes,24,opt,name=queued_transaction_hash,json=queuedTransactionHash,proto3" json:"queued_transaction_hash,omitempty"`
-	// queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager under a new root)
+	// queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager, where migrated_to_withdrawal_root has its own row)
 	Status string `protobuf:"bytes,25,opt,name=status,proto3" json:"status,omitempty"`
 	// Execution block number the withdrawal was completed in, null while queued
 	CompletedBlockNumber *wrapperspb.UInt64Value `protobuf:"bytes,26,opt,name=completed_block_number,json=completedBlockNumber,proto3" json:"completed_block_number,omitempty"`
@@ -258,7 +258,7 @@ type ListFctEigenlayerWithdrawalRequest struct {
 	StartBlock *NullableUInt32Filter `protobuf:"bytes,8,opt,name=start_block,json=startBlock,proto3" json:"start_block,omitempty"`
 	// Filter by strategies - Strategies being withdrawn (optional)
 	Strategies *ArrayStringFilter `protobuf:"bytes,9,opt,name=strategies,proto3" json:"strategies,omitempty"`
-	// Filter by shares - Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares (optional)
+	// Filter by shares - Shares per strategy. For withdrawals queued after the slashing upgrade these are scaled shares: the payout is the scaled shares times the slashing factor at completion (optional)
 	Shares *ArrayStringFilter `protobuf:"bytes,10,opt,name=shares,proto3" json:"shares,omitempty"`
 	// Filter by shares_to_withdraw - Shares per strategy the staker withdraws at queue time, for withdrawals queued after the slashing upgrade only (optional)
 	SharesToWithdraw *ArrayStringFilter `protobuf:"bytes,11,opt,name=shares_to_withdraw,json=sharesToWithdraw,proto3" json:"shares_to_withdraw,omitempty"`
@@ -268,7 +268,7 @@ type ListFctEigenlayerWithdrawalRequest struct {
 	QueuedDateTime *UInt32Filter `protobuf:"bytes,13,opt,name=queued_date_time,json=queuedDateTime,proto3" json:"queued_date_time,omitempty"`
 	// Filter by queued_transaction_hash - Execution transaction hash that queued the withdrawal (optional)
 	QueuedTransactionHash *StringFilter `protobuf:"bytes,14,opt,name=queued_transaction_hash,json=queuedTransactionHash,proto3" json:"queued_transaction_hash,omitempty"`
-	// Filter by status - queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager under a new root) (optional)
+	// Filter by status - queued, completed, or migrated (a StrategyManager withdrawal moved to the DelegationManager, where migrated_to_withdrawal_root has its own row) (optional)
 	Status *StringFilter `protobuf:"bytes,15,opt,name=status,proto3" json:"status,omitempty"`
 	// Filter by completed_block_number - Execution block number the withdrawal was completed in, null while queued (optional)
 	CompletedBlockNumber *NullableUInt64Filter `protobuf:"bytes,16,opt,name=completed_block_number,json=completedBlockNumber,proto3" json:"completed_block_number,omitempty"`

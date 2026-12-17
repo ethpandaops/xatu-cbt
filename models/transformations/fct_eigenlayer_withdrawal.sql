@@ -26,7 +26,7 @@ completed AS (
 ),
 migrated AS (
     SELECT
-        old_withdrawal_root AS withdrawal_root,
+        old_withdrawal_root,
         any(withdrawal_root) AS migrated_to_withdrawal_root
     FROM events
     WHERE event_name = 'withdrawal_migrated'
@@ -49,7 +49,7 @@ SELECT
     q.transaction_hash AS queued_transaction_hash,
     multiIf(
         c.withdrawal_root != '', 'completed',
-        m.withdrawal_root != '', 'migrated',
+        m.old_withdrawal_root != '', 'migrated',
         'queued'
     ) AS status,
     if(c.withdrawal_root != '', c.completed_block_number, NULL) AS completed_block_number,
@@ -58,7 +58,7 @@ SELECT
     m.migrated_to_withdrawal_root
 FROM events AS q
 GLOBAL LEFT JOIN completed AS c ON q.withdrawal_root = c.withdrawal_root
-GLOBAL LEFT JOIN migrated AS m ON q.withdrawal_root = m.withdrawal_root
+GLOBAL LEFT JOIN migrated AS m ON q.withdrawal_root = m.old_withdrawal_root
 WHERE q.event_name IN ('withdrawal_queued', 'slashing_withdrawal_queued');
 
 DELETE FROM
