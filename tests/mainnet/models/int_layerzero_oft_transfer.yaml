@@ -6,7 +6,7 @@ external_data:
     # sends a packet and another contract, 0x..f0, emits OFTSent with the same
     # guid in the same transaction.
     canonical_execution_logs:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_crafted_canonical_execution_logs.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_crafted_canonical_execution_logs.parquet
         network_column: meta_network_name
 assertions:
     # USDT0's adapter locked 101 sends and released 303 receives, each by a USDT
