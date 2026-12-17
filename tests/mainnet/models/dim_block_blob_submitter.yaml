@@ -1,0 +1,58 @@
+model: dim_block_blob_submitter
+network: mainnet
+# Blocks 26301961-26301975. The transactions of 26301970 are left out, as if Cannon had not written them yet,
+# while those of 26301972 are there. Blocks 26301963 and 26301964 have six failed Morph blob transactions.
+external_data:
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_block_blob_submitter_canonical_execution_block.parquet
+        network_column: meta_network_name
+    canonical_execution_transaction:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_block_blob_submitter_canonical_execution_transaction.parquet
+        network_column: meta_network_name
+    blob_submitter:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/clients_census_blob_submitter.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every blob transaction before the incomplete block, failed ones too, with all its blobs
+      sql: |
+        SELECT
+          count() AS transactions,
+          uniqExact(transaction_hash) AS unique_transactions,
+          sum(length(versioned_hashes)) AS blobs
+        FROM dim_block_blob_submitter FINAL
+      assertions:
+        - type: equals
+          column: transactions
+          value: 48
+        - type: equals
+          column: unique_transactions
+          value: 48
+        - type: equals
+          column: blobs
+          value: 128
+    - name: Nothing is written from the incomplete block on, though later blocks are complete
+      sql: |
+        SELECT
+          max(block_number) AS last_block,
+          countIf(block_number >= 26301970) AS rows_from_incomplete_block
+        FROM dim_block_blob_submitter FINAL
+      assertions:
+        - type: equals
+          column: last_block
+          value: 26301967
+        - type: equals
+          column: rows_from_incomplete_block
+          value: 0
+    - name: Submitters are named from blob_submitter
+      sql: |
+        SELECT
+          countIf(name = 'Morph') AS morph,
+          countIf(ifNull(name, '') = '') AS unnamed
+        FROM dim_block_blob_submitter FINAL
+      assertions:
+        - type: equals
+          column: morph
+          value: 8
+        - type: equals
+          column: unnamed
+          value: 0
