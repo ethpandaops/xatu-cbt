@@ -28,7 +28,7 @@ SELECT
           WHERE meta_network_name = '{{ .env.NETWORK }}'
             AND processor = 'transaction_structlog_agg'
             AND complete = 0
-            AND block_number > (
+            AND block_number >= (
               SELECT max(block_number) - 5000
               FROM {{ $state }}
               WHERE meta_network_name = '{{ .env.NETWORK }}'
