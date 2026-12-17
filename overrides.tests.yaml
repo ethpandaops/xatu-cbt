@@ -19,7 +19,8 @@ models:
           backfill: "@every 10s"
     # fct_attestation_vote_correctness_by_validator only checks that the head has a slot past the end of its range, so
     # the head reads each fixture in one interval: split in two, the validator model could read the earlier half before
-    # the head backfills it.
+    # the head backfills it. Outside tests the same order can happen while the head backfills:
+    # https://github.com/ethpandaops/xatu-cbt/issues/546
     int_beacon_committee_head:
       config:
         interval:

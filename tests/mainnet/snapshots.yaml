@@ -3,9 +3,8 @@
 # collects live.
 snapshots:
     # Client release tags and branch commits from GitHub, collected 2026-12-17 by
-    # scripts/export_client_release_snapshots.sh. They live on the test-fixtures/client-release branch until they move
-    # to data.ethpandaops.io.
+    # scripts/export_client_release_snapshots.sh.
     dim_client_release:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/5e8359da6849a067993dba4a08befcf7ba67fc40/dim_client_release.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_client_release_20261217.parquet
     dim_client_commit:
-        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/5e8359da6849a067993dba4a08befcf7ba67fc40/dim_client_commit.parquet
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_client_commit_20261217.parquet

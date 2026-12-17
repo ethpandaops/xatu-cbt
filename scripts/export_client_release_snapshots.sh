@@ -1,7 +1,9 @@
 #!/bin/bash
 #
 # Collects dim_client_release and dim_client_commit from GitHub with the models' own scripts and writes them as
-# parquet snapshots for tests/mainnet/snapshots.yaml. Upload the two files and point snapshots.yaml at them.
+# parquet snapshots for tests/mainnet/snapshots.yaml, named with today's date. Run it after any schema change to either
+# table. Upload each refresh to s3://xatu-cbt/tests/mainnet/ under its new name, never over an older file (the test
+# parquet cache keys files by URL and would keep the old copy), then point snapshots.yaml at the new URLs.
 #
 # Usage:
 #   GITHUB_TOKEN=... ./scripts/export_client_release_snapshots.sh ./output
@@ -10,6 +12,7 @@ set -euo pipefail
 
 OUTPUT_DIR=$(mkdir -p "${1:?usage: $0 output_dir}" && cd "$1" && pwd)
 SCRIPTS_DIR="$(cd "$(dirname "$0")/../models/scripts" && pwd)"
+DATE=$(date -u +%Y%m%d)
 
 python3 - "$SCRIPTS_DIR" "$OUTPUT_DIR" <<'EOF'
 import json, os, sys
@@ -34,14 +37,14 @@ SELECT * FROM file('dim_client_release.jsonl', JSONEachRow,
   'updated_date_time DateTime, client String, layer String, version String, tag String, commit_sha String,
    release_date Nullable(DateTime), prerelease Bool, repository String, name String, html_url String, is_latest Bool')
 ORDER BY client, commit_sha, tag
-INTO OUTFILE 'dim_client_release.parquet' TRUNCATE FORMAT Parquet;
+INTO OUTFILE 'dim_client_release_$DATE.parquet' TRUNCATE FORMAT Parquet;
 
 SELECT * FROM file('dim_client_commit.jsonl', JSONEachRow,
   'updated_date_time DateTime, client String, layer String, repository String, commit_sha String, commit_date DateTime,
    base_tag String, base_version String, commits_since_base UInt32, is_tagged Bool')
 ORDER BY client, commit_sha
-INTO OUTFILE 'dim_client_commit.parquet' TRUNCATE FORMAT Parquet;
+INTO OUTFILE 'dim_client_commit_$DATE.parquet' TRUNCATE FORMAT Parquet;
 "
 
 rm "$OUTPUT_DIR"/dim_client_release.jsonl "$OUTPUT_DIR"/dim_client_commit.jsonl
-ls -l "$OUTPUT_DIR"/dim_client_release.parquet "$OUTPUT_DIR"/dim_client_commit.parquet
+ls -l "$OUTPUT_DIR"/dim_client_release_"$DATE".parquet "$OUTPUT_DIR"/dim_client_commit_"$DATE".parquet
