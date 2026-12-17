@@ -31,6 +31,11 @@ dependencies:
 -- sender, so another chain's gateway never matches. Any contract can send a
 -- message and emit that event, so gateway_registered says whether
 -- dim_bridge_contract lists the emitter as a token gateway of the chain.
+-- deposit_type names the value a message moves into the chain: a token deposit
+-- only through a registered gateway, otherwise the ETH it carries. A
+-- DepositInitiated from an unregistered contract proves nothing about custody,
+-- so its message is typed by its ETH and keeps the claim in the gateway columns.
+-- WETH gateway deposits name WETH while the bridge receives ETH, in eth_value.
 -- Message data layouts by kind, after the ABI offset and length words:
 --   9 submit_retryable: to, l2CallValue, deposit, maxSubmissionCost, excessFeeRefundAddress, callValueRefundAddress, gasLimit, maxFeePerGas, dataLength, data
 --   12 eth_deposit: abi.encodePacked(address to, uint256 value)
@@ -172,6 +177,14 @@ SELECT
     d.base_fee_l1 AS base_fee_l1,
     d.data_length AS data_length,
     d.data_hash_matches AS data_hash_matches,
+    multiIf(
+        ifNull(gateway_registered, false), 'token',
+        l2_to IS NULL OR eth_value = 0, 'none',
+        d.kind_name = 'eth_deposit', 'eth',
+        d.kind_name = 'submit_retryable', 'retryable',
+        d.kind_name = 'l2_funded_by_l1', 'l2_transaction',
+        'none'
+    ) AS deposit_type,
     multiIf(
         d.is_eth_deposit, reinterpretAsUInt256(reverse(unhex(substring(d.payload, 41, 64)))),
         d.is_retryable, reinterpretAsUInt256(reverse(unhex(substring(d.payload, 1 + 64 * 2, 64)))),

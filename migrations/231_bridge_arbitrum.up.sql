@@ -19,6 +19,7 @@ CREATE TABLE int_arbitrum_delayed_message_local ON CLUSTER '{cluster}' (
     `base_fee_l1` UInt256 COMMENT 'L1 base fee in wei when the message was queued' CODEC(ZSTD(1)),
     `data_length` Nullable(UInt32) COMMENT 'Length of the message data in bytes, or null when no InboxMessageDelivered event carried it' CODEC(ZSTD(1)),
     `data_hash_matches` Nullable(Bool) COMMENT 'Whether the keccak256 of the logged message data equals message_data_hash, or null without logged data' CODEC(ZSTD(1)),
+    `deposit_type` LowCardinality(String) COMMENT 'token (deposit through a registered gateway), eth (eth_deposit message), retryable (ETH sent with a retryable), l2_transaction (ETH sent with an L1-funded L2 transaction) or none. Token deposits move token_amount of token_address, the others eth_value' CODEC(ZSTD(1)),
     `eth_value` UInt256 COMMENT 'ETH in wei the message brought into the bridge: the eth_deposit amount, the whole retryable deposit including its L2 fees and any ETH a WETH gateway unwrapped, or the funded L2 transaction value' CODEC(ZSTD(1)),
     `l2_to` Nullable(String) COMMENT 'L2 recipient of an eth_deposit, retryable or funded L2 transaction, or null for other kinds' CODEC(ZSTD(1)),
     `l2_call_value` Nullable(UInt256) COMMENT 'ETH in wei a retryable passes to its L2 call' CODEC(ZSTD(1)),
@@ -198,37 +199,6 @@ CREATE TABLE fct_arbitrum_message ON CLUSTER '{cluster}' AS fct_arbitrum_message
     '{cluster}',
     currentDatabase(),
     fct_arbitrum_message_local,
-    cityHash64(chain, message_index)
-);
-
-CREATE TABLE fct_arbitrum_deposit_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `chain` LowCardinality(String) COMMENT 'Arbitrum chain of the bridge, such as arbitrum_one' CODEC(ZSTD(1)),
-    `block_number` UInt32 COMMENT 'Block the deposit message was queued in' CODEC(DoubleDelta, ZSTD(1)),
-    `block_date_time` DateTime COMMENT 'Timestamp of that block' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Transaction that made the deposit' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Position of the MessageDelivered event in the block' CODEC(ZSTD(1)),
-    `token_address` Nullable(String) COMMENT 'L1 token deposited through a registered gateway, or null for ETH. WETH gateway deposits name WETH, while the bridge receives ETH' CODEC(ZSTD(1)),
-    `amount` UInt256 COMMENT 'Amount in the token base unit, or for ETH the wei the message brought into the bridge, including retryable fees' CODEC(ZSTD(1)),
-    `from_address` String COMMENT 'L1 account the deposit came from' CODEC(ZSTD(1)),
-    `to_address` String COMMENT 'L2 account the deposit credits. For a retryable, its call target, while unused fees are refunded to its refund addresses' CODEC(ZSTD(1)),
-    `message_index` UInt64 COMMENT 'Delayed inbox message that carries the deposit' CODEC(ZSTD(1)),
-    `deposit_type` LowCardinality(String) COMMENT 'token (deposit through a registered gateway), eth (eth_deposit message), retryable (ETH sent with a retryable) or l2_transaction (ETH sent with an L1-funded L2 transaction)' CODEC(ZSTD(1)),
-    `eth_value` UInt256 COMMENT 'ETH in wei the message brought into the bridge, for every deposit type' CODEC(ZSTD(1)),
-    `gateway` Nullable(String) COMMENT 'Contract that sent the message with a DepositInitiated event for it, registered or not' CODEC(ZSTD(1)),
-    `gateway_registered` Nullable(Bool) COMMENT 'Whether dim_bridge_contract lists the gateway as a token gateway for this chain. An unregistered gateway deposit is typed by its ETH' CODEC(ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY intDiv(block_number, 5000000)
-ORDER BY (chain, message_index)
-COMMENT 'Every ETH and ERC-20 deposit through an Arbitrum Nitro bridge: one row per delayed message that carries value or a registered gateway deposit';
-
-CREATE TABLE fct_arbitrum_deposit ON CLUSTER '{cluster}' AS fct_arbitrum_deposit_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    fct_arbitrum_deposit_local,
     cityHash64(chain, message_index)
 );
 
