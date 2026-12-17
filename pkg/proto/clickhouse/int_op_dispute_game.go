@@ -84,36 +84,6 @@ func BuildListIntOpDisputeGameQuery(req *ListIntOpDisputeGameRequest, options ..
 		}
 	}
 
-	// Add filter for column: game_index
-	if req.GameIndex != nil {
-		switch filter := req.GameIndex.Filter.(type) {
-		case *UInt64Filter_Eq:
-			qb.AddCondition("game_index", "=", filter.Eq)
-		case *UInt64Filter_Ne:
-			qb.AddCondition("game_index", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
-			qb.AddCondition("game_index", "<", filter.Lt)
-		case *UInt64Filter_Lte:
-			qb.AddCondition("game_index", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
-			qb.AddCondition("game_index", ">", filter.Gt)
-		case *UInt64Filter_Gte:
-			qb.AddCondition("game_index", ">=", filter.Gte)
-		case *UInt64Filter_Between:
-			qb.AddBetweenCondition("game_index", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("game_index", UInt64SliceToInterface(filter.In.Values))
-			}
-		case *UInt64Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("game_index", UInt64SliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Add filter for column: game_address
 	if req.GameAddress != nil {
 		switch filter := req.GameAddress.Filter.(type) {
@@ -459,7 +429,7 @@ func BuildListIntOpDisputeGameQuery(req *ListIntOpDisputeGameRequest, options ..
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "factory", "game_index", "game_address", "game_type", "root_claim", "l2_sequence_number", "creator", "bond", "block_number", "block_date_time", "transaction_hash", "log_index"}
+		validFields := []string{"updated_date_time", "factory", "game_address", "game_type", "root_claim", "l2_sequence_number", "creator", "bond", "block_number", "block_date_time", "transaction_hash", "log_index"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -471,7 +441,7 @@ func BuildListIntOpDisputeGameQuery(req *ListIntOpDisputeGameRequest, options ..
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "factory", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
 
 	return BuildParameterizedQuery("int_op_dispute_game", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -491,7 +461,7 @@ func BuildGetIntOpDisputeGameQuery(req *GetIntOpDisputeGameRequest, options ...Q
 	orderByClause := " ORDER BY _t.factory, _t.block_number, _t.log_index"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "factory", "game_index", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "factory", "game_address", "game_type", "NULLIF(`root_claim`, repeat('\x00', 66)) AS `root_claim`", "l2_sequence_number", "creator", "toString(`bond`) AS `bond`", "block_number", "toUnixTimestamp(`block_date_time`) AS `block_date_time`", "NULLIF(`transaction_hash`, repeat('\x00', 66)) AS `transaction_hash`", "log_index"}
 
 	// Return single record
 	return BuildParameterizedQuery("int_op_dispute_game", columns, qb, orderByClause, 1, 0, options...)

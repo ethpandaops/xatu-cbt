@@ -13,28 +13,26 @@ message IntOpDisputeGame {
   uint32 updated_date_time = 11;
   // DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists
   string factory = 12;
-  // Position of the game in the factory, as gameAtIndex numbers it
-  uint64 game_index = 13;
   // Dispute game proxy, lowercase 0x-prefixed
-  string game_address = 14;
+  string game_address = 13;
   // Game type
-  uint32 game_type = 15;
+  uint32 game_type = 14;
   // Root claim the game was created with
-  string root_claim = 16;
+  string root_claim = 15;
   // First word of the game extra data: the L2 block number, or the L2 timestamp for super-root games
-  google.protobuf.UInt64Value l2_sequence_number = 17;
+  google.protobuf.UInt64Value l2_sequence_number = 16;
   // Account that called the factory, from the call trace
-  google.protobuf.StringValue creator = 18;
+  google.protobuf.StringValue creator = 17;
   // Bond paid to create the game, in wei
-  google.protobuf.StringValue bond = 19;
+  google.protobuf.StringValue bond = 18;
   // Block of the DisputeGameCreated event
-  uint32 block_number = 20;
+  uint32 block_number = 19;
   // Timestamp of the block
-  uint32 block_date_time = 21;
+  uint32 block_date_time = 20;
   // Transaction that created the game
-  string transaction_hash = 22;
+  string transaction_hash = 21;
   // Position of the DisputeGameCreated event in the block
-  uint32 log_index = 23;
+  uint32 log_index = 22;
 }
 
 // Request for listing int_op_dispute_game records
@@ -50,24 +48,22 @@ message ListIntOpDisputeGameRequest {
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 4;
-  // Filter by game_index - Position of the game in the factory, as gameAtIndex numbers it (optional)
-  UInt64Filter game_index = 5;
   // Filter by game_address - Dispute game proxy, lowercase 0x-prefixed (optional)
-  StringFilter game_address = 6;
+  StringFilter game_address = 5;
   // Filter by game_type - Game type (optional)
-  UInt32Filter game_type = 7;
+  UInt32Filter game_type = 6;
   // Filter by root_claim - Root claim the game was created with (optional)
-  StringFilter root_claim = 8;
+  StringFilter root_claim = 7;
   // Filter by l2_sequence_number - First word of the game extra data: the L2 block number, or the L2 timestamp for super-root games (optional)
-  NullableUInt64Filter l2_sequence_number = 9;
+  NullableUInt64Filter l2_sequence_number = 8;
   // Filter by creator - Account that called the factory, from the call trace (optional)
-  NullableStringFilter creator = 10;
+  NullableStringFilter creator = 9;
   // Filter by bond - Bond paid to create the game, in wei (optional)
-  NullableStringFilter bond = 11;
+  NullableStringFilter bond = 10;
   // Filter by block_date_time - Timestamp of the block (optional)
-  UInt32Filter block_date_time = 12;
+  UInt32Filter block_date_time = 11;
   // Filter by transaction_hash - Transaction that created the game (optional)
-  StringFilter transaction_hash = 13;
+  StringFilter transaction_hash = 12;
 
   // The maximum number of int_op_dispute_game to return.
   // If unspecified, at most 100 items will be returned.
