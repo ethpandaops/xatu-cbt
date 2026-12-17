@@ -40,6 +40,11 @@ INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
     toUInt256('1000000000000000000') AS floor_wei,
+    (
+        SELECT (min(block_number), max(block_number))
+        FROM `{{ .self.database }}`.`int_execution_block_by_date`
+        WHERE toDate(block_date_time) = d
+    ) AS day_blocks,
     (SELECT min(day_start_date) FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }}) AS first_day
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -54,6 +59,7 @@ SELECT
         greatest(wei_before, wei_after) >= toUInt256('10000000000000000000'), 10,
         1
     ) AS eth_tier,
+    first_signed,
     toUInt32(count()) AS address_count,
     sum(if(wei_before >= floor_wei, wei_before, toUInt256(0))) AS balance_before,
     sum(if(wei_after >= floor_wei, wei_after, toUInt256(0))) AS balance_after
@@ -64,6 +70,11 @@ FROM (
         maxIf(balance, day_start_date = d) AS wei_after,
         anyIf(key_exposure, day_start_date = d - 1) AS exposure_before,
         anyIf(key_exposure, day_start_date = d) AS exposure_after,
+        address GLOBAL IN (
+            SELECT address
+            FROM `{{ .self.database }}`.`int_address_first_signed`
+            WHERE block_number BETWEEN day_blocks.1 AND day_blocks.2
+        ) AS first_signed,
         countIf(day_start_date < d AND key_exposure = 'never_signed' AND balance >= floor_wei) AS never_signed_days_before,
         countIf(day_start_date >= d AND key_exposure = 'never_signed' AND balance >= floor_wei) AS never_signed_days_from
     FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }} FINAL
@@ -74,4 +85,4 @@ FROM (
 )
 WHERE (never_signed_days_before = 7 AND NOT (exposure_after = 'never_signed' AND wei_after >= floor_wei))
     OR (never_signed_days_from = 7 AND NOT (exposure_before = 'never_signed' AND wei_before >= floor_wei))
-GROUP BY from_key_exposure, to_key_exposure, eth_tier
+GROUP BY from_key_exposure, to_key_exposure, eth_tier, first_signed

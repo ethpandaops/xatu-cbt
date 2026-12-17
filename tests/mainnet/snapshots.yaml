@@ -1,0 +1,10 @@
+# Copies of tables whose transformations collect from live sources. Every other test loads the copy and runs a no-op
+# in place of the transformation, so its results don't move with the source. The transformation's own test still
+# collects live.
+snapshots:
+    # Client release tags and branch commits from GitHub, collected 2026-12-17 by
+    # scripts/export_client_release_snapshots.sh.
+    dim_client_release:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_client_release_20261217.parquet
+    dim_client_commit:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/dim_client_commit_20261217.parquet
