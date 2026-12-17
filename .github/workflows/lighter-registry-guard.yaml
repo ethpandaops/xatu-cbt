@@ -5,7 +5,7 @@ on:
     paths:
       - 'models/transformations/int_lighter_*.sql'
       - 'models/transformations/dim_bridge_contract.sql'
-      - 'migrations/232_bridge_lighter.up.sql'
+      - 'migrations/234_bridge_lighter.up.sql'
       - 'scripts/test-lighter-registry-guard.py'
       - '.github/workflows/lighter-registry-guard.yaml'
   workflow_dispatch:
