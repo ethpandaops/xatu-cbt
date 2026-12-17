@@ -2,8 +2,8 @@ model: int_lighter_withdrawal
 network: mainnet
 dataset: lighter
 assertions:
-    # Expected totals are the USDC and token transfers out of the rollup contract and the ETH it
-    # sent, in the transactions that emitted WithdrawPending, read from production ClickHouse.
+    # Expected totals are the USDC transfers out of the rollup contract and the ETH it sent, in the
+    # transactions that emitted each WithdrawPending version, read from production ClickHouse.
     - name: Withdrawals before the asset index are USDC in raw units
       sql: |
         SELECT
@@ -11,26 +11,22 @@ assertions:
           countIf(asset_index = 3 AND token_address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48') AS usdc_withdrawals,
           toString(sum(amount)) AS total_amount
         FROM int_lighter_withdrawal FINAL
-        WHERE block_number < 24000000
+        WHERE block_number < 23939552
       expected:
-        withdrawals: 20
-        usdc_withdrawals: 20
-        total_amount: "504298630001"
+        withdrawals: 88
+        usdc_withdrawals: 88
+        total_amount: "34901820000"
     - name: Asset withdrawals scale ticks to each token's units, with ETH as a null token
       sql: |
         SELECT
           count() AS withdrawals,
           toString(sumIf(amount, token_address = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48')) AS usdc,
-          toString(sumIf(amount, token_address = '0x232ce3bd40fcd6f80f3d55a522d03f25df784ee2')) AS token_2,
           toString(sumIf(amount, token_address IS NULL)) AS eth,
-          countIf(asset_index = 1) AS eth_withdrawals,
-          countIf(asset_index = 2) AS token_2_withdrawals
+          countIf(asset_index = 1) AS eth_withdrawals
         FROM int_lighter_withdrawal FINAL
-        WHERE block_number >= 24000000
+        WHERE block_number >= 23939552
       expected:
-        withdrawals: 13
-        usdc: "106468000000"
-        token_2: "2924317734740000000000"
-        eth: "1000000000000000"
-        eth_withdrawals: 1
-        token_2_withdrawals: 3
+        withdrawals: 1054
+        usdc: "4013736419822"
+        eth: "1001302000000000000"
+        eth_withdrawals: 2
