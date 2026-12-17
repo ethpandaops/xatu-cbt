@@ -48,13 +48,15 @@ dependencies:
 --
 -- dim_bridge_contract is scheduled, so it gives this model no bounds. Until its
 -- first run has loaded the Arbitrum contracts, this first statement fails the
--- interval, and CBT retries it instead of recording it with no rows.
+-- interval, and CBT retries it instead of recording it with no rows. The registry
+-- only lists mainnet contracts, so other networks run with no rows.
 SELECT throwIf(
     (
         SELECT count()
         FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
         WHERE protocol = 'arbitrum'
-    ) = 0,
+    ) = 0
+    AND '{{ .env.NETWORK }}' = 'mainnet',
     'dim_bridge_contract has no Arbitrum contracts yet'
 );
 

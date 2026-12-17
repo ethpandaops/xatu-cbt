@@ -8,7 +8,7 @@ CREATE TABLE int_arbitrum_config_event_local ON CLUSTER '{cluster}' (
     `log_index` UInt32 COMMENT 'Position of the event in the block' CODEC(ZSTD(1)),
     `item_index` UInt16 COMMENT 'Position in the event''s address list, for validators_set and stakers_force_refunded, which have one row per address, and 0 otherwise' CODEC(ZSTD(1)),
     `contract` String COMMENT 'Contract that emitted the event, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set, upgraded or target_call_executed' CODEC(ZSTD(1)),
+    `event_name` LowCardinality(String) COMMENT 'Decoded event, such as validators_set, base_stake_set, allow_list_enabled_updated, batch_poster_set, inbox_toggle, assertion_force_confirmed, gateway_set or target_call_executed' CODEC(ZSTD(1)),
     `subject_address` Nullable(String) COMMENT 'Address the event is about: the validator, staker, batch poster, allowlisted user, inbox, outbox, challenge manager, L1 token, new secondary implementation or call target' CODEC(ZSTD(1)),
     `related_address` Nullable(String) COMMENT 'Second address: the gateway for gateway_set, the L2 token for token_set, the withdrawal address for user_stake_updated' CODEC(ZSTD(1)),
     `enabled` Nullable(Bool) COMMENT 'The bool the event emits: true enables the validator, batch poster, sequencer, inbox, outbox, allowlist or allowlisted user, but means the whitelist is off for validator_whitelist_disabled_set and the inbox is paused for pause_toggled' CODEC(ZSTD(1)),

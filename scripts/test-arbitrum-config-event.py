@@ -55,10 +55,12 @@ CREATE TABLE canonical_execution_block (
 ) ENGINE=ReplacingMergeTree ORDER BY (meta_network_name, block_number);
 """)
 
-# The guard must hold back an interval while the registry is still empty.
+# On mainnet the guard must hold back an interval while the registry is still empty.
+# Other networks have no registry rows, so there it must let every interval run.
 guard, insert = render("int_arbitrum_config_event").split(";", 1)
 condition = guard.split("SELECT throwIf(", 1)[1].rsplit(",", 1)[0]
 print(f"SELECT throwIf(NOT ({condition}), 'The guard let an interval run before the registry loaded');")
+print(guard.replace("'mainnet' = 'mainnet'", "'hoodi' = 'mainnet'") + ";")
 # The registry's later statements clear superseded rows, which a fresh table has none of.
 print(render("dim_bridge_contract").split(";")[0] + ";")
 
