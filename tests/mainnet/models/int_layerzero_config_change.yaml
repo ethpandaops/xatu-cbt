@@ -1,0 +1,60 @@
+model: int_layerzero_config_change
+network: mainnet
+external_data:
+    # Every LayerZero endpoint and message library configuration log and every
+    # PeerSet in blocks 26,593,860 to 26,595,700, when LayerZero added endpoint
+    # IDs 30469 and 30274, and their blocks.
+    canonical_execution_logs:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_config_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://raw.githubusercontent.com/ethpandaops/xatu-cbt/4604730b1ff58de7b05466fc14aaad3a20f06ad3/layerzero_config_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every configuration change, by kind
+      sql: |
+        SELECT
+          COUNT(*) AS changes,
+          countIf(event_name = 'default_uln_config_set') AS default_uln,
+          countIf(event_name = 'default_executor_config_set') AS default_executor,
+          countIf(event_name = 'peer_set') AS peers
+        FROM int_layerzero_config_change FINAL
+      assertions:
+        - type: equals
+          column: changes
+          value: 12
+        - type: equals
+          column: default_uln
+          value: 4
+        - type: equals
+          column: default_executor
+          value: 1
+        - type: equals
+          column: peers
+          value: 4
+    - name: Default DVN sets and executors decode from their arrays
+      sql: |
+        SELECT
+          countIf(event_name = 'default_uln_config_set' AND contract = '0xc02ab410f0734efa3f14628780e6e695156024c2'
+            AND eid = 30274 AND confirmations = 20 AND required_dvn_count = 1 AND optional_dvn_count = 0
+            AND required_dvns = ['0x747c741496a507e4b404b50463e691a8d692f6ac'] AND length(optional_dvns) = 0) AS receive_default,
+          countIf(event_name = 'default_executor_config_set' AND eid = 30469 AND max_message_size = 10000
+            AND executor = '0x173272739bd7aa6e4e214714048a9fe699453059') AS executor_default,
+          countIf(event_name = 'default_receive_library_set' AND eid = 30469
+            AND library = '0xc02ab410f0734efa3f14628780e6e695156024c2') AS receive_library,
+          countIf(event_name = 'peer_set' AND oapp = '0x6e28fb79ba12b808c439fddb22c09753a83057fc' AND eid = 30168
+            AND peer = '0xb50239dba049c8a2cca91a38fce3fa0901288aec9035111c1f079d83ca75fc7d') AS peer
+        FROM int_layerzero_config_change FINAL
+      assertions:
+        - type: equals
+          column: receive_default
+          value: 1
+        - type: equals
+          column: executor_default
+          value: 1
+        - type: equals
+          column: receive_library
+          value: 1
+        - type: equals
+          column: peer
+          value: 1

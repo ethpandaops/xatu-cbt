@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Tokens bridged through LayerZero OFT contracts on Ethereum, confirmed by the EndpointV2, with how the tokens moved
+message IntLayerzeroOftTransfer {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Block of the event
+  uint32 block_number = 12;
+  // Timestamp of the block
+  uint32 block_date_time = 13;
+  // Position of its transaction in the block
+  uint32 transaction_index = 14;
+  // Transaction that emitted the event
+  string transaction_hash = 15;
+  // Position of the event in the block
+  uint32 log_index = 16;
+  // OFT contract that emitted the event, lowercase 0x-prefixed
+  string oft = 17;
+  // App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction
+  google.protobuf.StringValue oapp = 18;
+  // sent (OFTSent) or received (OFTReceived)
+  string direction = 19;
+  // Packet ID the tokens travelled in
+  string guid = 20;
+  // Remote LayerZero endpoint ID: the destination for sent, the source for received
+  uint32 eid = 21;
+  // Sender on Ethereum for sent, recipient on Ethereum for received
+  string account = 22;
+  // Amount debited on Ethereum in local decimals, for sent
+  google.protobuf.StringValue amount_sent_ld = 23;
+  // For sent, the amount after dust and fees in Ethereum local decimals. For received, the amount credited on Ethereum
+  string amount_received_ld = 24;
+  // lock, release, burn, mint or none, from the token transfer that moved the amount
+  string mechanism = 25;
+  // ERC-20 token of that transfer
+  google.protobuf.StringValue token = 26;
+  // Amount of that transfer
+  google.protobuf.StringValue token_amount = 27;
+  // Log index of that transfer
+  google.protobuf.UInt32Value token_log_index = 28;
+}
+
+// Request for listing int_layerzero_oft_transfer records
+message ListIntLayerzeroOftTransferRequest {
+  // Filter by block_number - Block of the event (PRIMARY KEY - required)
+  UInt32Filter block_number = 1;
+
+  // Filter by log_index - Position of the event in the block (ORDER BY column 2 - optional)
+  UInt32Filter log_index = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 4;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 5;
+  // Filter by transaction_hash - Transaction that emitted the event (optional)
+  StringFilter transaction_hash = 6;
+  // Filter by oft - OFT contract that emitted the event, lowercase 0x-prefixed (optional)
+  StringFilter oft = 7;
+  // Filter by oapp - App the endpoint sent or delivered the packet for: the OFT, or the TokenMessaging contract of a Stargate pool. Null for Stargate bus rides and retries, which have no packet in their transaction (optional)
+  NullableStringFilter oapp = 8;
+  // Filter by direction - sent (OFTSent) or received (OFTReceived) (optional)
+  StringFilter direction = 9;
+  // Filter by guid - Packet ID the tokens travelled in (optional)
+  StringFilter guid = 10;
+  // Filter by eid - Remote LayerZero endpoint ID: the destination for sent, the source for received (optional)
+  UInt32Filter eid = 11;
+  // Filter by account - Sender on Ethereum for sent, recipient on Ethereum for received (optional)
+  StringFilter account = 12;
+  // Filter by amount_sent_ld - Amount debited on Ethereum in local decimals, for sent (optional)
+  NullableStringFilter amount_sent_ld = 13;
+  // Filter by amount_received_ld - For sent, the amount after dust and fees in Ethereum local decimals. For received, the amount credited on Ethereum (optional)
+  StringFilter amount_received_ld = 14;
+  // Filter by mechanism - lock, release, burn, mint or none, from the token transfer that moved the amount (optional)
+  StringFilter mechanism = 15;
+  // Filter by token - ERC-20 token of that transfer (optional)
+  NullableStringFilter token = 16;
+  // Filter by token_amount - Amount of that transfer (optional)
+  NullableStringFilter token_amount = 17;
+  // Filter by token_log_index - Log index of that transfer (optional)
+  NullableUInt32Filter token_log_index = 18;
+
+  // The maximum number of int_layerzero_oft_transfer to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLayerzeroOftTransfer` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_layerzero_oft_transfer records
+message ListIntLayerzeroOftTransferResponse {
+  // The list of int_layerzero_oft_transfer.
+  repeated IntLayerzeroOftTransfer int_layerzero_oft_transfer = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_layerzero_oft_transfer record by primary key
+message GetIntLayerzeroOftTransferRequest {
+  // Block of the event
+  uint32 block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_layerzero_oft_transfer record
+message GetIntLayerzeroOftTransferResponse {
+  IntLayerzeroOftTransfer item = 1;
+}
+
+// Query int_layerzero_oft_transfer data
+service IntLayerzeroOftTransferService {
+  // List records | Tokens bridged through LayerZero OFT contracts on Ethereum, confirmed by the EndpointV2, with how the tokens moved
+  rpc List(ListIntLayerzeroOftTransferRequest) returns (ListIntLayerzeroOftTransferResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLayerzeroOftTransferRequest) returns (GetIntLayerzeroOftTransferResponse);
+}

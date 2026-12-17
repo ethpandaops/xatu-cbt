@@ -1,0 +1,33 @@
+model: fct_layerzero_oft_adapter_balance_daily
+network: mainnet
+dataset: layerzero
+assertions:
+    # USDT0 received 20,313,373.124920 USDT through LayerZero and sent
+    # 14,639,891.251197, all by bridging, so its USDT balance fell by the gap.
+    - name: The net USDT flow of the USDT0 adapter matches its transfers
+      sql: |
+        SELECT
+          toInt64(sum(locked_amount)) AS locked,
+          toInt64(sum(released_amount)) AS released,
+          toInt64(sum(other_in_amount) + sum(other_out_amount)) AS other,
+          toInt64(argMax(balance, day_start_date)) AS balance,
+          toInt64(argMax(bridged_balance, day_start_date)) AS bridged_balance
+        FROM fct_layerzero_oft_adapter_balance_daily FINAL
+        WHERE adapter = '0x6c96de32cea08842dcc4058c14d3aaad7fa41dee'
+          AND token = '0xdac17f958d2ee523a2206206994597c13d831ec7'
+      assertions:
+        - type: equals
+          column: locked
+          value: 14639891251197
+        - type: equals
+          column: released
+          value: 20313373124920
+        - type: equals
+          column: other
+          value: 0
+        - type: equals
+          column: balance
+          value: -5673481873723
+        - type: equals
+          column: bridged_balance
+          value: -5673481873723

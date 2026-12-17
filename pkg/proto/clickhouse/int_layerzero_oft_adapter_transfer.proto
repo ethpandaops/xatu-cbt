@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every transfer of the token a LayerZero OFT adapter holds into or out of it
+message IntLayerzeroOftAdapterTransfer {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Block of the transfer
+  uint32 block_number = 12;
+  // Timestamp of the block
+  uint32 block_date_time = 13;
+  // Position of its transaction in the block
+  uint32 transaction_index = 14;
+  // Transaction of the transfer
+  string transaction_hash = 15;
+  // Position of the Transfer event in the block
+  uint32 log_index = 16;
+  // OFT adapter, lowercase 0x-prefixed
+  string adapter = 17;
+  // Token it holds, lowercase 0x-prefixed
+  string token = 18;
+  // in or out of the adapter
+  string direction = 19;
+  // lock or release when it bridged tokens, other otherwise
+  string kind = 20;
+  // The other side of the transfer
+  string counterparty = 21;
+  // Amount transferred in base units of the token
+  string amount = 22;
+}
+
+// Request for listing int_layerzero_oft_adapter_transfer records
+message ListIntLayerzeroOftAdapterTransferRequest {
+  // Filter by adapter - OFT adapter, lowercase 0x-prefixed (PRIMARY KEY - required)
+  StringFilter adapter = 1;
+
+  // Filter by token - Token it holds, lowercase 0x-prefixed (ORDER BY column 2 - optional)
+  StringFilter token = 2;
+
+  // Filter by block_number - Block of the transfer (ORDER BY column 3 - optional)
+  UInt32Filter block_number = 3;
+
+  // Filter by log_index - Position of the Transfer event in the block (ORDER BY column 4 - optional)
+  UInt32Filter log_index = 4;
+
+  // Filter by direction - in or out of the adapter (ORDER BY column 5 - optional)
+  StringFilter direction = 5;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 6;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 7;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 8;
+  // Filter by transaction_hash - Transaction of the transfer (optional)
+  StringFilter transaction_hash = 9;
+  // Filter by kind - lock or release when it bridged tokens, other otherwise (optional)
+  StringFilter kind = 10;
+  // Filter by counterparty - The other side of the transfer (optional)
+  StringFilter counterparty = 11;
+  // Filter by amount - Amount transferred in base units of the token (optional)
+  StringFilter amount = 12;
+
+  // The maximum number of int_layerzero_oft_adapter_transfer to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLayerzeroOftAdapterTransfer` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_layerzero_oft_adapter_transfer records
+message ListIntLayerzeroOftAdapterTransferResponse {
+  // The list of int_layerzero_oft_adapter_transfer.
+  repeated IntLayerzeroOftAdapterTransfer int_layerzero_oft_adapter_transfer = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_layerzero_oft_adapter_transfer record by primary key
+message GetIntLayerzeroOftAdapterTransferRequest {
+  // OFT adapter, lowercase 0x-prefixed
+  string adapter = 1; // Primary key (required)
+}
+
+// Response for getting a single int_layerzero_oft_adapter_transfer record
+message GetIntLayerzeroOftAdapterTransferResponse {
+  IntLayerzeroOftAdapterTransfer item = 1;
+}
+
+// Query int_layerzero_oft_adapter_transfer data
+service IntLayerzeroOftAdapterTransferService {
+  // List records | Every transfer of the token a LayerZero OFT adapter holds into or out of it
+  rpc List(ListIntLayerzeroOftAdapterTransferRequest) returns (ListIntLayerzeroOftAdapterTransferResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLayerzeroOftAdapterTransferRequest) returns (GetIntLayerzeroOftAdapterTransferResponse);
+}
