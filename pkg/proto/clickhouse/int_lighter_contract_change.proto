@@ -6,7 +6,7 @@ import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Every change to the code, verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
+// Every change to the verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
 message IntLighterContractChange {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -22,9 +22,9 @@ message IntLighterContractChange {
   string transaction_hash = 16;
   // Contract changed, lowercase 0x-prefixed
   string contract = 17;
-  // Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper
+  // Role of the contract in dim_bridge_contract: rollup, governance or upgrade_gatekeeper
   string contract_role = 18;
-  // implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period
+  // verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period
   string change = 19;
   // Address before a storage or guardian change, false for desert_mode, empty otherwise
   string previous_value = 20;
@@ -46,7 +46,7 @@ message ListIntLighterContractChangeRequest {
   // Filter by contract - Contract changed, lowercase 0x-prefixed (ORDER BY column 4 - optional)
   StringFilter contract = 4;
 
-  // Filter by change - implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period (ORDER BY column 5 - optional)
+  // Filter by change - verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period (ORDER BY column 5 - optional)
   StringFilter change = 5;
 
   // Filter by new_value - Address after a storage, guardian, governor or validator change, true for desert_mode, the pause tier and expiry, the announced targets with version and notice, the cancelled version, or the notice period in seconds (ORDER BY column 6 - optional)
@@ -58,7 +58,7 @@ message ListIntLighterContractChangeRequest {
   UInt32Filter block_date_time = 8;
   // Filter by transaction_index - Position of its transaction in the block (optional)
   UInt32Filter transaction_index = 9;
-  // Filter by contract_role - Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper (optional)
+  // Filter by contract_role - Role of the contract in dim_bridge_contract: rollup, governance or upgrade_gatekeeper (optional)
   StringFilter contract_role = 10;
   // Filter by previous_value - Address before a storage or guardian change, false for desert_mode, empty otherwise (optional)
   StringFilter previous_value = 11;
@@ -98,7 +98,7 @@ message GetIntLighterContractChangeResponse {
 
 // Query int_lighter_contract_change data
 service IntLighterContractChangeService {
-  // List records | Every change to the code, verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
+  // List records | Every change to the verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
   rpc List(ListIntLighterContractChangeRequest) returns (ListIntLighterContractChangeResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntLighterContractChangeRequest) returns (GetIntLighterContractChangeResponse);

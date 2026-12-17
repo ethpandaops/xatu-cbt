@@ -20,7 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Every change to the code, verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
+// Every change to the verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode
 type IntLighterContractChange struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -40,9 +40,9 @@ type IntLighterContractChange struct {
 	TransactionHash string `protobuf:"bytes,16,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
 	// Contract changed, lowercase 0x-prefixed
 	Contract string `protobuf:"bytes,17,opt,name=contract,proto3" json:"contract,omitempty"`
-	// Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper
+	// Role of the contract in dim_bridge_contract: rollup, governance or upgrade_gatekeeper
 	ContractRole string `protobuf:"bytes,18,opt,name=contract_role,json=contractRole,proto3" json:"contract_role,omitempty"`
-	// implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period
+	// verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period
 	Change string `protobuf:"bytes,19,opt,name=change,proto3" json:"change,omitempty"`
 	// Address before a storage or guardian change, false for desert_mode, empty otherwise
 	PreviousValue string `protobuf:"bytes,20,opt,name=previous_value,json=previousValue,proto3" json:"previous_value,omitempty"`
@@ -173,7 +173,7 @@ type ListIntLighterContractChangeRequest struct {
 	TransactionHash *StringFilter `protobuf:"bytes,3,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
 	// Filter by contract - Contract changed, lowercase 0x-prefixed (ORDER BY column 4 - optional)
 	Contract *StringFilter `protobuf:"bytes,4,opt,name=contract,proto3" json:"contract,omitempty"`
-	// Filter by change - implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period (ORDER BY column 5 - optional)
+	// Filter by change - verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period (ORDER BY column 5 - optional)
 	Change *StringFilter `protobuf:"bytes,5,opt,name=change,proto3" json:"change,omitempty"`
 	// Filter by new_value - Address after a storage, guardian, governor or validator change, true for desert_mode, the pause tier and expiry, the announced targets with version and notice, the cancelled version, or the notice period in seconds (ORDER BY column 6 - optional)
 	NewValue *StringFilter `protobuf:"bytes,6,opt,name=new_value,json=newValue,proto3" json:"new_value,omitempty"`
@@ -183,7 +183,7 @@ type ListIntLighterContractChangeRequest struct {
 	BlockDateTime *UInt32Filter `protobuf:"bytes,8,opt,name=block_date_time,json=blockDateTime,proto3" json:"block_date_time,omitempty"`
 	// Filter by transaction_index - Position of its transaction in the block (optional)
 	TransactionIndex *UInt32Filter `protobuf:"bytes,9,opt,name=transaction_index,json=transactionIndex,proto3" json:"transaction_index,omitempty"`
-	// Filter by contract_role - Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper (optional)
+	// Filter by contract_role - Role of the contract in dim_bridge_contract: rollup, governance or upgrade_gatekeeper (optional)
 	ContractRole *StringFilter `protobuf:"bytes,10,opt,name=contract_role,json=contractRole,proto3" json:"contract_role,omitempty"`
 	// Filter by previous_value - Address before a storage or guardian change, false for desert_mode, empty otherwise (optional)
 	PreviousValue *StringFilter `protobuf:"bytes,11,opt,name=previous_value,json=previousValue,proto3" json:"previous_value,omitempty"`

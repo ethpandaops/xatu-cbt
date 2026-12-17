@@ -20,15 +20,15 @@ dependencies:
   - "{{transformation}}.dim_bridge_contract"
 ---
 -- One row per change to what the Lighter contracts run, trust or allow, per transaction.
--- From storage, as previous and new address:
---   implementation      a proxy in dim_bridge_contract got new code (the EIP-1967 slot Lighter's proxies
---                       use). For the verifier proxy this is a new batch verifier.
+-- From the rollup's storage, as previous and new address:
 --   verifier            the rollup's batch verifier, slot 4
 --   desert_verifier     the verifier of desert exits, slot 5
 --   governance          the rollup's governance contract, slot 6
 --   additional          the rollup's second implementation, low 20 bytes of slot 7
 --   state_root_verifier the one-time verifier that authorises a state root replacement, slot 0x1ee
 -- The slots are those of the rollup's Storage and ExtendableStorage layout, which every version keeps.
+-- New code behind Lighter's proxies, such as a new batch verifier behind the verifier proxy, is in
+-- int_bridge_contract_implementation.
 -- Duplicate storage diff rows collapse in the GROUP BY, so the scan skips FINAL.
 -- From events, with new_value as described:
 --   desert_mode         DesertMode(): the rollup froze so that accounts can only exit with proofs, true
@@ -58,7 +58,7 @@ WITH
 contracts AS (
     SELECT DISTINCT address, role
     FROM {{ index .dep "{{transformation}}" "dim_bridge_contract" "helpers" "from" }} FINAL
-    WHERE chain = 'lighter' AND role IN ('rollup', 'verifier', 'governance', 'upgrade_gatekeeper')
+    WHERE chain = 'lighter' AND role IN ('rollup', 'governance', 'upgrade_gatekeeper')
 ),
 slot_changes AS (
     SELECT
@@ -68,7 +68,6 @@ slot_changes AS (
         d.address AS contract,
         any(c.role) AS contract_role,
         multiIf(
-            d.slot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc', 'implementation',
             d.slot = '0x0000000000000000000000000000000000000000000000000000000000000004', 'verifier',
             d.slot = '0x0000000000000000000000000000000000000000000000000000000000000005', 'desert_verifier',
             d.slot = '0x0000000000000000000000000000000000000000000000000000000000000006', 'governance',
@@ -81,30 +80,13 @@ slot_changes AS (
     GLOBAL INNER JOIN contracts AS c ON d.address = c.address
     WHERE d.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND d.meta_network_name = '{{ .env.NETWORK }}'
-        AND d.address GLOBAL IN (SELECT address FROM contracts)
+        AND d.address GLOBAL IN (SELECT address FROM contracts WHERE role = 'rollup')
         AND d.slot IN (
-            '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc',
             '0x0000000000000000000000000000000000000000000000000000000000000004',
             '0x0000000000000000000000000000000000000000000000000000000000000005',
             '0x0000000000000000000000000000000000000000000000000000000000000006',
             '0x0000000000000000000000000000000000000000000000000000000000000007',
             '0x00000000000000000000000000000000000000000000000000000000000001ee'
-        )
-        AND (
-            (
-                c.role IN ('rollup', 'verifier', 'governance')
-                AND d.slot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc'
-            )
-            OR (
-                c.role = 'rollup'
-                AND d.slot IN (
-                    '0x0000000000000000000000000000000000000000000000000000000000000004',
-                    '0x0000000000000000000000000000000000000000000000000000000000000005',
-                    '0x0000000000000000000000000000000000000000000000000000000000000006',
-                    '0x0000000000000000000000000000000000000000000000000000000000000007',
-                    '0x00000000000000000000000000000000000000000000000000000000000001ee'
-                )
-            )
         )
     GROUP BY d.block_number, d.transaction_hash, d.address, d.slot
 ),

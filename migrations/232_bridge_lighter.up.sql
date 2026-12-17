@@ -179,8 +179,8 @@ CREATE TABLE int_lighter_contract_change_local ON CLUSTER '{cluster}' (
     `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'Transaction that made the change' CODEC(ZSTD(1)),
     `contract` String COMMENT 'Contract changed, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `contract_role` LowCardinality(String) COMMENT 'Role of the contract in dim_bridge_contract: rollup, verifier, governance or upgrade_gatekeeper' CODEC(ZSTD(1)),
-    `change` LowCardinality(String) COMMENT 'implementation, verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period' CODEC(ZSTD(1)),
+    `contract_role` LowCardinality(String) COMMENT 'Role of the contract in dim_bridge_contract: rollup, governance or upgrade_gatekeeper' CODEC(ZSTD(1)),
+    `change` LowCardinality(String) COMMENT 'verifier, desert_verifier, governance, additional, state_root_verifier, desert_mode, pause_started, pause_extended, pause_ended, pause_guardian, emergency_guardian, governor, validator_added, validator_removed, upgrade_announced, upgrade_cancelled or notice_period' CODEC(ZSTD(1)),
     `previous_value` String COMMENT 'Address before a storage or guardian change, false for desert_mode, empty otherwise' CODEC(ZSTD(1)),
     `new_value` String COMMENT 'Address after a storage, guardian, governor or validator change, true for desert_mode, the pause tier and expiry, the announced targets with version and notice, the cancelled version, or the notice period in seconds' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
@@ -189,7 +189,7 @@ CREATE TABLE int_lighter_contract_change_local ON CLUSTER '{cluster}' (
     `updated_date_time`
 ) PARTITION BY intDiv(block_number, 5000000)
 ORDER BY (chain, block_number, transaction_hash, contract, change, new_value)
-COMMENT 'Every change to the code, verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode';
+COMMENT 'Every change to the verifiers, governance, pauses and upgrade schedule of the Lighter contracts, and desert mode';
 
 CREATE TABLE int_lighter_contract_change ON CLUSTER '{cluster}' AS int_lighter_contract_change_local ENGINE = Distributed(
     '{cluster}',
