@@ -1,0 +1,25 @@
+model: int_op_dispute_game
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    # Counted on the raw DisputeGameCreated logs for blocks 26,628,000 to 26,645,000.
+    - name: One row per DisputeGameCreated event
+      sql: |
+        SELECT
+          countIf(factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536') AS shared,
+          countIf(factory = '0xe5965ab5962edc7477c8520243a95517cd252fa9') AS op_mainnet,
+          countIf(factory = '0x2f12d621a16e2d3285929c9996f478508951dfe4') AS unichain,
+          countIf(factory = '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e') AS base
+        FROM int_op_dispute_game FINAL
+        WHERE block_number BETWEEN 26628000 AND 26645000
+      assertions:
+        - {type: equals, column: shared, value: 55}
+        - {type: equals, column: op_mainnet, value: 5}
+        - {type: equals, column: unichain, value: 4}
+        - {type: equals, column: base, value: 167}
+    - name: Every game has its creator, bond and extra data from the factory call
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_op_dispute_game FINAL
+        WHERE creator IS NULL OR bond IS NULL OR l2_sequence_number IS NULL
+      assertions:
+        - {type: equals, column: bad_rows, value: 0}

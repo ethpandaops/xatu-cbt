@@ -1,0 +1,37 @@
+model: int_op_deposit
+network: mainnet
+dataset: op_stack_bridge
+extra_models: [int_op_standard_bridge_transfer]
+assertions:
+    - name: One row per TransactionDeposited event
+      sql: |
+        SELECT
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed') AS op_mainnet,
+          countIf(portal = '0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2') AS unichain,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e') AS base
+        FROM int_op_deposit FINAL
+        WHERE block_number BETWEEN 26628000 AND 26645000
+      assertions:
+        - {type: equals, column: op_mainnet, value: 635}
+        - {type: equals, column: unichain, value: 134}
+        - {type: equals, column: base, value: 1420}
+    - name: Version 0 deposits decode
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_op_deposit FINAL
+        WHERE version = 0 AND (mint IS NULL OR value IS NULL OR gas_limit IS NULL OR is_creation IS NULL OR data_size IS NULL)
+      assertions:
+        - {type: equals, column: bad_rows, value: 0}
+    # An ETH deposit through the standard bridge reaches the portal through the
+    # messenger with its amount as msg.value, so the portal mints that amount.
+    - name: Every standard bridge ETH deposit has a portal deposit minting its amount
+      sql: |
+        SELECT
+          COUNT(*) AS eth_deposits,
+          countIf((b.transaction_hash, b.amount) GLOBAL NOT IN (
+            SELECT transaction_hash, assumeNotNull(mint) FROM int_op_deposit FINAL WHERE mint IS NOT NULL
+          )) AS unmatched
+        FROM int_op_standard_bridge_transfer AS b FINAL
+        WHERE b.direction = 'deposit' AND b.token_address IS NULL
+      assertions:
+        - {type: greater_than, column: eth_deposits, value: 0}
+        - {type: equals, column: unmatched, value: 0}
