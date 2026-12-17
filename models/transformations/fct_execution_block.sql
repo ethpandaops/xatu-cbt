@@ -4,6 +4,12 @@ type: incremental
 interval:
   type: block
   max: 8
+# CBT starts a head-first model with no coverage one interval below its dependencies' max, which here is the chain
+# head, where the guard below always waits, so the first range never lands and the start moves with the head. Tail
+# fill starts at the first head block, which Cannon already has, and fills forward to Cannon from there.
+fill:
+  direction: "tail"
+  allow_gap_skipping: false
 schedules:
   forwardfill: "@every 5s"
   backfill: "@every 1m"
