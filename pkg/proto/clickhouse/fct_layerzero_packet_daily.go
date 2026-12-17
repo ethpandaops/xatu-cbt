@@ -114,36 +114,6 @@ func BuildListFctLayerzeroPacketDailyQuery(req *ListFctLayerzeroPacketDailyReque
 		}
 	}
 
-	// Add filter for column: verified_count
-	if req.VerifiedCount != nil {
-		switch filter := req.VerifiedCount.Filter.(type) {
-		case *UInt32Filter_Eq:
-			qb.AddCondition("verified_count", "=", filter.Eq)
-		case *UInt32Filter_Ne:
-			qb.AddCondition("verified_count", "!=", filter.Ne)
-		case *UInt32Filter_Lt:
-			qb.AddCondition("verified_count", "<", filter.Lt)
-		case *UInt32Filter_Lte:
-			qb.AddCondition("verified_count", "<=", filter.Lte)
-		case *UInt32Filter_Gt:
-			qb.AddCondition("verified_count", ">", filter.Gt)
-		case *UInt32Filter_Gte:
-			qb.AddCondition("verified_count", ">=", filter.Gte)
-		case *UInt32Filter_Between:
-			qb.AddBetweenCondition("verified_count", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt32Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("verified_count", UInt32SliceToInterface(filter.In.Values))
-			}
-		case *UInt32Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("verified_count", UInt32SliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Add filter for column: committed_count
 	if req.CommittedCount != nil {
 		switch filter := req.CommittedCount.Filter.(type) {
@@ -204,36 +174,6 @@ func BuildListFctLayerzeroPacketDailyQuery(req *ListFctLayerzeroPacketDailyReque
 		}
 	}
 
-	// Add filter for column: failed_attempt_count
-	if req.FailedAttemptCount != nil {
-		switch filter := req.FailedAttemptCount.Filter.(type) {
-		case *UInt32Filter_Eq:
-			qb.AddCondition("failed_attempt_count", "=", filter.Eq)
-		case *UInt32Filter_Ne:
-			qb.AddCondition("failed_attempt_count", "!=", filter.Ne)
-		case *UInt32Filter_Lt:
-			qb.AddCondition("failed_attempt_count", "<", filter.Lt)
-		case *UInt32Filter_Lte:
-			qb.AddCondition("failed_attempt_count", "<=", filter.Lte)
-		case *UInt32Filter_Gt:
-			qb.AddCondition("failed_attempt_count", ">", filter.Gt)
-		case *UInt32Filter_Gte:
-			qb.AddCondition("failed_attempt_count", ">=", filter.Gte)
-		case *UInt32Filter_Between:
-			qb.AddBetweenCondition("failed_attempt_count", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt32Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("failed_attempt_count", UInt32SliceToInterface(filter.In.Values))
-			}
-		case *UInt32Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("failed_attempt_count", UInt32SliceToInterface(filter.NotIn.Values))
-			}
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Add filter for column: lz_receive_alert_count
 	if req.LzReceiveAlertCount != nil {
 		switch filter := req.LzReceiveAlertCount.Filter.(type) {
@@ -264,40 +204,6 @@ func BuildListFctLayerzeroPacketDailyQuery(req *ListFctLayerzeroPacketDailyReque
 		}
 	}
 
-	// Add filter for column: p50_verification_to_delivery_seconds
-	if req.P50VerificationToDeliverySeconds != nil {
-		switch filter := req.P50VerificationToDeliverySeconds.Filter.(type) {
-		case *NullableUInt32Filter_Eq:
-			qb.AddCondition("p50_verification_to_delivery_seconds", "=", filter.Eq)
-		case *NullableUInt32Filter_Ne:
-			qb.AddCondition("p50_verification_to_delivery_seconds", "!=", filter.Ne)
-		case *NullableUInt32Filter_Lt:
-			qb.AddCondition("p50_verification_to_delivery_seconds", "<", filter.Lt)
-		case *NullableUInt32Filter_Lte:
-			qb.AddCondition("p50_verification_to_delivery_seconds", "<=", filter.Lte)
-		case *NullableUInt32Filter_Gt:
-			qb.AddCondition("p50_verification_to_delivery_seconds", ">", filter.Gt)
-		case *NullableUInt32Filter_Gte:
-			qb.AddCondition("p50_verification_to_delivery_seconds", ">=", filter.Gte)
-		case *NullableUInt32Filter_Between:
-			qb.AddBetweenCondition("p50_verification_to_delivery_seconds", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt32Filter_In:
-			if len(filter.In.Values) > 0 {
-				qb.AddInCondition("p50_verification_to_delivery_seconds", UInt32SliceToInterface(filter.In.Values))
-			}
-		case *NullableUInt32Filter_NotIn:
-			if len(filter.NotIn.Values) > 0 {
-				qb.AddNotInCondition("p50_verification_to_delivery_seconds", UInt32SliceToInterface(filter.NotIn.Values))
-			}
-		case *NullableUInt32Filter_IsNull:
-			qb.AddIsNullCondition("p50_verification_to_delivery_seconds")
-		case *NullableUInt32Filter_IsNotNull:
-			qb.AddIsNotNullCondition("p50_verification_to_delivery_seconds")
-		default:
-			// Unsupported filter type
-		}
-	}
-
 	// Handle pagination per AIP-132
 	// Validate page size
 	if req.PageSize < 0 {
@@ -323,7 +229,7 @@ func BuildListFctLayerzeroPacketDailyQuery(req *ListFctLayerzeroPacketDailyReque
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "src_eid", "verified_count", "committed_count", "delivered_count", "failed_attempt_count", "lz_receive_alert_count", "p50_verification_to_delivery_seconds"}
+		validFields := []string{"updated_date_time", "day_start_date", "src_eid", "committed_count", "delivered_count", "lz_receive_alert_count"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -335,7 +241,7 @@ func BuildListFctLayerzeroPacketDailyQuery(req *ListFctLayerzeroPacketDailyReque
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "src_eid", "verified_count", "committed_count", "delivered_count", "failed_attempt_count", "lz_receive_alert_count", "p50_verification_to_delivery_seconds"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "src_eid", "committed_count", "delivered_count", "lz_receive_alert_count"}
 
 	return BuildParameterizedQuery("fct_layerzero_packet_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -355,7 +261,7 @@ func BuildGetFctLayerzeroPacketDailyQuery(req *GetFctLayerzeroPacketDailyRequest
 	orderByClause := " ORDER BY _t.day_start_date, _t.src_eid"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "src_eid", "verified_count", "committed_count", "delivered_count", "failed_attempt_count", "lz_receive_alert_count", "p50_verification_to_delivery_seconds"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "src_eid", "committed_count", "delivered_count", "lz_receive_alert_count"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_layerzero_packet_daily", columns, qb, orderByClause, 1, 0, options...)

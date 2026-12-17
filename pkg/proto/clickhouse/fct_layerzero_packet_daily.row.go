@@ -3,10 +3,6 @@
 
 package clickhouse
 
-import (
-	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
-)
-
 // FctLayerzeroPacketDailyRow is a ClickHouse-scannable result row for the fct_layerzero_packet_daily table.
 // Field types match the SELECT column expressions produced by
 // BuildListFctLayerzeroPacketDailyQuery and BuildGetFctLayerzeroPacketDailyQuery: DateTime columns are unix
@@ -17,12 +13,9 @@ type FctLayerzeroPacketDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
 	SrcEid uint32 `ch:"src_eid" json:"src_eid"`
-	VerifiedCount uint32 `ch:"verified_count" json:"verified_count"`
 	CommittedCount uint32 `ch:"committed_count" json:"committed_count"`
 	DeliveredCount uint32 `ch:"delivered_count" json:"delivered_count"`
-	FailedAttemptCount uint32 `ch:"failed_attempt_count" json:"failed_attempt_count"`
 	LzReceiveAlertCount uint32 `ch:"lz_receive_alert_count" json:"lz_receive_alert_count"`
-	P50VerificationToDeliverySeconds *uint32 `ch:"p50_verification_to_delivery_seconds" json:"p50_verification_to_delivery_seconds"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -37,13 +30,8 @@ func (r *FctLayerzeroPacketDailyRow) ToProto() *FctLayerzeroPacketDaily {
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
 	p.SrcEid = r.SrcEid
-	p.VerifiedCount = r.VerifiedCount
 	p.CommittedCount = r.CommittedCount
 	p.DeliveredCount = r.DeliveredCount
-	p.FailedAttemptCount = r.FailedAttemptCount
 	p.LzReceiveAlertCount = r.LzReceiveAlertCount
-	if r.P50VerificationToDeliverySeconds != nil {
-		p.P50VerificationToDeliverySeconds = wrapperspb.UInt32(*r.P50VerificationToDeliverySeconds)
-	}
 	return p
 }
