@@ -1,7 +1,5 @@
 DROP TABLE IF EXISTS fct_lido_validator_exit ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_validator_exit_local ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS fct_lido_validator ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS fct_lido_validator_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_withdrawal_queue_daily ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_withdrawal_queue_daily_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_lido_oracle_report ON CLUSTER '{cluster}';
@@ -10,7 +8,3 @@ DROP TABLE IF EXISTS int_lido_withdrawal_queue_event ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_lido_withdrawal_queue_event_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_lido_exit_request ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_lido_exit_request_local ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS int_lido_signing_key ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS int_lido_signing_key_local ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS int_lido_staking_module ON CLUSTER '{cluster}';
-DROP TABLE IF EXISTS int_lido_staking_module_local ON CLUSTER '{cluster}';

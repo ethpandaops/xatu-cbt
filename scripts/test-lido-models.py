@@ -18,47 +18,6 @@ KEY_218812 = "0xad174eeba31240a66d0de4194c93624978cb1b00667f9624e8f3811a0cababc5
 
 # block_number, transaction_hash, log_index, address, topic0, topic1, topic2, topic3, data
 LOGS = [
-    # StakingModuleAdded for modules 1, 3 and 5.
-    (17266004, "0x592d68a259af899fb435da0ac08c2fd500cb423f37f1d8ce8e3120cb84186b21", 99, "0xfddf38947afb03c621c71b06c9c70bce73f12999",
-     "0x43b5213f0e1666cd0b8692a73686164c94deb955a59c65e10dee8bb958e7ce3e", "0x0000000000000000000000000000000000000000000000000000000000000001", None, None,
-     "0x00000000000000000000000055032650b14df07b85bf18a3a3ec8e0af2e028d50000000000000000000000000000000000000000000000000000000000000060000000000000000000000000a818ff9ec93122bf9401ab4340c42de638cd600a0000000000000000000000000000000000000000000000000000000000000012637572617465642d6f6e636861696e2d76310000000000000000000000000000"),
-    (21043699, "0x0078b3e0cecb3b50c78a22e0b1a985e6cde3bf431e9cb3b2ba4e50260122d542", 594, "0xfddf38947afb03c621c71b06c9c70bce73f12999",
-     "0x43b5213f0e1666cd0b8692a73686164c94deb955a59c65e10dee8bb958e7ce3e", "0x0000000000000000000000000000000000000000000000000000000000000003", None, None,
-     "0x000000000000000000000000da7de2ecddfccc6c3af10108db212acbbf9ea83f00000000000000000000000000000000000000000000000000000000000000600000000000000000000000003e40d73eb977dc6a537af587d48316fee66e9c8c0000000000000000000000000000000000000000000000000000000000000011436f6d6d756e697479205374616b696e67000000000000000000000000000000"),
-    (26255782, "0x59a768998d7ab2271285a08b4d498813c0de61e69525703e3b50e67d191b3bf8", 10, "0xfddf38947afb03c621c71b06c9c70bce73f12999",
-     "0x43b5213f0e1666cd0b8692a73686164c94deb955a59c65e10dee8bb958e7ce3e", "0x0000000000000000000000000000000000000000000000000000000000000005", None, None,
-     "0x000000000000000000000000792cd25e4ae3578375031fb55e048e163a804f7b00000000000000000000000000000000000000000000000000000000000000600000000000000000000000003e40d73eb977dc6a537af587d48316fee66e9c8c0000000000000000000000000000000000000000000000000000000000000016436f6d6d756e697479205374616b696e67203078303200000000000000000000"),
-    # SigningKeyAdded in the curated module for operator 0: the key of validator 218811.
-    (12997897, "0x6cd77b0ae3d7db6ea199dc2551d630786fe81d7d20d36cd1f6dea1b5665fd6f7", 415, "0x55032650b14df07b85bf18a3a3ec8e0af2e028d5",
-     "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x0000000000000000000000000000000000000000000000000000000000000000", None, None,
-     "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030b6daf3a20ad318f5c0cf83260cdab45d4ec2512e543f5f513a28dfb519ee397ff866288908cf4e850b57b43be429b1b400000000000000000000000000000000"),
-    # Synthetic: the operator added 218811's key a second time and removed one copy, so it stays registered.
-    (12997897, "0x6cd77b0ae3d7db6ea199dc2551d630786fe81d7d20d36cd1f6dea1b5665fd6f7", 416, "0x55032650b14df07b85bf18a3a3ec8e0af2e028d5",
-     "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x0000000000000000000000000000000000000000000000000000000000000000", None, None,
-     "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030b6daf3a20ad318f5c0cf83260cdab45d4ec2512e543f5f513a28dfb519ee397ff866288908cf4e850b57b43be429b1b400000000000000000000000000000000"),
-    (13002719, "0x" + "22" * 32, 7, "0x55032650b14df07b85bf18a3a3ec8e0af2e028d5",
-     "0xea4b75aaf57196f73d338cadf79ecd0a437902e2dd0d2c4c2cf3ea71b8ab27b9", "0x0000000000000000000000000000000000000000000000000000000000000000", None, None,
-     "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030b6daf3a20ad318f5c0cf83260cdab45d4ec2512e543f5f513a28dfb519ee397ff866288908cf4e850b57b43be429b1b400000000000000000000000000000000"),
-    # Synthetic: the community module registers 218811's key again, later, for another operator.
-    # The earlier curated registration keeps the validator.
-    (26500001, "0x" + "55" * 32, 2, "0xda7de2ecddfccc6c3af10108db212acbbf9ea83f", "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x" + "00" * 30 + "0266", None, None, "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030" + KEY_218811[2:] + "0" * 32),
-    # Synthetic: the curated module adds 218812's key and removes it, then the community module
-    # registers it. The registered copy wins over the earlier removed one.
-    (26400000, "0x" + "66" * 32, 1, "0x55032650b14df07b85bf18a3a3ec8e0af2e028d5", "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x" + "00" * 31 + "05", None, None, "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030" + KEY_218812[2:] + "0" * 32),
-    (26400001, "0x" + "66" * 32, 2, "0x55032650b14df07b85bf18a3a3ec8e0af2e028d5", "0xea4b75aaf57196f73d338cadf79ecd0a437902e2dd0d2c4c2cf3ea71b8ab27b9", "0x" + "00" * 31 + "05", None, None, "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030" + KEY_218812[2:] + "0" * 32),
-    (26500002, "0x" + "77" * 32, 1, "0xda7de2ecddfccc6c3af10108db212acbbf9ea83f", "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x" + "00" * 30 + "0266", None, None, "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030" + KEY_218812[2:] + "0" * 32),
-    # SigningKeyAdded from a contract that is not a Lido module.
-    (15637089, "0xf0423c71ef5c41f2061028acf72858bce0cc02366f5947b7d4f1d8dcc1ad1e64", 329, "0xe44ea0da1af66380c633d44f6c4fc64df5400da6",
-     "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x0000000000000000000000000000000000000000000000000000000000000000", None, None,
-     "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030a016718af032b7c8cf6905feec223ad4cf70159f357fb68ac26bef19848b87b8e57ff4d529de27a5316b92c092d38b9500000000000000000000000000000000"),
-    # Synthetic: the community module adds the key it removes below.
-    (26500000, "0x" + "11" * 32, 1, "0xda7de2ecddfccc6c3af10108db212acbbf9ea83f",
-     "0xc77a17d6b857abe6d6e6c37301621bc72c4dd52fa8830fb54dfa715c04911a89", "0x0000000000000000000000000000000000000000000000000000000000000266", None, None,
-     "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030b43ebc004010f70550a58f717e12a3be9604c228414fea42bb92a14426580841a27152c2cfff18e9e77b039c725486a700000000000000000000000000000000"),
-    # SigningKeyRemoved in the community module for operator 614.
-    (26521267, "0xeae6c0a9c751a22c036f38e16efb1be87c43df828f39fd15a249c29c49b61197", 503, "0xda7de2ecddfccc6c3af10108db212acbbf9ea83f",
-     "0xea4b75aaf57196f73d338cadf79ecd0a437902e2dd0d2c4c2cf3ea71b8ab27b9", "0x0000000000000000000000000000000000000000000000000000000000000266", None, None,
-     "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000030b43ebc004010f70550a58f717e12a3be9604c228414fea42bb92a14426580841a27152c2cfff18e9e77b039c725486a700000000000000000000000000000000"),
     # ValidatorExitRequest from the exit bus oracle for validators 218811 and 218812.
     (26645740, "0x32116a7f0dc3a713a427b3897ab84b4812b8ea4191695e66abd4ce667987c5a2", 249, "0x0de4ea0184c2ad0baca7183356aea5b8d5bf5c6e",
      "0x96395f55c4997466e5035d777f0e1ba82b8cae217aaad05cf07839eb7c75bcf2", "0x0000000000000000000000000000000000000000000000000000000000000001",
@@ -123,33 +82,26 @@ LOGS = [
 ]
 
 BLOCKS = {
-    13002719: "2021-08-11 08:00:00", 26646400: "2026-12-17 00:13:47", 12997897: "2021-08-10 14:08:25", 15637089: "2022-09-29 06:03:23", 17266004: "2023-05-15 15:15:59",
-    21043699: "2024-10-25 16:03:23", 22473065: "2025-05-13 08:18:11", 26255782: "2026-10-23 14:00:11",
-    26400000: "2026-11-12 12:00:11", 26400001: "2026-11-12 12:00:23",
-    26500000: "2026-11-26 13:00:11", 26500001: "2026-11-26 13:00:23", 26500002: "2026-11-26 13:00:35", 26521267: "2026-11-29 13:39:35", 26642343: "2026-12-16 10:39:35",
-    26642853: "2026-12-16 12:21:47", 26645740: "2026-12-16 22:01:11", 26646369: "2026-12-17 00:07:35",
+    22473065: "2025-05-13 08:18:11", 26642343: "2026-12-16 10:39:35", 26642853: "2026-12-16 12:21:47",
+    26645740: "2026-12-16 22:01:11", 26646369: "2026-12-17 00:07:35", 26646400: "2026-12-17 00:13:47",
     26646553: "2026-12-17 00:44:35",
 }
 
-KEY_REMOVED = "0xb43ebc004010f70550a58f717e12a3be9604c228414fea42bb92a14426580841a27152c2cfff18e9e77b039c725486a7"
-KEY_OTHER_CONTRACT = "0xa016718af032b7c8cf6905feec223ad4cf70159f357fb68ac26bef19848b87b8e57ff4d529de27a5316b92c092d38b95"
 
-# Synthetic validators: index, pubkey, then (epoch, withdrawal credentials) for each credential it has had.
-LIDO_01 = "0x010000000000000000000000" + VAULT[2:]
-LIDO_02 = "0x020000000000000000000000" + VAULT[2:]
-OTHER = "0x01000000000000000000000019da234f19f59167c996146511258d090f8dc10f"
+# Synthetic dim_validator rows: index, pubkey, current withdrawal address.
+OTHER = "0x19da234f19f59167c996146511258d090f8dc10f"
 VALIDATORS = [
-    (0, "0x" + "aa" * 48, [(496000, LIDO_01)]),
-    (218811, KEY_218811, [(0, "0x00" + "67" * 31), (496000, LIDO_01)]),
-    (218812, KEY_218812, [(496000, LIDO_01)]),
-    (218813, "0x" + "bb" * 48, [(496000, LIDO_02)]),
-    (218814, "0x" + "dd" * 48, [(496000, LIDO_01)]),
-    (218815, "0x" + "ee" * 48, [(496000, LIDO_02)]),
-    (218816, "0x" + "ff" * 48, [(496000, LIDO_01)]),
-    (218817, "0x" + "ab" * 48, [(496000, LIDO_01)]),
-    (999, KEY_REMOVED, [(496000, OTHER)]),
-    (1000, KEY_OTHER_CONTRACT, [(496000, OTHER)]),
-    (2178855, "0x" + "cc" * 48, [(496000, OTHER)]),
+    (0, "0x" + "aa" * 48, VAULT),
+    (218811, KEY_218811, VAULT),
+    (218812, KEY_218812, VAULT),
+    (218813, "0x" + "bb" * 48, VAULT),
+    (218814, "0x" + "dd" * 48, VAULT),
+    (218815, "0x" + "ee" * 48, VAULT),
+    (218816, "0x" + "ff" * 48, VAULT),
+    (218817, "0x" + "ab" * 48, VAULT),
+    (999, "0x" + "99" * 48, OTHER),
+    (1000, "0x" + "10" * 48, None),
+    (2178855, "0x" + "cc" * 48, OTHER),
 ]
 
 # Synthetic validator events: validator_index, event_type, slot, slot_start_date_time, counterparty.
@@ -233,16 +185,14 @@ CREATE TABLE canonical_execution_logs (block_number UInt64, transaction_hash Fix
     data Nullable(String), meta_network_name String) ENGINE=ReplacingMergeTree ORDER BY (block_number, log_index);
 CREATE TABLE canonical_execution_block (block_number UInt64, block_date_time DateTime64(3), meta_network_name String)
     ENGINE=ReplacingMergeTree ORDER BY block_number;
-CREATE TABLE canonical_beacon_validators_withdrawal_credentials (epoch UInt32, `index` UInt32, withdrawal_credentials String,
-    meta_network_name String) ENGINE=ReplacingMergeTree ORDER BY (`index`, withdrawal_credentials);
-CREATE TABLE canonical_beacon_validators_pubkeys (epoch UInt32, `index` UInt32, pubkey String, meta_network_name String)
-    ENGINE=ReplacingMergeTree ORDER BY (`index`, pubkey);
+CREATE TABLE dim_validator (validator_index UInt32, pubkey String, withdrawal_address Nullable(String))
+    ENGINE=ReplacingMergeTree ORDER BY validator_index;
 CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slot UInt32, slot_start_date_time DateTime,
     counterparty_validator_index Nullable(UInt32))
     ENGINE=ReplacingMergeTree ORDER BY (validator_index, slot_start_date_time, event_type);
 """)
-    for name in ["int_lido_staking_module", "int_lido_signing_key", "int_lido_exit_request", "int_lido_withdrawal_queue_event",
-                 "fct_lido_oracle_report", "fct_lido_withdrawal_queue_daily", "fct_lido_validator", "fct_lido_validator_exit"]:
+    for name in ["int_lido_exit_request", "int_lido_withdrawal_queue_event",
+                 "fct_lido_oracle_report", "fct_lido_withdrawal_queue_daily", "fct_lido_validator_exit"]:
         target(name)
 
     rows = ",\n".join(
@@ -254,14 +204,12 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
     print("INSERT INTO canonical_execution_logs SELECT block_number, transaction_hash, log_index + 1000, address, topic0, "
           "topic1, topic2, topic3, data, 'hoodi' FROM canonical_execution_logs;")
     print("INSERT INTO canonical_execution_block VALUES " + ", ".join(f"({b}, '{t}', '{NETWORK}')" for b, t in BLOCKS.items()) + ";")
-    print("INSERT INTO canonical_beacon_validators_withdrawal_credentials VALUES " + ", ".join(
-        f"({epoch}, {index}, '{wc}', '{NETWORK}')" for index, _, history in VALIDATORS for epoch, wc in history) + ";")
-    print("INSERT INTO canonical_beacon_validators_pubkeys VALUES " + ", ".join(
-        f"(496000, {index}, '{pubkey}', '{NETWORK}')" for index, pubkey, _ in VALIDATORS) + ";")
+    print("INSERT INTO dim_validator VALUES " + ", ".join(
+        f"({index}, '{pubkey}', {sql_str(address)})" for index, pubkey, address in VALIDATORS) + ";")
     print("INSERT INTO fct_validator_event VALUES " + ", ".join(
         f"({v}, '{t}', {s}, '{d}', {'NULL' if c is None else c})" for v, t, s, d, c in VALIDATOR_EVENTS) + ";")
 
-    for name in ["int_lido_staking_module", "int_lido_signing_key", "int_lido_exit_request", "int_lido_withdrawal_queue_event",
+    for name in ["int_lido_exit_request", "int_lido_withdrawal_queue_event",
                  "fct_lido_oracle_report"]:
         print(render(name) + ";")
     # A window that ends before an event must not include it.
@@ -274,29 +222,7 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
     print(render("int_lido_exit_request") + ";")
     # Running a window again replaces its rows instead of adding to them.
     print(render("int_lido_exit_request", task=1800000600) + ";")
-    print(render("fct_lido_validator") + ";")
     print(render("fct_lido_validator_exit") + ";")
-
-    check("""(SELECT groupArray((staking_module_id, module_address, name, toString(event_date_time)))
-              FROM (SELECT * FROM int_lido_staking_module FINAL ORDER BY staking_module_id)) = [
-        (1, '0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', 'curated-onchain-v1', '2023-05-15 15:15:59'),
-        (3, '0xda7de2ecddfccc6c3af10108db212acbbf9ea83f', 'Community Staking', '2024-10-25 16:03:23'),
-        (5, '0x792cd25e4ae3578375031fb55e048e163a804f7b', 'Community Staking 0x02', '2026-10-23 14:00:11')]""",
-          "staking modules decoded wrongly")
-
-    check(f"""(SELECT groupArray((event_name, module_address, node_operator_id, pubkey))
-              FROM (SELECT * FROM int_lido_signing_key FINAL ORDER BY event_block_number, log_index)) = [
-        ('added', '0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', 0, '{KEY_218811}'),
-        ('added', '0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', 0, '{KEY_218811}'),
-        ('removed', '0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', 0, '{KEY_218811}'),
-        ('added', '0xe44ea0da1af66380c633d44f6c4fc64df5400da6', 0, '{KEY_OTHER_CONTRACT}'),
-        ('added', '0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', 5, '{KEY_218812}'),
-        ('removed', '0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', 5, '{KEY_218812}'),
-        ('added', '0xda7de2ecddfccc6c3af10108db212acbbf9ea83f', 614, '{KEY_REMOVED}'),
-        ('added', '0xda7de2ecddfccc6c3af10108db212acbbf9ea83f', 614, '{KEY_218811}'),
-        ('added', '0xda7de2ecddfccc6c3af10108db212acbbf9ea83f', 614, '{KEY_218812}'),
-        ('removed', '0xda7de2ecddfccc6c3af10108db212acbbf9ea83f', 614, '{KEY_REMOVED}')]""",
-          "signing keys decoded wrongly")
 
     check(f"""(SELECT groupArray((validator_index, staking_module_id, node_operator_id, pubkey, toString(event_date_time)))
               FROM (SELECT * FROM int_lido_exit_request FINAL ORDER BY validator_index, event_block_number)) = [
@@ -341,20 +267,6 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
           "oracle report decoded wrongly")
     # Lido's API gave 2.327% for this report.
     check("(SELECT abs(any(apr) - 0.02327) < 0.00005 FROM fct_lido_oracle_report FINAL)", "APR differs from the value Lido published")
-
-    check(f"""(SELECT groupArray((validator_index, pubkey, withdrawal_address, lido_withdrawal_credentials,
-                                  staking_module_id, node_operator_id, signing_key_removed, toString(created_date_time)))
-              FROM (SELECT * FROM fct_lido_validator FINAL ORDER BY validator_index)) = [
-        (0, '0x{"aa" * 48}', '{VAULT}', true, NULL, NULL, false, NULL),
-        (999, '{KEY_REMOVED}', '0x19da234f19f59167c996146511258d090f8dc10f', false, 3, 614, true, '2026-11-26 13:00:11'),
-        (218811, '{KEY_218811}', '{VAULT}', true, 1, 0, false, '2021-08-10 14:08:25'),
-        (218812, '{KEY_218812}', '{VAULT}', true, 3, 614, false, '2026-11-26 13:00:35'),
-        (218813, '0x{"bb" * 48}', '{VAULT}', true, NULL, NULL, false, NULL),
-        (218814, '0x{"dd" * 48}', '{VAULT}', true, NULL, NULL, false, NULL),
-        (218815, '0x{"ee" * 48}', '{VAULT}', true, NULL, NULL, false, NULL),
-        (218816, '0x{"ff" * 48}', '{VAULT}', true, NULL, NULL, false, NULL),
-        (218817, '0x{"ab" * 48}', '{VAULT}', true, NULL, NULL, false, NULL)]""",
-          "Lido validators selected or labelled wrongly")
 
     check("""(SELECT groupArray((validator_index, status, request_count, staking_module_id, exit_type, exit_slot,
                                  request_to_exit_seconds, first_request_block_number))

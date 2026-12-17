@@ -1,52 +1,3 @@
-CREATE TABLE int_lido_staking_module_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `staking_module_id` UInt32 COMMENT 'Lido staking router module ID' CODEC(ZSTD(1)),
-    `module_address` String COMMENT 'Staking module contract address, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `name` String COMMENT 'Module name given when it was added to the staking router, such as curated-onchain-v1' CODEC(ZSTD(1)),
-    `event_block_number` UInt64 COMMENT 'Execution block number of the StakingModuleAdded event' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Wall clock time of the block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY tuple()
-ORDER BY (staking_module_id)
-COMMENT 'Lido staking modules registered with the staking router, from its StakingModuleAdded events';
-
-CREATE TABLE int_lido_staking_module ON CLUSTER '{cluster}' AS int_lido_staking_module_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_lido_staking_module_local,
-    cityHash64(staking_module_id)
-);
-
-CREATE TABLE int_lido_signing_key_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `event_name` LowCardinality(String) COMMENT 'added or removed',
-    `module_address` String COMMENT 'Contract that emitted the event, lowercase 0x-prefixed. Join int_lido_staking_module to keep only Lido modules' CODEC(ZSTD(1)),
-    `node_operator_id` UInt64 COMMENT 'Node operator ID within the module' CODEC(ZSTD(1)),
-    `pubkey` String COMMENT 'Validator public key, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `event_date_time` DateTime COMMENT 'Wall clock time of the block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
-    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
-    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfMonth(event_date_time)
-ORDER BY (pubkey, event_block_number, log_index)
-COMMENT 'Validator keys added to and removed from Lido staking modules, from SigningKeyAdded and SigningKeyRemoved events. Any contract can emit these events, so rows from contracts that are not Lido modules are kept here and dropped by the join to int_lido_staking_module';
-
-CREATE TABLE int_lido_signing_key ON CLUSTER '{cluster}' AS int_lido_signing_key_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    int_lido_signing_key_local,
-    cityHash64(pubkey)
-);
-
 CREATE TABLE int_lido_exit_request_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `staking_module_id` UInt32 COMMENT 'Lido staking router module ID of the validator' CODEC(ZSTD(1)),
@@ -165,37 +116,12 @@ CREATE TABLE fct_lido_withdrawal_queue_daily ON CLUSTER '{cluster}' AS fct_lido_
     cityHash64(day_start_date)
 );
 
-CREATE TABLE fct_lido_validator_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `validator_index` UInt32 COMMENT 'The beacon chain validator index' CODEC(ZSTD(1)),
-    `pubkey` String COMMENT 'Validator public key, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `withdrawal_address` Nullable(String) COMMENT 'Address in the validator''s current 0x01 or 0x02 withdrawal credentials, lowercase 0x-prefixed. NULL for 0x00 credentials' CODEC(ZSTD(1)),
-    `lido_withdrawal_credentials` Bool COMMENT 'Whether the current withdrawal credentials point at the Lido withdrawal vault',
-    `staking_module_id` Nullable(UInt32) COMMENT 'Lido module that registered the validator key. NULL when no Lido module registered it' CODEC(ZSTD(1)),
-    `node_operator_id` Nullable(UInt64) COMMENT 'Node operator ID within the module that registered the key. NULL when no Lido module registered it' CODEC(ZSTD(1)),
-    `signing_key_removed` Bool COMMENT 'Whether the module removed the key as often as it added it, so the key is no longer registered',
-    `created_date_time` Nullable(DateTime) COMMENT 'Wall clock time the module registered the key. NULL when no Lido module registered it' CODEC(ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY tuple()
-ORDER BY (validator_index)
-COMMENT 'Beacon chain validators that belong to Lido: their withdrawal credentials point at the Lido withdrawal vault, or a Lido staking module registered their key. A validator with a registered key and other credentials was deposited outside Lido';
-
-CREATE TABLE fct_lido_validator ON CLUSTER '{cluster}' AS fct_lido_validator_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    fct_lido_validator_local,
-    cityHash64(validator_index)
-);
-
 CREATE TABLE fct_lido_validator_exit_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `validator_index` UInt32 COMMENT 'The beacon chain validator index' CODEC(ZSTD(1)),
     `pubkey` String COMMENT 'Validator public key, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `staking_module_id` Nullable(UInt32) COMMENT 'Lido staking module of the validator' CODEC(ZSTD(1)),
-    `node_operator_id` Nullable(UInt64) COMMENT 'Node operator ID within the module' CODEC(ZSTD(1)),
+    `staking_module_id` Nullable(UInt32) COMMENT 'Lido staking module from the first exit request. NULL without a request' CODEC(ZSTD(1)),
+    `node_operator_id` Nullable(UInt64) COMMENT 'Node operator ID within the module, from the first exit request. NULL without a request' CODEC(ZSTD(1)),
     `status` LowCardinality(String) COMMENT 'One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module''s ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited',
     `request_count` UInt32 COMMENT 'Exit requests Lido made for the validator' CODEC(ZSTD(1)),
     `first_request_date_time` Nullable(DateTime) COMMENT 'Wall clock time of the block of the first exit request. NULL without a request' CODEC(ZSTD(1)),

@@ -34,9 +34,9 @@ type FctLidoValidatorExit struct {
 	ValidatorIndex uint32 `protobuf:"varint,12,opt,name=validator_index,json=validatorIndex,proto3" json:"validator_index,omitempty"`
 	// Validator public key, lowercase 0x-prefixed
 	Pubkey string `protobuf:"bytes,13,opt,name=pubkey,proto3" json:"pubkey,omitempty"`
-	// Lido staking module of the validator
+	// Lido staking module from the first exit request. NULL without a request
 	StakingModuleId *wrapperspb.UInt32Value `protobuf:"bytes,14,opt,name=staking_module_id,json=stakingModuleId,proto3" json:"staking_module_id,omitempty"`
-	// Node operator ID within the module
+	// Node operator ID within the module, from the first exit request. NULL without a request
 	NodeOperatorId *wrapperspb.UInt64Value `protobuf:"bytes,15,opt,name=node_operator_id,json=nodeOperatorId,proto3" json:"node_operator_id,omitempty"`
 	// One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited
 	Status string `protobuf:"bytes,16,opt,name=status,proto3" json:"status,omitempty"`
@@ -200,9 +200,9 @@ type ListFctLidoValidatorExitRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,2,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by pubkey - Validator public key, lowercase 0x-prefixed (optional)
 	Pubkey *StringFilter `protobuf:"bytes,3,opt,name=pubkey,proto3" json:"pubkey,omitempty"`
-	// Filter by staking_module_id - Lido staking module of the validator (optional)
+	// Filter by staking_module_id - Lido staking module from the first exit request. NULL without a request (optional)
 	StakingModuleId *NullableUInt32Filter `protobuf:"bytes,4,opt,name=staking_module_id,json=stakingModuleId,proto3" json:"staking_module_id,omitempty"`
-	// Filter by node_operator_id - Node operator ID within the module (optional)
+	// Filter by node_operator_id - Node operator ID within the module, from the first exit request. NULL without a request (optional)
 	NodeOperatorId *NullableUInt64Filter `protobuf:"bytes,5,opt,name=node_operator_id,json=nodeOperatorId,proto3" json:"node_operator_id,omitempty"`
 	// Filter by status - One of exited_after_request, exited_before_request (the exit started before Lido first requested it), consolidated_within_lido (consolidated into another Lido validator, so the stake stayed in Lido), triggered_by_module (an execution layer exit Lido never requested, such as one a module's ejector triggered), exited_without_request (any other exit or slashing Lido never requested) or requested_not_exited (optional)
 	Status *StringFilter `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`

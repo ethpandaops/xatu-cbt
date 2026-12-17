@@ -6,20 +6,21 @@ tags:
   - validator
   - lido
 dependencies:
-  - "{{transformation}}.fct_lido_validator"
+  - "{{transformation}}.dim_validator"
   - "{{transformation}}.int_lido_exit_request"
   - "{{transformation}}.fct_validator_event"
 ---
--- Only validators with Lido withdrawal credentials count: a key a module registered can also be
--- deposited outside Lido. A consolidation into another Lido validator keeps the stake in Lido.
+-- Lido validators are those whose withdrawal credentials point at the Lido withdrawal vault, which
+-- differs per network. A consolidation into another Lido validator keeps the stake in Lido. The
+-- module and node operator come from Lido's first exit request, so they are NULL without one.
 -- fct_validator_event is read without FINAL because a replaced row keeps its slot and type, so
 -- min and argMin give the same result.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 lido AS (
-    SELECT validator_index, pubkey, staking_module_id, node_operator_id
-    FROM {{ index .dep "{{transformation}}" "fct_lido_validator" "helpers" "from" }} FINAL
-    WHERE lido_withdrawal_credentials
+    SELECT validator_index, pubkey
+    FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
+    WHERE withdrawal_address = {{ if eq .env.NETWORK "mainnet" }}'0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f'{{ else if eq .env.NETWORK "hoodi" }}'0x4473dcddbf77679a643bdb654dbd86d67f8d32f2'{{ else }}''{{ end }}
 ),
 requests AS (
     SELECT
@@ -55,8 +56,8 @@ SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     i.validator_index AS validator_index,
     coalesce(r.pubkey, l.pubkey, '') AS pubkey,
-    coalesce(r.staking_module_id, l.staking_module_id) AS staking_module_id,
-    coalesce(r.node_operator_id, l.node_operator_id) AS node_operator_id,
+    r.staking_module_id AS staking_module_id,
+    r.node_operator_id AS node_operator_id,
     multiIf(
         e.exit_slot IS NULL, 'requested_not_exited',
         e.exit_type = 'consolidation_source'

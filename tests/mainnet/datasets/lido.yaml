@@ -1,0 +1,29 @@
+# Real mainnet rows for the Lido models from 23 Nov 2026: Lido's exit bus requests for validators 2354883
+# and 2354884, that day's oracle report and withdrawal queue events (blocks 26,476,368 to 26,477,948), and
+# the beacon blocks, validator states, voluntary exits and execution layer exit of 2354883, 2354884 and
+# 1635048. Only the rows those validators need are kept, and the window fits one interval of each model.
+external_data:
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_beacon_block.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_execution_request_withdrawal:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_beacon_block_execution_request_withdrawal.parquet
+        network_column: meta_network_name
+    canonical_beacon_block_voluntary_exit:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_beacon_block_voluntary_exit.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_beacon_validators.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_pubkeys:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_beacon_validators_pubkeys.parquet
+        network_column: meta_network_name
+    canonical_beacon_validators_withdrawal_credentials:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_beacon_validators_withdrawal_credentials.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_execution_block.parquet
+        network_column: meta_network_name
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/lido_canonical_execution_logs.parquet
+        network_column: meta_network_name
