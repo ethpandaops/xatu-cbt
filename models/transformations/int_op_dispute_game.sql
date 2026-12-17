@@ -30,8 +30,9 @@ dependencies:
 -- creation of the oldest factory.
 --
 -- The factory call that created the game supplies the creator, the bond and the
--- first word of the extra data, which is the L2 block number, or the L2
--- timestamp for super-root games. create(uint32,bytes32,bytes) and
+-- L2 position the game claims: the first word of the extra data, which is an L2
+-- block number, or for super-root games the uint64 timestamp after the version
+-- byte. create(uint32,bytes32,bytes) and
 -- createWithInitData(uint32,bytes32,bytes,bytes) both put the extra data third.
 -- The calls in a transaction match its events in order.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
@@ -67,8 +68,12 @@ create_calls AS (
         action_value AS bond,
         assumeNotNull(action_input) AS input,
         11 + 2 * reinterpretAsUInt64(reverse(unhex(substring(input, 187, 16)))) AS extra_data,
-        if(
-            reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 48, 16)))) >= 32,
+        reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 48, 16)))) AS extra_data_size,
+        multiIf(
+            -- Super-root games pack a version byte of 1 and a uint64 timestamp.
+            extra_data_size >= 9 AND extra_data_size != 32 AND substring(input, extra_data + 64, 2) = '01',
+            reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 66, 16)))),
+            extra_data_size >= 32,
             reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 112, 16)))),
             NULL
         ) AS l2_sequence_number,

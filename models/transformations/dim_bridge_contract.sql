@@ -85,7 +85,7 @@ FROM values(
     ('arbitrum_one', 'arbitrum', 'token_gateway', '0xd3b5b60020504bc3489d6949d545893982ba3011', 13262298, NULL, false, false, [], 'DAI gateway'),
     ('arbitrum_one', 'arbitrum', 'token_gateway', '0x6142f1c8bbf02e6a6bd074e8d564c9a5420a0676', 14207255, NULL, false, false, [], 'Livepeer gateway'),
     ('arbitrum_one', 'arbitrum', 'token_gateway', '0x797758746c150cdcaac38d294319322d2b753d4a', 14264671, NULL, false, false, [], 'Token gateway'),
-    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x0f25c1dc2a9922304f2eac71dca9b07e310e8e5a', 15497052, NULL, false, false, [], 'Token gateway'),
+    ('arbitrum_one', 'arbitrum', 'token_gateway', '0x0f25c1dc2a9922304f2eac71dca9b07e310e8e5a', 15497052, NULL, false, true, [], 'Lido wstETH gateway'),
     ('arbitrum_one', 'arbitrum', 'token_gateway', '0x01cdc91b0a9ba741903aa3699bf4ce31d6c5cc06', 16098445, NULL, false, false, [], 'Token gateway'),
     ('arbitrum_one', 'arbitrum', 'token_gateway', '0xbbce8aa77782f13d4202a230d978f361b011db27', 16840312, NULL, false, false, [], 'Token gateway'),
     ('arbitrum_one', 'arbitrum', 'token_gateway', '0x84b9700e28b23f873b82c1beb23d86c091b6079e', 21916640, NULL, false, false, [], 'Token gateway'),

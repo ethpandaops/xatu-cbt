@@ -1,0 +1,49 @@
+model: fct_op_withdrawal
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    - name: One row per chain and withdrawal hash
+      sql: |
+        SELECT COUNT(*) AS withdrawals, COUNT(*) - uniqExact(chain, withdrawal_hash) AS duplicates
+        FROM fct_op_withdrawal FINAL
+      assertions:
+        - {type: greater_than, column: withdrawals, value: 0}
+        - {type: equals, column: duplicates, value: 0}
+    # Proven twice, through games 30 and 39 of the shared factory, and not
+    # finalized: its earliest finalization is 7 days after a proof.
+    - name: Withdrawal 0xf6a889cb shows both proofs and its latest game
+      sql: |
+        SELECT
+          COUNT(*) AS rows,
+          countIf(proof_count = 2
+                  AND NOT finalized
+                  AND withdrawal_value = toUInt256('180000000000000000000000')
+                  AND nonce_version = 0
+                  AND hash_matches
+                  AND first_proven_block_number = 26637926
+                  AND last_proven_block_number = 26640298
+                  AND dispute_game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d'
+                  AND dispute_game_status = 'in_progress'
+                  AND length(proof_submitters) = 2) AS matching
+        FROM fct_op_withdrawal FINAL
+        WHERE chain = 'op_mainnet'
+          AND withdrawal_hash = '0xf6a889cb37043cb5bff94684a8eea4c1e11f76c96b1bc2f89a62eca3f08c595f'
+      assertions:
+        - {type: equals, column: rows, value: 1}
+        - {type: equals, column: matching, value: 1}
+    # The window holds 2 OP Mainnet and 157 Base finalizations, most of them
+    # proven before it starts. They still get a row, with no proof columns.
+    - name: Finalizations keep a row even when the proof is outside the data
+      sql: |
+        SELECT
+          countIf(finalized AND chain = 'op_mainnet') AS op_finalized,
+          countIf(finalized AND chain = 'base') AS base_finalized,
+          countIf(finalized AND proof_count = 0 AND first_proven_block_number IS NOT NULL) AS bad_rows,
+          countIf(finalized AND (finalized_success IS NULL OR finalized_transaction_hash IS NULL)) AS incomplete
+        FROM fct_op_withdrawal FINAL
+        WHERE finalized_block_number IS NULL OR finalized_block_number <= 26645000
+      assertions:
+        - {type: equals, column: op_finalized, value: 2}
+        - {type: equals, column: base_finalized, value: 157}
+        - {type: equals, column: bad_rows, value: 0}
+        - {type: equals, column: incomplete, value: 0}

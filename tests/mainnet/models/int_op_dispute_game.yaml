@@ -1,0 +1,46 @@
+model: int_op_dispute_game
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    # Counted on the raw DisputeGameCreated logs for blocks 26,628,000 to 26,645,000.
+    - name: One row per DisputeGameCreated event
+      sql: |
+        SELECT
+          countIf(factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536') AS shared,
+          countIf(factory = '0xe5965ab5962edc7477c8520243a95517cd252fa9') AS op_mainnet,
+          countIf(factory = '0x2f12d621a16e2d3285929c9996f478508951dfe4') AS unichain,
+          countIf(factory = '0x43edb88c4b80fdd2adff2412a7bebf9df42cb40e') AS base
+        FROM int_op_dispute_game FINAL
+        WHERE block_number BETWEEN 26628000 AND 26645000
+      assertions:
+        - {type: equals, column: shared, value: 55}
+        - {type: equals, column: op_mainnet, value: 5}
+        - {type: equals, column: unichain, value: 4}
+        - {type: equals, column: base, value: 167}
+    # The shared factory was created inside the window, so its indices are
+    # complete. gameAtIndex(30) and gameAtIndex(39) on the factory, read over RPC,
+    # return these games, with l2SequenceNumber() 1797361651 and 1796040001.
+    - name: Shared factory games are numbered as gameAtIndex numbers them
+      sql: |
+        SELECT
+          countIf(game_index = 30 AND game_address = '0xd92b573e96990a65c971616f0888da49657f3676' AND l2_sequence_number = 1797361651) AS game_30,
+          countIf(game_index = 39 AND game_address = '0xa4a0a497409076d4f90d157f02de64208baa4a7d' AND l2_sequence_number = 1796040001) AS game_39,
+          countIf(game_index = 0 AND game_address = '0xdd352fe84c825ce4e255273ee3903c506099af6d') AS game_0,
+          max(game_index) + 1 = COUNT(*) AS contiguous,
+          countIf(game_type != 9) AS other_types,
+          countIf(chain != 'op_mainnet' OR NOT has(shared_with, 'unichain')) AS wrong_chain
+        FROM int_op_dispute_game FINAL
+        WHERE factory = '0xeab7de19b50083c1a7b95e01ff19ace614c83536'
+      assertions:
+        - {type: equals, column: game_30, value: 1}
+        - {type: equals, column: game_39, value: 1}
+        - {type: equals, column: game_0, value: 1}
+        - {type: equals, column: contiguous, value: 1}
+        - {type: equals, column: other_types, value: 0}
+        - {type: equals, column: wrong_chain, value: 0}
+    - name: Every game has its creator, bond and extra data from the factory call
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_op_dispute_game FINAL
+        WHERE creator IS NULL OR bond IS NULL OR l2_sequence_number IS NULL
+      assertions:
+        - {type: equals, column: bad_rows, value: 0}

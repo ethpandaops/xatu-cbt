@@ -1,0 +1,38 @@
+model: int_op_standard_bridge_transfer
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    # Counted on the raw logs of the three L1StandardBridges for blocks
+    # 26,628,000 to 26,645,000, by event signature.
+    - name: Transfer counts per chain, direction and asset match the raw logs
+      sql: |
+        SELECT
+          countIf(chain = 'op_mainnet' AND direction = 'deposit' AND token_address IS NULL) AS op_eth_deposits,
+          countIf(chain = 'op_mainnet' AND direction = 'deposit' AND token_address IS NOT NULL) AS op_token_deposits,
+          countIf(chain = 'op_mainnet' AND direction = 'withdrawal') AS op_withdrawals,
+          countIf(chain = 'unichain' AND direction = 'deposit' AND token_address IS NULL) AS unichain_eth_deposits,
+          countIf(chain = 'unichain' AND direction = 'deposit' AND token_address IS NOT NULL) AS unichain_token_deposits,
+          countIf(chain = 'base' AND direction = 'deposit' AND token_address IS NULL) AS base_eth_deposits,
+          countIf(chain = 'base' AND direction = 'deposit' AND token_address IS NOT NULL) AS base_token_deposits,
+          countIf(chain = 'base' AND direction = 'withdrawal' AND token_address IS NULL) AS base_eth_withdrawals,
+          countIf(chain = 'base' AND direction = 'withdrawal' AND token_address IS NOT NULL) AS base_token_withdrawals
+        FROM int_op_standard_bridge_transfer FINAL
+        WHERE block_number BETWEEN 26628000 AND 26645000
+      assertions:
+        - {type: equals, column: op_eth_deposits, value: 78}
+        - {type: equals, column: op_token_deposits, value: 385}
+        - {type: equals, column: op_withdrawals, value: 0}
+        - {type: equals, column: unichain_eth_deposits, value: 16}
+        - {type: equals, column: unichain_token_deposits, value: 10}
+        - {type: equals, column: base_eth_deposits, value: 188}
+        - {type: equals, column: base_token_deposits, value: 518}
+        - {type: equals, column: base_eth_withdrawals, value: 55}
+        - {type: equals, column: base_token_withdrawals, value: 91}
+    - name: Addresses are well formed and ERC-20 rows name both tokens
+      sql: |
+        SELECT COUNT(*) AS bad_rows FROM int_op_standard_bridge_transfer FINAL
+        WHERE NOT match(from_address, '^0x[0-9a-f]{40}$')
+          OR NOT match(to_address, '^0x[0-9a-f]{40}$')
+          OR (token_address IS NULL) != (l2_token_address IS NULL)
+      assertions:
+        - {type: equals, column: bad_rows, value: 0}
