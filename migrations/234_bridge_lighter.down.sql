@@ -1,0 +1,14 @@
+DROP TABLE IF EXISTS int_lighter_contract_change ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_contract_change_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_proof_verification ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_proof_verification_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_batch ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_batch_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_priority_request ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_priority_request_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_withdrawal ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_withdrawal_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_deposit ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_deposit_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_asset_config ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_lighter_asset_config_local ON CLUSTER '{cluster}';

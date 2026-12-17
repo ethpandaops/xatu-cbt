@@ -1,0 +1,88 @@
+model: fct_bridge_escrow_balance_daily
+network: mainnet
+# Blocks 26,629,000 to 26,629,999 on 14 Dec 2026, which hold block 26,629,193 where the OP and Unichain lockboxes
+# moved their ETH into the shared lockbox. Every balance starts at zero in this window, so token balances are the
+# window's net flows. Expected values come from the same blocks in the raw tables.
+external_data:
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_block/1000/26629000.parquet
+        network_column: meta_network_name
+    canonical_execution_balance_diffs:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_balance_diffs/1000/26629000.parquet
+        network_column: meta_network_name
+    canonical_execution_erc20_transfers:
+        url: https://data.ethpandaops.io/xatu/mainnet/databases/default/canonical_execution_erc20_transfers/1000/26629000.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per contract and asset that moved
+      sql: |
+        SELECT
+          countIf(token_address = '') AS eth_rows,
+          countIf(token_address != '') AS token_rows,
+          uniqExact(day_start_date) AS days
+        FROM fct_bridge_escrow_balance_daily FINAL
+      expected:
+        eth_rows: 8
+        token_rows: 26
+        days: 1
+    - name: The shared lockbox received both lockboxes' ETH and is the custody contract
+      sql: |
+        SELECT
+          toString(balance) AS balance,
+          toString(inflow) AS inflow,
+          transfer_count,
+          is_custody,
+          chain,
+          role,
+          toString(shared_with) AS shared_with
+        FROM fct_bridge_escrow_balance_daily FINAL
+        WHERE address = '0x28cac9a54b762422239bac2698ce7afc72280624' AND token_address = ''
+      expected:
+        balance: "188463920423031968676671"
+        inflow: "188463920423031968676671"
+        transfer_count: 6
+        is_custody: true
+        chain: op_mainnet
+        role: eth_lockbox
+        shared_with: "['unichain']"
+    - name: The retired lockboxes emptied and no longer count as custody
+      sql: |
+        SELECT
+          countIf(balance = 0) AS emptied,
+          countIf(NOT is_custody) AS retired,
+          toString(sumIf(outflow, address = '0x322b47ff1fa8d5611f761e3e275c45b71b294d43')) AS op_outflow,
+          toString(sumIf(outflow, address = '0x08ba0023ed60c7bd040716dd13c45fa0062df5c5')) AS unichain_outflow
+        FROM fct_bridge_escrow_balance_daily FINAL
+        WHERE address IN ('0x322b47ff1fa8d5611f761e3e275c45b71b294d43', '0x08ba0023ed60c7bd040716dd13c45fa0062df5c5')
+      expected:
+        emptied: 2
+        retired: 2
+        op_outflow: "169474513438190086486430"
+        unichain_outflow: "18914788107848341811613"
+    - name: Base portal ETH ends at its last balance diff and counts every change
+      sql: |
+        SELECT
+          toString(balance) AS balance,
+          toString(inflow) AS inflow,
+          toString(outflow) AS outflow,
+          transfer_count
+        FROM fct_bridge_escrow_balance_daily FINAL
+        WHERE address = '0x49048044d57e1c92a77f79988d21fa8faf74e97e' AND token_address = ''
+      expected:
+        balance: "930561490496667134288123"
+        inflow: "3563071802698580753560"
+        outflow: "3546371725883744081836"
+        transfer_count: 35
+    - name: Token balances net transfers in and out
+      sql: |
+        SELECT
+          toString(sumIf(balance, address = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1' AND token_address = '0xdac17f958d2ee523a2206206994597c13d831ec7')) AS op_usdt,
+          sumIf(transfer_count, address = '0x99c9fc46f92e8a1c0dec1b1747d010903e884be1' AND token_address = '0xdac17f958d2ee523a2206206994597c13d831ec7') AS op_usdt_transfers,
+          toString(sumIf(balance, address = '0x85001cc4867c5e1c22da4b79bb8852b9e2a06da0' AND token_address = '0x9ce115f0341ae5dabc8b477b74e83db2018a6f42')) AS robinhood_outgoing,
+          countIf(token_address != '' AND balance < 0) AS negative_token_rows
+        FROM fct_bridge_escrow_balance_daily FINAL
+      expected:
+        op_usdt: "194576131023"
+        op_usdt_transfers: 18
+        robinhood_outgoing: "-78893592164597239140"
+        negative_token_rows: 11

@@ -1,0 +1,22 @@
+model: dim_eigenlayer_operator
+network: mainnet
+dataset: eigenlayer_index_era
+assertions:
+    - name: Operators registered in the fixture
+      sql: |
+        SELECT count() AS c, countIf(metadata_uri != '') AS with_metadata, sum(avs_count) AS avs, sum(delegated_staker_count) AS stakers
+        FROM dim_eigenlayer_operator FINAL
+      assertions:
+        - {type: equals, column: c, value: 13}
+        - {type: equals, column: with_metadata, value: 13}
+        - {type: equals, column: avs, value: 5}
+        - {type: equals, column: stakers, value: 2}
+    # The index-named path of fct_eigenlayer_validator, which this model reads.
+    - name: Validators restaked and withdrawn by index
+      sql: |
+        SELECT count() AS c, countIf(is_restaked AND validator_index = 1574164) AS restaked, countIf(withdrawn_date_time IS NOT NULL AND NOT is_restaked) AS withdrawn
+        FROM fct_eigenlayer_validator FINAL
+      assertions:
+        - {type: equals, column: c, value: 5}
+        - {type: equals, column: restaked, value: 1}
+        - {type: equals, column: withdrawn, value: 4}

@@ -6,6 +6,7 @@ on:
       - 'migrations/**'
       - 'scripts/lint-migrations.sh'
       - 'scripts/check-migrations-syntax.sh'
+      - 'scripts/lint-model-statements.py'
       - '.github/workflows/migrations-lint.yaml'
   workflow_dispatch:
 
@@ -31,6 +32,9 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Lint migrations are database-agnostic
         run: ./scripts/lint-migrations.sh migrations
+      # The migrator also splits on every ';', including one inside a comment.
+      - name: Check migrations split into whole statements
+        run: python3 scripts/lint-model-statements.py migrations
 
   # Validate every migration parses with the real ClickHouse parser. Runs in
   # parallel with the lint job (no `needs`).

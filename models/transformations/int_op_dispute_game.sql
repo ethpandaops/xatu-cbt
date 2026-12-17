@@ -1,0 +1,101 @@
+---
+table: int_op_dispute_game
+type: incremental
+interval:
+  type: block
+  max: 50000
+fill:
+  direction: "head"
+  allow_gap_skipping: false
+schedules:
+  forwardfill: "@every 1m"
+  backfill: "@every 30s"
+tags:
+  - execution
+  - bridge
+dependencies:
+  - "{{external}}.canonical_execution_logs"
+  - "{{external}}.canonical_execution_traces"
+  - "{{external}}.canonical_execution_block"
+---
+-- One row per DisputeGameCreated(address indexed disputeProxy, uint32 indexed
+-- gameType, bytes32 indexed rootClaim) from any OP Stack DisputeGameFactory on
+-- L1, found by its signature. dim_bridge_contract names the chain of each factory
+-- it lists.
+--
+-- The factory call that created the game returns its address, and supplies the
+-- creator, the bond and the L2 position the game claims: the first word of the
+-- extra data, which is an L2 block number, or for super-root games the uint64
+-- timestamp after the version byte. create(uint32,bytes32,bytes) and
+-- createWithInitData(uint32,bytes32,bytes,bytes) both put the extra data third.
+INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
+WITH
+created AS (
+    SELECT
+        block_number,
+        transaction_hash,
+        log_index,
+        address AS factory,
+        lower(concat('0x', substring(assumeNotNull(topic1), 27, 40))) AS game_address,
+        toUInt32(reinterpretAsUInt64(reverse(unhex(substring(assumeNotNull(topic2), 51, 16))))) AS game_type,
+        CAST(lower(assumeNotNull(topic3)) AS FixedString(66)) AS root_claim
+    FROM {{ index .dep "{{external}}" "canonical_execution_logs" "helpers" "from" }} FINAL
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        AND meta_network_name = '{{ .env.NETWORK }}'
+        AND topic0 = '0x5b565efe82411da98814f356d0e7bcb8f0219b8d970307c5afb4a6903a8b2e35'
+        AND topic1 IS NOT NULL AND topic2 IS NOT NULL AND topic3 IS NOT NULL
+),
+create_calls AS (
+    SELECT
+        transaction_hash,
+        action_to AS factory,
+        lower(concat('0x', substring(assumeNotNull(result_output), 27, 40))) AS game_address,
+        argMax(action_from, internal_index) AS creator,
+        argMax(action_value, internal_index) AS bond,
+        argMax(assumeNotNull(action_input), internal_index) AS input,
+        11 + 2 * reinterpretAsUInt64(reverse(unhex(substring(input, 187, 16)))) AS extra_data,
+        reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 48, 16)))) AS extra_data_size,
+        multiIf(
+            -- Super-root games pack a version byte of 1 and a uint64 timestamp.
+            extra_data_size >= 9 AND extra_data_size != 32 AND substring(input, extra_data + 64, 2) = '01',
+            reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 66, 16)))),
+            extra_data_size >= 32,
+            reinterpretAsUInt64(reverse(unhex(substring(input, extra_data + 112, 16)))),
+            NULL
+        ) AS l2_sequence_number
+    FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }}
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        AND meta_network_name = '{{ .env.NETWORK }}'
+        AND (block_number, transaction_hash) GLOBAL IN (SELECT block_number, transaction_hash FROM created)
+        AND action_call_type = 'call'
+        AND (startsWith(action_input, '0x82ecf2f6') OR startsWith(action_input, '0x1011f377'))
+        AND (error IS NULL OR error = '')
+        AND length(ifNull(result_output, '')) = 66
+    GROUP BY transaction_hash, factory, game_address
+),
+blocks AS (
+    SELECT block_number, block_date_time
+    FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        AND meta_network_name = '{{ .env.NETWORK }}'
+)
+SELECT
+    fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
+    c.factory AS factory,
+    c.game_address AS game_address,
+    c.game_type AS game_type,
+    c.root_claim AS root_claim,
+    cc.l2_sequence_number AS l2_sequence_number,
+    cc.creator AS creator,
+    cc.bond AS bond,
+    toUInt32(c.block_number) AS block_number,
+    b.block_date_time AS block_date_time,
+    c.transaction_hash AS transaction_hash,
+    c.log_index AS log_index
+FROM created AS c
+GLOBAL INNER JOIN blocks AS b ON b.block_number = c.block_number
+GLOBAL LEFT JOIN create_calls AS cc
+    ON cc.transaction_hash = c.transaction_hash
+    AND cc.factory = c.factory
+    AND cc.game_address = c.game_address
+SETTINGS join_use_nulls = 1

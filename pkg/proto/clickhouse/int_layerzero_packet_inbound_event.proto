@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// LayerZero EndpointV2 events about packets arriving on Ethereum: commits, deliveries, failed execution alerts and voided packets
+message IntLayerzeroPacketInboundEvent {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Block of the event
+  uint32 block_number = 12;
+  // Timestamp of the block
+  uint32 block_date_time = 13;
+  // Position of its transaction in the block
+  uint32 transaction_index = 14;
+  // Transaction that emitted the event
+  string transaction_hash = 15;
+  // Position of the event in the block
+  uint32 log_index = 16;
+  // packet_verified, packet_delivered, lz_receive_alert, packet_nilified, packet_burnt or inbound_nonce_skipped
+  string event_name = 17;
+  // LayerZero endpoint ID of the source chain
+  uint32 src_eid = 18;
+  // Sender on the source chain as 32 bytes, lowercase 0x-prefixed
+  string sender = 19;
+  // Nonce of the packet
+  uint64 nonce = 20;
+  // App on Ethereum the packet is for, lowercase 0x-prefixed
+  string receiver = 21;
+  // Globally unique packet ID, computed from the origin and receiver
+  string guid = 22;
+  // Payload hash committed, nilified or burnt, or for lz_receive_alert keccak256 of the guid and message it reports
+  google.protobuf.StringValue payload_hash = 23;
+  // Account that reported the failure, for lz_receive_alert. The endpoint does not check who calls it
+  google.protobuf.StringValue executor = 24;
+  // Gas the executor gave lzReceive, for lz_receive_alert
+  google.protobuf.StringValue gas = 25;
+  // Wei the executor sent with lzReceive, for lz_receive_alert
+  google.protobuf.StringValue value = 26;
+  // Revert data of the failed lzReceive, 0x-prefixed hex, for lz_receive_alert
+  google.protobuf.StringValue reason = 27;
+}
+
+// Request for listing int_layerzero_packet_inbound_event records
+message ListIntLayerzeroPacketInboundEventRequest {
+  // Filter by receiver - App on Ethereum the packet is for, lowercase 0x-prefixed (PRIMARY KEY - required)
+  StringFilter receiver = 1;
+
+  // Filter by src_eid - LayerZero endpoint ID of the source chain (ORDER BY column 2 - optional)
+  UInt32Filter src_eid = 2;
+
+  // Filter by sender - Sender on the source chain as 32 bytes, lowercase 0x-prefixed (ORDER BY column 3 - optional)
+  StringFilter sender = 3;
+
+  // Filter by nonce - Nonce of the packet (ORDER BY column 4 - optional)
+  UInt64Filter nonce = 4;
+
+  // Filter by block_number - Block of the event (ORDER BY column 5 - optional)
+  UInt32Filter block_number = 5;
+
+  // Filter by log_index - Position of the event in the block (ORDER BY column 6 - optional)
+  UInt32Filter log_index = 6;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 7;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 8;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 9;
+  // Filter by transaction_hash - Transaction that emitted the event (optional)
+  StringFilter transaction_hash = 10;
+  // Filter by event_name - packet_verified, packet_delivered, lz_receive_alert, packet_nilified, packet_burnt or inbound_nonce_skipped (optional)
+  StringFilter event_name = 11;
+  // Filter by guid - Globally unique packet ID, computed from the origin and receiver (optional)
+  StringFilter guid = 12;
+  // Filter by payload_hash - Payload hash committed, nilified or burnt, or for lz_receive_alert keccak256 of the guid and message it reports (optional)
+  NullableStringFilter payload_hash = 13;
+  // Filter by executor - Account that reported the failure, for lz_receive_alert. The endpoint does not check who calls it (optional)
+  NullableStringFilter executor = 14;
+  // Filter by gas - Gas the executor gave lzReceive, for lz_receive_alert (optional)
+  NullableStringFilter gas = 15;
+  // Filter by value - Wei the executor sent with lzReceive, for lz_receive_alert (optional)
+  NullableStringFilter value = 16;
+  // Filter by reason - Revert data of the failed lzReceive, 0x-prefixed hex, for lz_receive_alert (optional)
+  NullableStringFilter reason = 17;
+
+  // The maximum number of int_layerzero_packet_inbound_event to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLayerzeroPacketInboundEvent` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_layerzero_packet_inbound_event records
+message ListIntLayerzeroPacketInboundEventResponse {
+  // The list of int_layerzero_packet_inbound_event.
+  repeated IntLayerzeroPacketInboundEvent int_layerzero_packet_inbound_event = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_layerzero_packet_inbound_event record by primary key
+message GetIntLayerzeroPacketInboundEventRequest {
+  // App on Ethereum the packet is for, lowercase 0x-prefixed
+  string receiver = 1; // Primary key (required)
+}
+
+// Response for getting a single int_layerzero_packet_inbound_event record
+message GetIntLayerzeroPacketInboundEventResponse {
+  IntLayerzeroPacketInboundEvent item = 1;
+}
+
+// Query int_layerzero_packet_inbound_event data
+service IntLayerzeroPacketInboundEventService {
+  // List records | LayerZero EndpointV2 events about packets arriving on Ethereum: commits, deliveries, failed execution alerts and voided packets
+  rpc List(ListIntLayerzeroPacketInboundEventRequest) returns (ListIntLayerzeroPacketInboundEventResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLayerzeroPacketInboundEventRequest) returns (GetIntLayerzeroPacketInboundEventResponse);
+}
