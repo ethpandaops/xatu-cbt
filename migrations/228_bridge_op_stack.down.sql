@@ -10,6 +10,8 @@ DROP TABLE IF EXISTS int_op_dispute_game_event ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_op_dispute_game_event_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_op_dispute_game ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_op_dispute_game_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_op_withdrawal_finalization ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_op_withdrawal_finalization_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_op_withdrawal_proof ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_op_withdrawal_proof_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_op_portal_event ON CLUSTER '{cluster}';

@@ -95,6 +95,33 @@ CREATE TABLE int_op_withdrawal_proof ON CLUSTER '{cluster}' AS int_op_withdrawal
     cityHash64(block_number)
 );
 
+CREATE TABLE int_op_withdrawal_finalization_local ON CLUSTER '{cluster}' (
+    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
+    `block_number` UInt32 COMMENT 'Block of the WithdrawalFinalized event' CODEC(DoubleDelta, ZSTD(1)),
+    `block_date_time` DateTime COMMENT 'Timestamp of the block' CODEC(DoubleDelta, ZSTD(1)),
+    `transaction_index` UInt32 COMMENT 'Position of its transaction in the block' CODEC(ZSTD(1)),
+    `transaction_hash` FixedString(66) COMMENT 'Transaction that finalized the withdrawal' CODEC(ZSTD(1)),
+    `log_index` UInt32 COMMENT 'Position of the WithdrawalFinalized event in the block' CODEC(ZSTD(1)),
+    `portal` String COMMENT 'OptimismPortal proxy, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `withdrawal_hash` FixedString(66) COMMENT 'Withdrawal hash, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `success` Bool COMMENT 'Whether the withdrawal call succeeded' CODEC(ZSTD(1)),
+    `caller` Nullable(String) COMMENT 'Account that called the portal, from the call trace' CODEC(ZSTD(1)),
+    `proof_submitter` Nullable(String) COMMENT 'Submitter whose proof the finalization used: the caller, or the address passed to finalizeWithdrawalTransactionExternalProof' CODEC(ZSTD(1))
+) ENGINE = ReplicatedReplacingMergeTree(
+    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
+    '{replica}',
+    `updated_date_time`
+) PARTITION BY intDiv(block_number, 5000000)
+ORDER BY (block_number, transaction_hash, log_index)
+COMMENT 'Every withdrawal finalization on an OP Stack portal, with the proof submitter it used from the call that made it';
+
+CREATE TABLE int_op_withdrawal_finalization ON CLUSTER '{cluster}' AS int_op_withdrawal_finalization_local ENGINE = Distributed(
+    '{cluster}',
+    currentDatabase(),
+    int_op_withdrawal_finalization_local,
+    cityHash64(block_number)
+);
+
 CREATE TABLE int_op_dispute_game_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `factory` String COMMENT 'DisputeGameFactory proxy, lowercase 0x-prefixed. dim_bridge_contract names the chain of the factories it lists' CODEC(ZSTD(1)),
@@ -261,14 +288,17 @@ CREATE TABLE fct_op_withdrawal_local ON CLUSTER '{cluster}' (
     `last_proven_block_number` Nullable(UInt32) COMMENT 'Block of the latest proof' CODEC(ZSTD(1)),
     `last_proven_date_time` Nullable(DateTime) COMMENT 'Timestamp of the latest proof' CODEC(ZSTD(1)),
     `last_proof_transaction_hash` Nullable(FixedString(66)) COMMENT 'Transaction of the latest proof' CODEC(ZSTD(1)),
-    `dispute_game_address` Nullable(String) COMMENT 'Dispute game of the latest proof' CODEC(ZSTD(1)),
+    `dispute_game_address` Nullable(String) COMMENT 'Dispute game of the proof the finalization used once finalized, or of the latest proof before' CODEC(ZSTD(1)),
     `dispute_game_status` Nullable(String) COMMENT 'Status of that game: in_progress, challenger_wins or defender_wins' CODEC(ZSTD(1)),
     `dispute_game_move_count` Nullable(UInt32) COMMENT 'Moves posted in that game' CODEC(ZSTD(1)),
+    `latest_proof_dispute_game_address` Nullable(String) COMMENT 'Dispute game of the latest proof' CODEC(ZSTD(1)),
+    `latest_proof_dispute_game_status` Nullable(String) COMMENT 'Status of that game: in_progress, challenger_wins or defender_wins' CODEC(ZSTD(1)),
     `finalized` Bool COMMENT 'Whether a WithdrawalFinalized event was emitted' CODEC(ZSTD(1)),
     `finalized_success` Nullable(Bool) COMMENT 'Whether the finalized withdrawal call succeeded' CODEC(ZSTD(1)),
     `finalized_block_number` Nullable(UInt32) COMMENT 'Block of the finalization' CODEC(ZSTD(1)),
     `finalized_date_time` Nullable(DateTime) COMMENT 'Timestamp of the finalization' CODEC(ZSTD(1)),
-    `finalized_transaction_hash` Nullable(FixedString(66)) COMMENT 'Transaction of the finalization' CODEC(ZSTD(1))
+    `finalized_transaction_hash` Nullable(FixedString(66)) COMMENT 'Transaction of the finalization' CODEC(ZSTD(1)),
+    `finalized_proof_submitter` Nullable(String) COMMENT 'Submitter whose proof the finalization used, on OptimismPortal2' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',

@@ -7,15 +7,16 @@ tags:
   - bridge
 dependencies:
   - "{{transformation}}.int_op_withdrawal_proof"
-  - "{{transformation}}.int_op_portal_event"
+  - "{{transformation}}.int_op_withdrawal_finalization"
   - "{{transformation}}.fct_op_dispute_game"
   - "{{transformation}}.dim_bridge_contract"
   - "{{transformation}}.int_op_withdrawal_check"
 ---
 -- The current state of every withdrawal of the OP Stack chains in
 -- dim_bridge_contract seen on L1: one row per chain and withdrawal hash, from
--- every proof and the finalization, with the state of the dispute game its
--- latest proof used. A withdrawal finalized with no proof in the table, such as
+-- every proof and the finalization, with the state of the dispute game behind
+-- it: the game of the proof the finalization used once it is finalized, and the
+-- latest proof's game before. A withdrawal finalized with no proof in the table, such as
 -- one proven before the proofs were processed, still gets a row. Each run
 -- rewrites every withdrawal and deletes the rows of earlier runs, so later
 -- proofs, finalizations, game resolutions and registry changes are picked up.
@@ -62,17 +63,29 @@ proofs AS (
     GLOBAL INNER JOIN portals AS pt ON pt.address = w.portal
     GROUP BY chain, withdrawal_hash
 ),
+submitter_games AS (
+    -- The portal keeps each submitter's latest proof of a withdrawal.
+    SELECT
+        pt.chain AS chain,
+        withdrawal_hash,
+        assumeNotNull(coalesce(proof_submitter, caller)) AS submitter,
+        argMax(tuple(dispute_game_address), (block_number, log_index)).1 AS dispute_game_address
+    FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_proof" "helpers" "from" }} AS w FINAL
+    GLOBAL INNER JOIN portals AS pt ON pt.address = w.portal
+    WHERE coalesce(proof_submitter, caller) IS NOT NULL
+    GROUP BY chain, withdrawal_hash, submitter
+),
 finalizations AS (
     SELECT
         pt.chain AS chain,
-        assumeNotNull(withdrawal_hash) AS withdrawal_hash,
+        withdrawal_hash,
         argMin(success, (block_number, log_index)) AS finalized_success,
         min(block_number) AS finalized_block_number,
         argMin(block_date_time, (block_number, log_index)) AS finalized_date_time,
-        argMin(transaction_hash, (block_number, log_index)) AS finalized_transaction_hash
-    FROM {{ index .dep "{{transformation}}" "int_op_portal_event" "helpers" "from" }} AS e FINAL
+        argMin(transaction_hash, (block_number, log_index)) AS finalized_transaction_hash,
+        argMin(tuple(proof_submitter), (block_number, log_index)).1 AS finalized_proof_submitter
+    FROM {{ index .dep "{{transformation}}" "int_op_withdrawal_finalization" "helpers" "from" }} AS e FINAL
     GLOBAL INNER JOIN portals AS pt ON pt.address = e.portal
-    WHERE event_name = 'withdrawal_finalized' AND withdrawal_hash IS NOT NULL
     GROUP BY chain, withdrawal_hash
 ),
 withdrawals AS (
@@ -111,21 +124,30 @@ SELECT
     p.last_proven_block_number AS last_proven_block_number,
     p.last_proven_date_time AS last_proven_date_time,
     p.last_proof_transaction_hash AS last_proof_transaction_hash,
-    g.game_address AS dispute_game_address,
+    if(f.finalized_proof_submitter IS NOT NULL, sg.dispute_game_address, p.dispute_game_address) AS dispute_game_address,
     g.status AS dispute_game_status,
     g.move_count AS dispute_game_move_count,
+    p.dispute_game_address AS latest_proof_dispute_game_address,
+    lg.status AS latest_proof_dispute_game_status,
     f.withdrawal_hash IS NOT NULL AS finalized,
     f.finalized_success AS finalized_success,
     f.finalized_block_number AS finalized_block_number,
     f.finalized_date_time AS finalized_date_time,
     f.finalized_transaction_hash AS finalized_transaction_hash,
+    f.finalized_proof_submitter AS finalized_proof_submitter,
     c.l2_sent AS l2_sent,
     ifNull(c.l2_sent_confirmed_false, false) AS l2_sent_confirmed_false
 FROM withdrawals AS w
 GLOBAL LEFT JOIN proofs AS p ON p.chain = w.chain AND p.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN finalizations AS f ON f.chain = w.chain AND f.withdrawal_hash = w.withdrawal_hash
 GLOBAL LEFT JOIN checks AS c ON c.chain = w.chain AND c.withdrawal_hash = w.withdrawal_hash
-GLOBAL LEFT JOIN games AS g ON g.game_address = p.dispute_game_address
+GLOBAL LEFT JOIN submitter_games AS sg
+    ON sg.chain = w.chain
+    AND sg.withdrawal_hash = w.withdrawal_hash
+    AND sg.submitter = f.finalized_proof_submitter
+GLOBAL LEFT JOIN games AS g
+    ON g.game_address = if(f.finalized_proof_submitter IS NOT NULL, sg.dispute_game_address, p.dispute_game_address)
+GLOBAL LEFT JOIN games AS lg ON lg.game_address = p.dispute_game_address
 SETTINGS join_use_nulls = 1;
 
 DELETE FROM

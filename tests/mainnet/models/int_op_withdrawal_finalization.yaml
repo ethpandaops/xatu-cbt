@@ -1,0 +1,28 @@
+model: int_op_withdrawal_finalization
+network: mainnet
+dataset: op_stack_bridge
+assertions:
+    # Counted on the raw WithdrawalFinalized logs of the three portals, and decoded
+    # from the finalize calls outside ClickHouse.
+    - name: Every finalization names the proof submitter it used
+      sql: |
+        SELECT
+          countIf(portal = '0xbeb5fc579115071764c7423a4f12edde41f106ed') AS op_mainnet,
+          countIf(portal = '0x49048044d57e1c92a77f79988d21fa8faf74e97e') AS base,
+          countIf(proof_submitter IS NULL OR caller IS NULL) AS undecoded
+        FROM int_op_withdrawal_finalization FINAL
+        WHERE block_number <= 26645000
+      assertions:
+        - {type: equals, column: op_mainnet, value: 2}
+        - {type: equals, column: base, value: 157}
+        - {type: equals, column: undecoded, value: 0}
+    # Finalized through multicall 0xca11bde0 with finalizeWithdrawalTransactionExternalProof,
+    # naming the proof of 0xfcfcc306.
+    - name: External proof finalizations take the submitter from the call
+      sql: |
+        SELECT countIf(caller = '0xca11bde05977b3631167028862be2a173976ca11'
+                       AND proof_submitter = '0xfcfcc3065204b7b31928d1f548892ecf80550bbc') AS matching
+        FROM int_op_withdrawal_finalization FINAL
+        WHERE withdrawal_hash = '0x63db90a41dd6968cb9f7abc2918940f0ad9e9dcab25c1302f5fdc13be799a363'
+      assertions:
+        - {type: equals, column: matching, value: 1}
