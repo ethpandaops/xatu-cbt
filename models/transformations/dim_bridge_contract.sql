@@ -170,7 +170,7 @@ DELETE FROM
 {{ if .clickhouse.cluster }}
   ON CLUSTER '{{ .clickhouse.cluster }}'
 {{ end }}
-WHERE updated_date_time != fromUnixTimestamp({{ .task.start }})
+WHERE updated_date_time < fromUnixTimestamp({{ .task.start }})
 {{ if .clickhouse.cluster }}
 SETTINGS lightweight_deletes_sync = 0
 {{ end }};
