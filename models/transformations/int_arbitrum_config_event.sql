@@ -34,8 +34,9 @@ dependencies:
 --                   UserStakeUpdated (BoLD and earlier), UpgradedSecondary, RollupInitialized
 --   Gateways        GatewaySet, DefaultGatewayUpdated, WhitelistSourceUpdated, TokenSet
 --   Admin           TargetCallExecuted, UpgradeExecuted, OwnerFunctionCalled
--- Upgrades, admin and ownership changes, roles and pauses, which every bridge's
--- contracts emit alike, belong to the bridge contract change models.
+-- Ownership, admin, role and pause events, which every bridge's contracts emit
+-- alike, are in int_bridge_contract_change, and proxy upgrades in
+-- int_bridge_contract_implementation.
 --
 -- ValidatorsSet(address[] validators, bool[] enabled) and StakersForceRefunded(address[])
 -- get one row per address, numbered by item_index. Undecoded fields stay in data.
