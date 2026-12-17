@@ -10,6 +10,7 @@ from pathlib import Path
 
 LATER = 1800003600
 EARLIER = LATER - 1
+OLDER = LATER - 86400
 
 DELETE = re.compile(r"\bDELETE\s+(?:FROM\b|WHERE\b)", re.I)
 WHERE = re.compile(r'\bDELETE\s+(?:FROM\b[^;]*?\b)?WHERE\s+(.*?)\s*(?=;|\bSETTINGS\b|"|{{-?\s*(?:if|else|end)\b|$)', re.I | re.S)
@@ -39,10 +40,10 @@ for name, wheres in models.items():
     print(f"CREATE TABLE {name} (updated_date_time DateTime, n UInt8) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY n;")
     for where in wheres:
         print(f"TRUNCATE TABLE {name};")
-        print(f"INSERT INTO {name} VALUES (fromUnixTimestamp({EARLIER}), 1), (fromUnixTimestamp({LATER}), 2);")
+        print(f"INSERT INTO {name} VALUES (fromUnixTimestamp({OLDER}), 0), (fromUnixTimestamp({EARLIER}), 1), (fromUnixTimestamp({LATER}), 2);")
         print(f"DELETE FROM {name} WHERE {where.replace('{start}', str(EARLIER))};")
         print(f"SELECT throwIf((SELECT arraySort(groupArray(n)) FROM {name}) != [1, 2], "
-              f"'A late {name} cleanup removed a later run''s rows');")
+              f"'A late {name} cleanup must remove only rows older than its run');")
         print(f"DELETE FROM {name} WHERE {where.replace('{start}', str(LATER))};")
         print(f"SELECT throwIf((SELECT arraySort(groupArray(n)) FROM {name}) != [2], "
               f"'The {name} cleanup must remove every earlier run''s rows and nothing else');")
