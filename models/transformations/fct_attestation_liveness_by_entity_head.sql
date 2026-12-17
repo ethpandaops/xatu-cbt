@@ -16,6 +16,10 @@ dependencies:
   - "{{transformation}}.fct_attestation_correctness_by_validator_head"
   - "{{transformation}}.dim_validator_attribution"
 ---
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH attestations_with_attribution AS (
@@ -31,8 +35,6 @@ WITH attestations_with_attribution AS (
     GLOBAL ASOF LEFT JOIN (
         SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
         FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
-        -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
-        {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}WHERE throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty') = 0{{ end }}
     ) AS va
         ON acv.attesting_validator_index = va.validator_index
         AND acv.epoch >= va.from_epoch

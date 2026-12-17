@@ -148,6 +148,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 274,,lido,lido/3,lido/3/80,derived,lido.signing_key,0002-lido-locator,20,640,896,2025-11-11T12:00:23Z
 285,,lido,lido/3,lido/3/91,derived,lido.signing_key,0002-lido-locator,16,512,512,2026-12-15T12:00:23Z
 287,,lido,lido/3,lido/3/93,derived,lido.signing_key,0002-lido-locator,60,1920,1920,2026-12-15T12:00:23Z
+290,,lido,lido/3,lido/3/96,derived,lido.signing_key,0002-lido-locator,24,768,768,2026-12-15T12:00:23Z
 299,,lido,lido/3,lido/3/105,derived,lido.signing_key,0002-lido-locator,239,7648,7648,2026-12-15T12:00:23Z
 304,,lido,lido/3,lido/3/110,derived,lido.signing_key,0002-lido-locator,16,512,512,2026-12-15T12:00:23Z
 318,,lido,lido/3,lido/3/124,derived,lido.signing_key,0002-lido-locator,89,2848,2848,2026-12-15T12:00:23Z
@@ -181,6 +182,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 465,,lido,lido/3,lido/3/273,derived,lido.signing_key,0002-lido-locator,2655,84960,84960,2026-12-15T12:00:23Z
 474,,lido,lido/3,lido/3/282,derived,lido.signing_key,0002-lido-locator,0,0,5184,2026-10-27T12:00:23Z
 476,,lido,lido/3,lido/3/284,derived,lido.signing_key,0002-lido-locator,12,384,384,2026-12-15T12:00:23Z
+483,,lido,lido/3,lido/3/291,derived,lido.signing_key,0002-lido-locator,80,2560,2560,2026-12-15T12:00:23Z
 485,,lido,lido/3,lido/3/293,derived,lido.signing_key,0002-lido-locator,0,0,320,2026-02-03T12:00:23Z
 486,,lido,lido/3,lido/3/294,derived,lido.signing_key,0002-lido-locator,230,7360,7360,2026-12-15T12:00:23Z
 487,,lido,lido/3,lido/3/295,derived,lido.signing_key,0002-lido-locator,24,768,768,2026-12-15T12:00:23Z
@@ -192,6 +194,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 523,,lido,lido/3,lido/3/331,derived,lido.signing_key,0002-lido-locator,270,8640,8640,2026-12-15T12:00:23Z
 525,,lido,lido/3,lido/3/333,derived,lido.signing_key,0002-lido-locator,1455,46560,54048,2026-10-20T12:00:23Z
 527,,lido,lido/3,lido/3/335,derived,lido.signing_key,0002-lido-locator,0,0,384,2025-06-10T12:00:23Z
+534,,lido,lido/3,lido/3/342,derived,lido.signing_key,0002-lido-locator,83,2656,2656,2026-12-15T12:00:23Z
 536,,lido,lido/3,lido/3/344,derived,lido.signing_key,0002-lido-locator,75,2400,3648,2026-02-10T12:00:23Z
 538,,lido,lido/3,lido/3/346,derived,lido.signing_key,0002-lido-locator,1754,56128,56128,2026-12-15T12:00:23Z
 541,,lido,lido/3,lido/3/349,derived,lido.signing_key,0002-lido-locator,225,7200,7200,2026-12-15T12:00:23Z
@@ -228,6 +231,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 699,,lido,lido/3,lido/3/529,derived,lido.signing_key,0002-lido-locator,1230,39360,39360,2026-12-15T12:00:23Z
 708,,lido,lido/3,lido/3/538,derived,lido.signing_key,0002-lido-locator,0,0,736,2026-08-25T12:00:23Z
 709,,lido,lido/3,lido/3/539,derived,lido.signing_key,0002-lido-locator,0,0,512,2026-11-17T12:00:23Z
+713,,lido,lido/3,lido/3/544,derived,lido.signing_key,0002-lido-locator,30,960,960,2026-12-15T12:00:23Z
 740,,lido,lido/3,lido/3/572,derived,lido.signing_key,0002-lido-locator,100,3200,3200,2026-12-15T12:00:23Z
 743,,lido,lido/3,lido/3/575,derived,lido.signing_key,0002-lido-locator,0,0,7808,2026-10-06T12:00:23Z
 749,,lido,lido/3,lido/3/581,derived,lido.signing_key,0002-lido-locator,114,3648,3712,2026-09-15T12:00:23Z
@@ -248,10 +252,13 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 834,,lido,lido/4,lido/4/12,derived,lido.signing_key,0002-lido-locator,180,255672,255672,2026-12-15T12:00:23Z
 836,,lido,lido/4,lido/4/13,derived,lido.signing_key,0002-lido-locator,150,9634,9634,2026-12-15T12:00:23Z
 840,,lido,lido/4,lido/4/17,derived,lido.signing_key,0002-lido-locator,138,245975,245975,2026-12-15T12:00:23Z
+842,,lido,lido/4,lido/4/18,derived,lido.signing_key,0002-lido-locator,138,138214,138214,2026-12-15T12:00:23Z
 844,,lido,lido/4,lido/4/19,derived,lido.signing_key,0002-lido-locator,143,258252,258252,2026-12-15T12:00:23Z
+848,,lido,lido/4,lido/4/22,derived,lido.signing_key,0002-lido-locator,136,265465,265465,2026-12-15T12:00:23Z
 850,,lido,lido/4,lido/4/24,derived,lido.signing_key,0002-lido-locator,140,166597,166597,2026-12-15T12:00:23Z
 854,,lido,lido/4,lido/4/26,derived,lido.signing_key,0002-lido-locator,175,259590,259590,2026-12-15T12:00:23Z
 856,,lido,lido/4,lido/4/27,derived,lido.signing_key,0002-lido-locator,89,150889,150889,2026-12-15T12:00:23Z
+857,,lido,lido/4,lido/4/28,derived,lido.signing_key,0002-lido-locator,56,78725,78725,2026-12-15T12:00:23Z
 859,,lido,lido/4,lido/4/29,derived,lido.signing_key,0002-lido-locator,200,176398,176398,2026-12-15T12:00:23Z
 861,,lido,lido/4,lido/4/31,derived,lido.signing_key,0002-lido-locator,125,5601,5601,2026-12-15T12:00:23Z
 862,,lido,lido/4,lido/4/32,derived,lido.signing_key,0002-lido-locator,40,1280,1280,2026-12-15T12:00:23Z
@@ -324,6 +331,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1249,,,,,,,,5423,173286,1728848,2023-04-04T12:00:23Z
 1251,,,,,derived,beacon_state.withdrawal_credentials,,0,0,24960,2023-04-11T12:00:23Z
 1252,,,,,derived,beacon_state.withdrawal_credentials,,0,0,24239,2026-05-05T12:00:23Z
+1254,,,,,derived,beacon_state.withdrawal_credentials,,0,0,55594,2026-07-28T12:00:23Z
 1255,,,,,derived,beacon_state.withdrawal_credentials,,11,22353,24226,2025-07-15T12:00:23Z
 1256,,,,,derived,beacon_state.withdrawal_credentials,,0,0,38976,2023-04-25T12:00:23Z
 1258,,,,,derived,beacon_state.withdrawal_credentials,,0,0,21120,2024-03-12T12:00:23Z
@@ -339,6 +347,8 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1269,,,,,derived,beacon_state.withdrawal_credentials,,1000,32000,32000,2026-12-15T12:00:23Z
 1270,,,,,derived,beacon_state.withdrawal_credentials,,209,60559,60630,2026-12-08T12:00:23Z
 1271,,,,,derived,beacon_state.withdrawal_credentials,,0,0,24916,2026-10-20T12:00:23Z
+1272,,,,,derived,beacon_state.withdrawal_credentials,,0,0,33370,2026-07-14T12:00:23Z
+1273,,,,,derived,beacon_state.withdrawal_credentials,,32,61090,61090,2026-12-15T12:00:23Z
 1274,,,,,derived,beacon_state.withdrawal_credentials,,805,25760,25760,2026-12-15T12:00:23Z
 1275,,,,,derived,beacon_state.withdrawal_credentials,,13,26254,26254,2026-12-15T12:00:23Z
 1276,,,,,derived,beacon_state.withdrawal_credentials,,15,23705,23705,2026-12-15T12:00:23Z
@@ -380,6 +390,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1323,,allnodes,allnodes/graffiti-address,allnodes/graffiti-address,inferred,,,283,9072,12160,2023-11-28T12:00:23Z
 1324,,allnodes,allnodes/registrations,allnodes/registrations,inferred,relays.registration_operator_as_allocator,,1120,119703,123055,2026-11-17T12:00:23Z
 1325,,ankr,ankr/staking,ankr/staking,inferred,depositor.withdrawal_address,0081-ankr-eth2-staking,251,8032,56352,2023-04-25T12:00:23Z
+1326,,attestant,attestant/direct,attestant/direct,asserted,decision.attribute,0329-ethb-attestant,47,61682,79910,2026-11-03T12:00:23Z
 1327,,attestant,attestant/direct,attestant/direct,asserted,decision.attribute,0332-attestant-four-safes,16,32131,32131,2026-12-15T12:00:23Z
 1328,,attestant,attestant/registrations,attestant/registrations,inferred,relays.registration_operator_as_allocator,,893,34082,378096,2025-11-04T12:00:23Z
 1329,,attestant,attestant/upgrades,attestant/upgrades,inferred,graffiti.upgrade_operator_as_allocator,,10382,473084,538374,2026-07-28T12:00:23Z
@@ -411,6 +422,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1365,,coinbase,coinbase/cloud,coinbase/cloud,asserted,decision.attribute,0039-kiln-vpool-00a0;0141-coinbase-cloud-vpool,3504,112128,119616,2026-05-05T12:00:23Z
 1366,,coinbase,coinbase/custody,coinbase/custody,inferred,decision.custodian_as_allocator,0167-coinbase-prime-custodian;0227-coinbase-prime-custodian-exited,26,20634,735232,2025-01-07T12:00:23Z
 1367,,coinbase,coinbase/custody,coinbase/custody,inferred,decision.custodian_as_allocator,0167-coinbase-prime-custodian,2893,282892,350735,2026-10-13T12:00:23Z
+1368,,coinbase,coinbase/custody,coinbase/custody,inferred,decision.custodian_as_allocator,0167-coinbase-prime-custodian;0196-coinbase-prime-custodian-2026,151,183804,185727,2026-11-17T12:00:23Z
 1369,,coinbase,coinbase/fee-recipient,coinbase/fee-recipient,inferred,fee_pool.fee_recipient,0104-coinbase-fee-recipient,731,23392,29728,2025-08-12T12:00:23Z
 1370,,coinbase,coinbase/prime,coinbase/prime,asserted,decision.attribute,0134-coinbase-prime-custody-fleet;0167-coinbase-prime-custodian,10911,698303,828014,2026-10-06T12:00:23Z
 1371,,coinbase,coinbase/prime,coinbase/prime,asserted,decision.attribute,0134-coinbase-prime-custody-fleet;0226-coinbase-prime-custody-fleet-exited,225,9281,815168,2024-01-09T12:00:23Z
@@ -444,6 +456,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1401,,cream,cream/staking,cream/staking,inferred,depositor.withdrawal_address,0080-cream-eth2-depositor,0,0,25152,2023-04-11T12:00:23Z
 1402,,crypto-com,crypto-com/staking,crypto-com/staking,asserted,decision.attribute,0183-crypto-com-staking,62,10560,10560,2026-12-15T12:00:23Z
 1403,,cryptostake,cryptostake/graffiti,cryptostake/graffiti,inferred,graffiti.operator_as_allocator,,384,12288,12288,2026-12-15T12:00:23Z
+1405,,dappnode,dappnode/staking,dappnode/staking,asserted,decision.attribute,0174-thedao-security-fund-dappnode,34,69026,69426,2026-06-02T12:00:23Z
 1408,,ebunker,ebunker/ssv,ebunker/ssv,asserted,decision.attribute,0205-ebunker-ssv,250,8267,32352,2023-12-12T12:00:23Z
 1409,,ethereum-foundation,ethereum-foundation/staking,ethereum-foundation/staking,asserted,decision.attribute,0195-ethereum-foundation-staking,34,69632,69632,2026-12-15T12:00:23Z
 1410,,etherfi,etherfi/staking,etherfi/staking,derived,etherfi.registered_node_withdrawal_address,0042-etherfi-node-beacon,1801,258842,259122,2026-11-03T12:00:23Z
@@ -545,11 +558,14 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1517,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0007-kraken-eth2-depositor,91,90866,90866,2026-12-15T12:00:23Z
 1518,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0013-kraken-eigenpod-depositor-45e3,108,3505,88484,2026-10-06T12:00:23Z
 1519,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0007-kraken-eth2-depositor,50,83160,83160,2026-12-15T12:00:23Z
+1520,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0007-kraken-eth2-depositor,50,73588,73588,2026-12-15T12:00:23Z
 1521,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0011-kraken-eigenpod-depositor-0c47,41,1339,69408,2026-11-03T12:00:23Z
 1522,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0335-kraken-39ed-depositor,1615,51680,54016,2026-11-10T12:00:23Z
 1523,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0007-kraken-eth2-depositor,0,0,40800,2025-11-04T12:00:23Z
+1524,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0008-kraken-240-depositor,15,28862,38957,2026-08-25T12:00:23Z
 1526,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0007-kraken-eth2-depositor,50,34631,34631,2026-12-15T12:00:23Z
 1528,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0336-kraken-e1fc-depositor,867,27744,27776,2026-11-03T12:00:23Z
+1529,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0008-kraken-240-depositor,15,25366,25366,2026-12-15T12:00:23Z
 1530,,kraken,kraken/staking,kraken/staking,inferred,exchange.withdrawal_address,0007-kraken-eth2-depositor,50,22064,22064,2026-12-15T12:00:23Z
 1531,,kucoin,kucoin/staking,kucoin/staking,asserted,decision.attribute,0093-kucoin-staking,625,20000,29664,2023-05-09T12:00:23Z
 1533,,liquid-collective,liquid-collective/lseth,liquid-collective/lseth,derived,liquid_collective.river_deposit,0044-liquid-collective-river,8656,276992,365888,2025-08-05T12:00:23Z
@@ -629,6 +645,7 @@ box_id,path,organisation,allocator,box_entity,basis,method,rests_on,validators_n
 1629,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,1267,58617,93824,2025-06-17T12:00:23Z
 1630,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,765,24480,81280,2025-07-15T12:00:23Z
 1631,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,814,26048,74208,2026-09-08T12:00:23Z
+1633,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,7,8164,8164,2026-12-15T12:00:23Z
 1634,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,14,1643,6272,2025-11-25T12:00:23Z
 1636,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,0,0,5408,2025-03-25T12:00:23Z
 1637,,stakewise,stakewise/v3,stakewise/v3,derived,stakewise.v3_vault_deposit,0105-stakewise-vaults-registry,3,5339,5339,2026-12-15T12:00:23Z

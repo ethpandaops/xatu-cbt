@@ -22,6 +22,10 @@ dependencies:
 -- Stakalytics starts a validator's history at its first daily frame after activation, so its first interval is
 -- written from epoch 0 to cover the validator while it is pending.
 -- Join with ASOF LEFT JOIN on validator_index and epoch >= from_epoch.
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- Fail until Stakalytics has loaded, so a fresh deployment never publishes attribution from the fallbacks alone.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}) = 0, 'int_validator_attribution_stakalytics is empty');
+{{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     stakalytics AS (
@@ -37,10 +41,6 @@ WITH
             FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }} FINAL
             -- The loader deletes the previous dataset asynchronously, so only its latest load counts.
             WHERE updated_date_time = (SELECT max(updated_date_time) FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }})
-            {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
-            -- Fail until Stakalytics has loaded, so a fresh deployment never publishes attribution from the fallbacks alone.
-                AND throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}) = 0, 'int_validator_attribution_stakalytics is empty') = 0
-            {{ end }}
         )
     ),
     stakalytics_latest AS (

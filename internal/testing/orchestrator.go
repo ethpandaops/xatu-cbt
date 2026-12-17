@@ -825,6 +825,11 @@ func extractCloneTableNames(models []*ModelMetadata) []string {
 		nameSet["helper_storage_slot_next_touch_latest_state"] = struct{}{}
 	}
 
+	// dim_validator_attribution reads fct_rocketpool_validator without declaring it as a dependency.
+	if _, ok := nameSet["dim_validator_attribution"]; ok {
+		nameSet["fct_rocketpool_validator"] = struct{}{}
+	}
+
 	names := make([]string, 0, len(nameSet))
 	for name := range nameSet {
 		names = append(names, name)
