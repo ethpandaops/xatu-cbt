@@ -23,6 +23,30 @@ CREATE TABLE int_lido_exit_request ON CLUSTER '{cluster}' AS int_lido_exit_reque
     cityHash64(validator_index)
 );
 
+CREATE TABLE int_lido_deposit_local ON CLUSTER '{cluster}' (
+    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
+    `account` String COMMENT 'Address that staked the ETH, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `amount_wei` UInt256 COMMENT 'ETH staked, in wei' CODEC(ZSTD(1)),
+    `referral` String COMMENT 'Referral address given with the deposit, lowercase 0x-prefixed, the zero address when none' CODEC(ZSTD(1)),
+    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
+    `event_date_time` DateTime COMMENT 'Wall clock time of the block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
+    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
+    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
+) ENGINE = ReplicatedReplacingMergeTree(
+    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
+    '{replica}',
+    `updated_date_time`
+) PARTITION BY toStartOfMonth(event_date_time)
+ORDER BY (event_block_number, log_index)
+COMMENT 'ETH staked with Lido for stETH, one row per Submitted event of the Lido contract';
+
+CREATE TABLE int_lido_deposit ON CLUSTER '{cluster}' AS int_lido_deposit_local ENGINE = Distributed(
+    '{cluster}',
+    currentDatabase(),
+    int_lido_deposit_local,
+    cityHash64(event_block_number, log_index)
+);
+
 CREATE TABLE int_lido_withdrawal_queue_event_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `event_name` LowCardinality(String) COMMENT 'requested, finalized or claimed',
@@ -88,34 +112,6 @@ CREATE TABLE fct_lido_oracle_report ON CLUSTER '{cluster}' AS fct_lido_oracle_re
     cityHash64(report_date_time)
 );
 
-CREATE TABLE fct_lido_withdrawal_queue_daily_local ON CLUSTER '{cluster}' (
-    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
-    `day_start_date` Date COMMENT 'Start of the day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
-    `requests` UInt32 COMMENT 'Withdrawal requests made on the day' CODEC(ZSTD(1)),
-    `steth_requested_wei` UInt256 COMMENT 'stETH requested for withdrawal on the day, in wei' CODEC(ZSTD(1)),
-    `finalized_requests` UInt32 COMMENT 'Requests finalized on the day' CODEC(ZSTD(1)),
-    `eth_finalized_wei` UInt256 COMMENT 'ETH locked for requests finalized on the day, in wei' CODEC(ZSTD(1)),
-    `claims` UInt32 COMMENT 'Requests claimed on the day' CODEC(ZSTD(1)),
-    `eth_claimed_wei` UInt256 COMMENT 'ETH claimed on the day, in wei' CODEC(ZSTD(1)),
-    `last_request_id` UInt64 COMMENT 'Highest request ID made by the end of the day' CODEC(ZSTD(1)),
-    `last_finalized_request_id` UInt64 COMMENT 'Highest request ID finalized by the end of the day' CODEC(ZSTD(1)),
-    `unfinalized_requests` UInt64 COMMENT 'Requests waiting for finalization at the end of the day' CODEC(ZSTD(1)),
-    `unfinalized_steth_wei` UInt256 COMMENT 'stETH in requests waiting for finalization at the end of the day, in wei' CODEC(ZSTD(1))
-) ENGINE = ReplicatedReplacingMergeTree(
-    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
-    '{replica}',
-    `updated_date_time`
-) PARTITION BY toStartOfYear(day_start_date)
-ORDER BY (day_start_date)
-COMMENT 'Lido withdrawal queue per day: requests, finalizations and claims, and the queue waiting for finalization at the end of each day. Days without events carry the queue forward';
-
-CREATE TABLE fct_lido_withdrawal_queue_daily ON CLUSTER '{cluster}' AS fct_lido_withdrawal_queue_daily_local ENGINE = Distributed(
-    '{cluster}',
-    currentDatabase(),
-    fct_lido_withdrawal_queue_daily_local,
-    cityHash64(day_start_date)
-);
-
 CREATE TABLE fct_lido_validator_exit_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `validator_index` UInt32 COMMENT 'The beacon chain validator index' CODEC(ZSTD(1)),
@@ -144,4 +140,30 @@ CREATE TABLE fct_lido_validator_exit ON CLUSTER '{cluster}' AS fct_lido_validato
     currentDatabase(),
     fct_lido_validator_exit_local,
     cityHash64(validator_index)
+);
+
+
+CREATE TABLE fct_lido_exit_request_daily_local ON CLUSTER '{cluster}' (
+    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
+    `day_start_date` Date COMMENT 'Start of the day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
+    `staking_module_id` UInt32 COMMENT 'Lido staking module from the exit requests' CODEC(ZSTD(1)),
+    `node_operator_id` UInt64 COMMENT 'Node operator ID within the module' CODEC(ZSTD(1)),
+    `exit_requests` UInt32 COMMENT 'Exit requests Lido made on the day' CODEC(ZSTD(1)),
+    `exits` UInt32 COMMENT 'Requested validators whose exit started on the day' CODEC(ZSTD(1)),
+    `open_requests` UInt32 COMMENT 'Requested validators whose exit had not started by the end of the day' CODEC(ZSTD(1)),
+    `request_to_exit_seconds_p50` Nullable(Int64) COMMENT 'Median seconds from the first request to the exit, for exits on the day that followed their request. NULL without one' CODEC(ZSTD(1)),
+    `request_to_exit_seconds_max` Nullable(Int64) COMMENT 'Longest seconds from the first request to the exit, for exits on the day that followed their request. NULL without one' CODEC(ZSTD(1))
+) ENGINE = ReplicatedReplacingMergeTree(
+    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
+    '{replica}',
+    `updated_date_time`
+) PARTITION BY toStartOfYear(day_start_date)
+ORDER BY (day_start_date, staking_module_id, node_operator_id)
+COMMENT 'Lido exit requests per day, staking module and node operator: requests made, requested validators that started exiting, those still waiting at the end of the day, and how long exits took after the request. Exits Lido never requested have no module and are only in fct_lido_validator_exit';
+
+CREATE TABLE fct_lido_exit_request_daily ON CLUSTER '{cluster}' AS fct_lido_exit_request_daily_local ENGINE = Distributed(
+    '{cluster}',
+    currentDatabase(),
+    fct_lido_exit_request_daily_local,
+    cityHash64(day_start_date, staking_module_id, node_operator_id)
 );

@@ -1,4 +1,4 @@
-# Real mainnet rows for the Lido models from 23 Nov 2026: Lido's exit bus requests for validators 2354883
+# Real mainnet rows for the Lido models from 23 Nov 2026: two stETH deposits, Lido's exit bus requests for validators 2354883
 # and 2354884, that day's oracle report and withdrawal queue events (blocks 26,476,368 to 26,477,948), and
 # the beacon blocks, validator states, voluntary exits and execution layer exit of 2354883, 2354884 and
 # 1635048. Only the rows those validators need are kept, and the window fits one interval of each model.

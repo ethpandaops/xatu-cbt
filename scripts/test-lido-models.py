@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 NETWORK = "mainnet"
+ETH = 10**18
 VAULT = "0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f"
 
 KEY_218811 = "0xb6daf3a20ad318f5c0cf83260cdab45d4ec2512e543f5f513a28dfb519ee397ff866288908cf4e850b57b43be429b1b4"
@@ -65,6 +66,13 @@ LOGS = [
      "0xf0cb471f23fb74ea44b8252eb1881a2dca546288d9f6e90d1a0e82fe0ed342ab", "0x0000000000000000000000000000000000000000000000000000000000000001",
      "0x00000000000000000000000000cc564cb2b93b7ba5467b92d35dc845115b524d", "0x00000000000000000000000000cc564cb2b93b7ba5467b92d35dc845115b524d",
      "0x000000000000000000000000000000000000000000000000000aa87bee538000000000000000000000000000000000000000000000000000000aa87bee538000"),
+    # Submitted: 2.3 ETH staked with the Lido contract, and the same event from another contract.
+    (26477022, "0xabc28a49168187d05bf478bf74b1f8088ae54fffe713f1015dfb440d6597fbf0", 775, "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+     "0x96a25c8ce0baabc1fdefd93e9ed25d8e092a3332f3aa9a41722b5697231d1d1a", "0x0000000000000000000000002fc77839aeeba0db9e39a228c9d3cf7429905e3f", None, None,
+     "0x0000000000000000000000000000000000000000000000001feb3dd06766000000000000000000000000000011d00000000000000000000000000000000011d0"),
+    (26477022, "0x" + "ab" * 32, 1, "0x1a446dbaa871cf0fe8322c4a4b6060839383c65d",
+     "0x96a25c8ce0baabc1fdefd93e9ed25d8e092a3332f3aa9a41722b5697231d1d1a", "0x0000000000000000000000002fc77839aeeba0db9e39a228c9d3cf7429905e3f", None, None,
+     "0x0000000000000000000000000000000000000000000000001feb3dd06766000000000000000000000000000011d00000000000000000000000000000000011d0"),
     # The oracle report's events copied by another contract.
     (22473065, "0x" + "99" * 32, 1, "0x1a446dbaa871cf0fe8322c4a4b6060839383c65d",
      "0xff08c3ef606d198e316ef5b822193c489965899eb4e3c248cea1a4626c3eda50", "0x000000000000000000000000000000000000000000000000000000006b227d4b", None, None,
@@ -82,7 +90,7 @@ LOGS = [
 ]
 
 BLOCKS = {
-    22473065: "2025-05-13 08:18:11", 26642343: "2026-12-16 10:39:35", 26642853: "2026-12-16 12:21:47",
+    22473065: "2025-05-13 08:18:11", 26477022: "2026-11-23 09:45:11", 26642343: "2026-12-16 10:39:35", 26642853: "2026-12-16 12:21:47",
     26645740: "2026-12-16 22:01:11", 26646369: "2026-12-17 00:07:35", 26646400: "2026-12-17 00:13:47",
     26646553: "2026-12-17 00:44:35",
 }
@@ -120,16 +128,6 @@ VALIDATOR_EVENTS = [
     (218817, "slashed", 13890000, "2026-12-14 00:00:23", None),
 ]
 
-# Synthetic withdrawal queue for the daily rollup: event_name, from, to, stETH, shares, ETH, day.
-ETH = 10**18
-QUEUE = [
-    ("requested", 1, 1, 10 * ETH, 8 * ETH, 0, "2026-01-01"),
-    ("requested", 2, 2, 20 * ETH, 16 * ETH, 0, "2026-01-01"),
-    ("requested", 3, 3, 30 * ETH, 24 * ETH, 0, "2026-01-02"),
-    ("finalized", 1, 2, 0, 24 * ETH, 29 * ETH, "2026-01-02"),
-    ("claimed", 1, 1, 0, 0, 9 * ETH, "2026-01-04"),
-    ("finalized", 3, 3, 0, 24 * ETH, 30 * ETH, "2026-01-04"),
-]
 
 
 def log(block, log_index):
@@ -192,7 +190,7 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
     ENGINE=ReplacingMergeTree ORDER BY (validator_index, slot_start_date_time, event_type);
 """)
     for name in ["int_lido_exit_request", "int_lido_withdrawal_queue_event",
-                 "fct_lido_oracle_report", "fct_lido_withdrawal_queue_daily", "fct_lido_validator_exit"]:
+                 "fct_lido_oracle_report", "int_lido_deposit", "fct_lido_validator_exit", "fct_lido_exit_request_daily"]:
         target(name)
 
     rows = ",\n".join(
@@ -210,7 +208,7 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
         f"({v}, '{t}', {s}, '{d}', {'NULL' if c is None else c})" for v, t, s, d, c in VALIDATOR_EVENTS) + ";")
 
     for name in ["int_lido_exit_request", "int_lido_withdrawal_queue_event",
-                 "fct_lido_oracle_report"]:
+                 "fct_lido_oracle_report", "int_lido_deposit"]:
         print(render(name) + ";")
     # A window that ends before an event must not include it.
     print("TRUNCATE TABLE int_lido_exit_request;")
@@ -223,6 +221,7 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
     # Running a window again replaces its rows instead of adding to them.
     print(render("int_lido_exit_request", task=1800000600) + ";")
     print(render("fct_lido_validator_exit") + ";")
+    print(render("fct_lido_exit_request_daily") + ";")
 
     check(f"""(SELECT groupArray((validator_index, staking_module_id, node_operator_id, pubkey, toString(event_date_time)))
               FROM (SELECT * FROM int_lido_exit_request FINAL ORDER BY validator_index, event_block_number)) = [
@@ -265,6 +264,10 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
                 AND any(log_index) = 370 AND any(toString(event_date_time)) = '2026-12-16 12:21:47'
               FROM fct_lido_oracle_report FINAL)""",
           "oracle report decoded wrongly")
+    check("""(SELECT groupArray((account, toString(amount_wei), referral, toString(event_date_time)))
+              FROM int_lido_deposit FINAL) = [('0x2fc77839aeeba0db9e39a228c9d3cf7429905e3f', '2300000000000000000',
+                                               '0x11d00000000000000000000000000000000011d0', '2026-11-23 09:45:11')]""",
+          "deposits decoded wrongly, or read from another contract")
     # Lido's API gave 2.327% for this report.
     check("(SELECT abs(any(apr) - 0.02327) < 0.00005 FROM fct_lido_oracle_report FINAL)", "APR differs from the value Lido published")
 
@@ -281,27 +284,19 @@ CREATE TABLE fct_validator_event (validator_index UInt32, event_type String, slo
         (218817, 'exited_without_request', 0, NULL, 'slashed', 13890000, NULL, NULL)]""",
           "exits compared with requests wrongly")
 
-    print("TRUNCATE TABLE int_lido_withdrawal_queue_event;")
-    print(render("fct_lido_withdrawal_queue_daily") + ";")
-    check("(SELECT count() FROM fct_lido_withdrawal_queue_daily) = 0", "an empty withdrawal queue wrote days")
-    print("INSERT INTO int_lido_withdrawal_queue_event (updated_date_time, event_name, request_id_from, request_id_to, "
-          "steth_amount_wei, shares, eth_amount_wei, event_block_number, event_date_time, transaction_hash, log_index) VALUES " +
-          ", ".join(f"(now(), '{e}', {f}, {t}, {s}, {sh}, {eth}, {i}, '{d} 12:00:00', '0x{i:064x}', {i})"
-                    for i, (e, f, t, s, sh, eth, d) in enumerate(QUEUE)) + ";")
-    print(render("fct_lido_withdrawal_queue_daily") + ";")
-    check(f"""(SELECT groupArray((toString(day_start_date), requests, toString(steth_requested_wei), finalized_requests,
-                                  toString(eth_finalized_wei), claims, toString(eth_claimed_wei), last_request_id,
-                                  last_finalized_request_id, unfinalized_requests, toString(unfinalized_steth_wei)))
-              FROM (SELECT * FROM fct_lido_withdrawal_queue_daily FINAL ORDER BY day_start_date LIMIT 4)) = [
-        ('2026-01-01', 2, '{30 * ETH}', 0, '0', 0, '0', 2, 0, 2, '{30 * ETH}'),
-        ('2026-01-02', 1, '{30 * ETH}', 2, '{29 * ETH}', 0, '0', 3, 2, 1, '{30 * ETH}'),
-        ('2026-01-03', 0, '0', 0, '0', 0, '0', 3, 2, 1, '{30 * ETH}'),
-        ('2026-01-04', 0, '0', 1, '{30 * ETH}', 1, '{9 * ETH}', 3, 3, 0, '0')]""",
-          "withdrawal queue days rolled up wrongly")
-    check("""(SELECT max(day_start_date) = today() AND count() = today() - toDate('2026-01-01') + 1
-                AND argMax(unfinalized_requests, day_start_date) = 0 FROM fct_lido_withdrawal_queue_daily FINAL)""",
-          "withdrawal queue days stop before today")
 
+    # Requested validators only: 218811 (two requests, exit after the first), 218812 (still open) and
+    # 218813 (exited before its request). All are module 1, operator 0.
+    check("""(SELECT groupArray((toString(day_start_date), staking_module_id, node_operator_id, exit_requests, exits,
+                                  open_requests, request_to_exit_seconds_p50, request_to_exit_seconds_max))
+              FROM (SELECT * FROM fct_lido_exit_request_daily FINAL ORDER BY day_start_date LIMIT 3)) = [
+        ('2026-12-08', 1, 0, 0, 1, 0, NULL, NULL),
+        ('2026-12-16', 1, 0, 2, 0, 2, NULL, NULL),
+        ('2026-12-17', 1, 0, 2, 1, 1, 7152, 7152)]""",
+          "exit requests rolled up by day wrongly")
+    check("""(SELECT max(day_start_date) = today() AND argMax(open_requests, day_start_date) = 1
+              FROM fct_lido_exit_request_daily FINAL)""",
+          "open exit requests stop before today")
 
 if __name__ == "__main__":
     main()
