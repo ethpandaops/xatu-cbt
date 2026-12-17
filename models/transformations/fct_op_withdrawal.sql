@@ -24,9 +24,11 @@ dependencies:
 --
 -- needs_reproof and open_past_window describe open withdrawals by their latest
 -- proof. A proof must be made again when the chain stopped using its factory or
--- L2OutputOracle, or never listed it, or when its game was retired, blacklisted
--- or not of the respected type when created, as the portal and its
--- AnchorStateRegistry check. Otherwise the withdrawal could have been finalized
+-- L2OutputOracle, or never listed it, or when its game was retired or
+-- blacklisted, as the portal and its AnchorStateRegistry check. The respected
+-- game type is not checked: AnchorStateRegistries set it when initialized
+-- without emitting RespectedGameTypeSet, so the logs do not show the type in
+-- force. Otherwise the withdrawal could have been finalized
 -- once the proof is more than the proof maturity delay old and its game resolved
 -- for the defender more than the finality delay ago. OP Mainnet and Unichain use
 -- 7 days and 3.5 days. Base used the same until its upgrade at block 25,181,743
@@ -127,7 +129,7 @@ games AS (
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
 ),
 game_rule_events AS (
-    -- Retirements, respected game types and blacklisted games, for every chain
+    -- Retirements and blacklisted games, for every chain
     -- the emitting portal or AnchorStateRegistry serves.
     SELECT
         r.served_chain AS served_chain,
@@ -139,11 +141,6 @@ game_rule_events AS (
             c.event_name = 'respected_game_type_set' AND c.topic2 != '', toDateTime(reinterpretAsUInt64(reverse(unhex(substring(c.topic2, 51, 16))))),
             NULL
         ) AS retire_created_until,
-        multiIf(
-            c.event_name = 'respected_game_type_set' AND c.topic1 != '', reinterpretAsUInt32(reverse(unhex(substring(c.topic1, 59, 8)))),
-            c.event_name = 'respected_game_type_set', reinterpretAsUInt32(reverse(unhex(substring(c.data, 59, 8)))),
-            NULL
-        ) AS respected_game_type,
         if(c.event_name = 'dispute_game_blacklisted', lower(concat('0x', substring(c.topic1, 27, 40))), '') AS blacklisted_game
     FROM {{ index .dep "{{transformation}}" "int_bridge_contract_change" "helpers" "from" }} AS c FINAL
     GLOBAL INNER JOIN (
@@ -177,16 +174,11 @@ chain_retirements AS (
     GROUP BY served_chain
 ),
 game_validity AS (
-    -- When each game was blacklisted for each chain it secures, and whether its
-    -- type was the respected one when it was created.
+    -- When each game was blacklisted for each chain it secures.
     SELECT
         g.served_chain AS served_chain,
         g.game_address AS game_address,
-        minIf(toNullable(e.event_date_time), e.blacklisted_game = g.game_address) AS blacklisted_date_time,
-        argMaxIf(e.respected_game_type, e.event_date_time,
-            e.respected_game_type IS NOT NULL AND e.respected_game_type != 4294967295 AND e.event_date_time <= g.created_date_time) AS respected_at_creation,
-        countIf(e.respected_game_type IS NOT NULL AND e.respected_game_type != 4294967295 AND e.event_date_time <= g.created_date_time) > 0
-            AND respected_at_creation != any(g.game_type) AS not_respected
+        minIf(toNullable(e.event_date_time), e.blacklisted_game = g.game_address) AS blacklisted_date_time
     FROM (
         SELECT game_address, game_type, created_date_time, arrayJoin(arrayConcat([chain], shared_with)) AS served_chain
         FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
@@ -228,8 +220,7 @@ SELECT
     NOT finalized AND p.proof_source IS NOT NULL AND ifNull(
         cs.address IS NULL
         OR arrayExists((t, u) -> t < fromUnixTimestamp({{ .task.start }}) AND (p.last_proven_date_time <= u OR ifNull(lg.created_date_time <= u, false)), cr.retired_times, cr.retired_untils)
-        OR gv.blacklisted_date_time < fromUnixTimestamp({{ .task.start }})
-        OR gv.not_respected,
+        OR gv.blacklisted_date_time < fromUnixTimestamp({{ .task.start }}),
         false) AS needs_reproof,
     NOT finalized AND NOT needs_reproof AND p.proof_source IS NOT NULL AND ifNull(
         p.last_proven_date_time + toIntervalSecond(
