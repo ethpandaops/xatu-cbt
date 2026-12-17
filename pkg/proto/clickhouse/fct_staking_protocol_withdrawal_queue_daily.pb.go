@@ -40,11 +40,11 @@ type FctStakingProtocolWithdrawalQueueDaily struct {
 	Token string `protobuf:"bytes,15,opt,name=token,proto3" json:"token,omitempty"`
 	// Requests made on the day
 	Requests uint32 `protobuf:"varint,16,opt,name=requests,proto3" json:"requests,omitempty"`
-	// Token amount requested on the day, in wei
+	// stETH or eETH requested on the day, in wei
 	RequestedAmountWei string `protobuf:"bytes,17,opt,name=requested_amount_wei,json=requestedAmountWei,proto3" json:"requested_amount_wei,omitempty"`
 	// Requests finalized on the day
 	Finalized uint32 `protobuf:"varint,18,opt,name=finalized,proto3" json:"finalized,omitempty"`
-	// Token amount of the requests finalized on the day, in wei
+	// stETH or eETH of the requests finalized on the day, in wei
 	FinalizedAmountWei string `protobuf:"bytes,19,opt,name=finalized_amount_wei,json=finalizedAmountWei,proto3" json:"finalized_amount_wei,omitempty"`
 	// Requests claimed on the day
 	Claimed uint32 `protobuf:"varint,20,opt,name=claimed,proto3" json:"claimed,omitempty"`
@@ -215,11 +215,11 @@ type ListFctStakingProtocolWithdrawalQueueDailyRequest struct {
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,5,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
 	// Filter by requests - Requests made on the day (optional)
 	Requests *UInt32Filter `protobuf:"bytes,6,opt,name=requests,proto3" json:"requests,omitempty"`
-	// Filter by requested_amount_wei - Token amount requested on the day, in wei (optional)
+	// Filter by requested_amount_wei - stETH or eETH requested on the day, in wei (optional)
 	RequestedAmountWei *StringFilter `protobuf:"bytes,7,opt,name=requested_amount_wei,json=requestedAmountWei,proto3" json:"requested_amount_wei,omitempty"`
 	// Filter by finalized - Requests finalized on the day (optional)
 	Finalized *UInt32Filter `protobuf:"bytes,8,opt,name=finalized,proto3" json:"finalized,omitempty"`
-	// Filter by finalized_amount_wei - Token amount of the requests finalized on the day, in wei (optional)
+	// Filter by finalized_amount_wei - stETH or eETH of the requests finalized on the day, in wei (optional)
 	FinalizedAmountWei *StringFilter `protobuf:"bytes,9,opt,name=finalized_amount_wei,json=finalizedAmountWei,proto3" json:"finalized_amount_wei,omitempty"`
 	// Filter by claimed - Requests claimed on the day (optional)
 	Claimed *UInt32Filter `protobuf:"bytes,10,opt,name=claimed,proto3" json:"claimed,omitempty"`

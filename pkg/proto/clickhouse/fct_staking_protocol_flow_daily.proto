@@ -19,22 +19,24 @@ message FctStakingProtocolFlowDaily {
   string protocol = 13;
   // Deposits on the day
   uint32 deposit_count = 14;
-  // ETH deposited on the day, in wei. ether.fi counts stETH deposited through its Liquifier at its ETH value, which Lido already counted when the stETH was minted, so a sum across protocols counts that ETH twice
+  // ETH deposited on the day, in wei, including other staking tokens deposited at their ETH value (deposited_from_lst_wei). rETH deposits are net of Rocket Pool's deposit fee. Subtract deposited_from_lst_wei before summing across protocols, since the protocol that minted the token already counted that ETH
   string deposited_wei = 15;
+  // Part of deposited_wei that arrived as another staking token, such as stETH deposited through the ether.fi Liquifier, in wei of ETH value. 0 for protocols that only take ETH
+  string deposited_from_lst_wei = 16;
   // Queued withdrawal requests made on the day. Always 0 for rocketpool, which has no queue
-  uint32 withdrawal_requested_count = 16;
-  // Token amount requested for withdrawal on the day, in wei
-  string withdrawal_requested_wei = 17;
+  uint32 withdrawal_requested_count = 17;
+  // stETH or eETH requested for withdrawal on the day, in wei, worth about one ETH each. Always 0 for rocketpool, which has no queue
+  string withdrawal_requested_wei = 18;
   // Queued withdrawal requests finalized on the day. Always 0 for rocketpool, which has no queue
-  uint32 withdrawal_finalized_count = 18;
-  // Token amount of the requests finalized on the day, in wei
-  string withdrawal_finalized_wei = 19;
+  uint32 withdrawal_finalized_count = 19;
+  // stETH or eETH of the requests finalized on the day, in wei
+  string withdrawal_finalized_wei = 20;
   // Claims and instant payouts on the day
-  uint32 withdrawal_claimed_count = 20;
+  uint32 withdrawal_claimed_count = 21;
   // ETH paid out on the day by claims and instant payouts (rETH burns, ether.fi redemptions in ETH), in wei
-  string withdrawal_claimed_wei = 21;
-  // ETH deposited minus ETH paid out on the day, in wei. Carries the deposited_wei caveat for ether.fi Liquifier deposits
-  string net_flow_wei = 22;
+  string withdrawal_claimed_wei = 22;
+  // ETH deposited minus ETH paid out on the day, in wei. Subtract deposited_from_lst_wei before summing across protocols
+  string net_flow_wei = 23;
 }
 
 // Request for listing fct_staking_protocol_flow_daily records
@@ -49,34 +51,36 @@ message ListFctStakingProtocolFlowDailyRequest {
   UInt32Filter updated_date_time = 3 [(google.api.field_behavior) = OPTIONAL];
   // Filter by deposit_count - Deposits on the day (optional)
   UInt32Filter deposit_count = 4 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by deposited_wei - ETH deposited on the day, in wei. ether.fi counts stETH deposited through its Liquifier at its ETH value, which Lido already counted when the stETH was minted, so a sum across protocols counts that ETH twice (optional)
+  // Filter by deposited_wei - ETH deposited on the day, in wei, including other staking tokens deposited at their ETH value (deposited_from_lst_wei). rETH deposits are net of Rocket Pool's deposit fee. Subtract deposited_from_lst_wei before summing across protocols, since the protocol that minted the token already counted that ETH (optional)
   StringFilter deposited_wei = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by deposited_from_lst_wei - Part of deposited_wei that arrived as another staking token, such as stETH deposited through the ether.fi Liquifier, in wei of ETH value. 0 for protocols that only take ETH (optional)
+  StringFilter deposited_from_lst_wei = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by withdrawal_requested_count - Queued withdrawal requests made on the day. Always 0 for rocketpool, which has no queue (optional)
-  UInt32Filter withdrawal_requested_count = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by withdrawal_requested_wei - Token amount requested for withdrawal on the day, in wei (optional)
-  StringFilter withdrawal_requested_wei = 7 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter withdrawal_requested_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by withdrawal_requested_wei - stETH or eETH requested for withdrawal on the day, in wei, worth about one ETH each. Always 0 for rocketpool, which has no queue (optional)
+  StringFilter withdrawal_requested_wei = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by withdrawal_finalized_count - Queued withdrawal requests finalized on the day. Always 0 for rocketpool, which has no queue (optional)
-  UInt32Filter withdrawal_finalized_count = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by withdrawal_finalized_wei - Token amount of the requests finalized on the day, in wei (optional)
-  StringFilter withdrawal_finalized_wei = 9 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter withdrawal_finalized_count = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by withdrawal_finalized_wei - stETH or eETH of the requests finalized on the day, in wei (optional)
+  StringFilter withdrawal_finalized_wei = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by withdrawal_claimed_count - Claims and instant payouts on the day (optional)
-  UInt32Filter withdrawal_claimed_count = 10 [(google.api.field_behavior) = OPTIONAL];
+  UInt32Filter withdrawal_claimed_count = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by withdrawal_claimed_wei - ETH paid out on the day by claims and instant payouts (rETH burns, ether.fi redemptions in ETH), in wei (optional)
-  StringFilter withdrawal_claimed_wei = 11 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by net_flow_wei - ETH deposited minus ETH paid out on the day, in wei. Carries the deposited_wei caveat for ether.fi Liquifier deposits (optional)
-  StringFilter net_flow_wei = 12 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter withdrawal_claimed_wei = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by net_flow_wei - ETH deposited minus ETH paid out on the day, in wei. Subtract deposited_from_lst_wei before summing across protocols (optional)
+  StringFilter net_flow_wei = 13 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_staking_protocol_flow_daily to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 13 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 14 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctStakingProtocolFlowDaily` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 14 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 15 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 15 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 16 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_staking_protocol_flow_daily records

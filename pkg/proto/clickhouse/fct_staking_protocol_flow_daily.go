@@ -174,6 +174,36 @@ func BuildListFctStakingProtocolFlowDailyQuery(req *ListFctStakingProtocolFlowDa
 		}
 	}
 
+	// Add filter for column: deposited_from_lst_wei
+	if req.DepositedFromLstWei != nil {
+		switch filter := req.DepositedFromLstWei.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("deposited_from_lst_wei", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("deposited_from_lst_wei", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("deposited_from_lst_wei", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("deposited_from_lst_wei", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("deposited_from_lst_wei", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("deposited_from_lst_wei", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("deposited_from_lst_wei", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("deposited_from_lst_wei", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("deposited_from_lst_wei", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: withdrawal_requested_count
 	if req.WithdrawalRequestedCount != nil {
 		switch filter := req.WithdrawalRequestedCount.Filter.(type) {
@@ -409,7 +439,7 @@ func BuildListFctStakingProtocolFlowDailyQuery(req *ListFctStakingProtocolFlowDa
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "protocol", "deposit_count", "deposited_wei", "withdrawal_requested_count", "withdrawal_requested_wei", "withdrawal_finalized_count", "withdrawal_finalized_wei", "withdrawal_claimed_count", "withdrawal_claimed_wei", "net_flow_wei"}
+		validFields := []string{"updated_date_time", "day_start_date", "protocol", "deposit_count", "deposited_wei", "deposited_from_lst_wei", "withdrawal_requested_count", "withdrawal_requested_wei", "withdrawal_finalized_count", "withdrawal_finalized_wei", "withdrawal_claimed_count", "withdrawal_claimed_wei", "net_flow_wei"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -421,7 +451,7 @@ func BuildListFctStakingProtocolFlowDailyQuery(req *ListFctStakingProtocolFlowDa
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "protocol", "deposit_count", "toString(`deposited_wei`) AS `deposited_wei`", "withdrawal_requested_count", "toString(`withdrawal_requested_wei`) AS `withdrawal_requested_wei`", "withdrawal_finalized_count", "toString(`withdrawal_finalized_wei`) AS `withdrawal_finalized_wei`", "withdrawal_claimed_count", "toString(`withdrawal_claimed_wei`) AS `withdrawal_claimed_wei`", "toString(`net_flow_wei`) AS `net_flow_wei`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "protocol", "deposit_count", "toString(`deposited_wei`) AS `deposited_wei`", "toString(`deposited_from_lst_wei`) AS `deposited_from_lst_wei`", "withdrawal_requested_count", "toString(`withdrawal_requested_wei`) AS `withdrawal_requested_wei`", "withdrawal_finalized_count", "toString(`withdrawal_finalized_wei`) AS `withdrawal_finalized_wei`", "withdrawal_claimed_count", "toString(`withdrawal_claimed_wei`) AS `withdrawal_claimed_wei`", "toString(`net_flow_wei`) AS `net_flow_wei`"}
 
 	return BuildParameterizedQuery("fct_staking_protocol_flow_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -441,7 +471,7 @@ func BuildGetFctStakingProtocolFlowDailyQuery(req *GetFctStakingProtocolFlowDail
 	orderByClause := " ORDER BY day_start_date, protocol"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "protocol", "deposit_count", "toString(`deposited_wei`) AS `deposited_wei`", "withdrawal_requested_count", "toString(`withdrawal_requested_wei`) AS `withdrawal_requested_wei`", "withdrawal_finalized_count", "toString(`withdrawal_finalized_wei`) AS `withdrawal_finalized_wei`", "withdrawal_claimed_count", "toString(`withdrawal_claimed_wei`) AS `withdrawal_claimed_wei`", "toString(`net_flow_wei`) AS `net_flow_wei`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "protocol", "deposit_count", "toString(`deposited_wei`) AS `deposited_wei`", "toString(`deposited_from_lst_wei`) AS `deposited_from_lst_wei`", "withdrawal_requested_count", "toString(`withdrawal_requested_wei`) AS `withdrawal_requested_wei`", "withdrawal_finalized_count", "toString(`withdrawal_finalized_wei`) AS `withdrawal_finalized_wei`", "withdrawal_claimed_count", "toString(`withdrawal_claimed_wei`) AS `withdrawal_claimed_wei`", "toString(`net_flow_wei`) AS `net_flow_wei`"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_staking_protocol_flow_daily", columns, qb, orderByClause, 1, 0, options...)

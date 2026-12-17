@@ -14,6 +14,8 @@ DROP TABLE IF EXISTS fct_staking_protocol_rate_daily ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_staking_protocol_rate_daily_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_staking_protocol_rate_update ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS fct_staking_protocol_rate_update_local ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_etherfi_liquifier_deposit ON CLUSTER '{cluster}';
+DROP TABLE IF EXISTS int_etherfi_liquifier_deposit_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_etherfi_node ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_etherfi_node_local ON CLUSTER '{cluster}';
 DROP TABLE IF EXISTS int_rocketpool_network_balance ON CLUSTER '{cluster}';

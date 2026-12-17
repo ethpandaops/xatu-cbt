@@ -21,7 +21,7 @@ type FctStakingProtocolWithdrawalRequestRow struct {
 	Token string `ch:"token" json:"token"`
 	Account string `ch:"account" json:"account"`
 	RequestedAmountWei string `ch:"requested_amount_wei" json:"requested_amount_wei"`
-	RequestedShares *string `ch:"requested_shares" json:"requested_shares"`
+	RequestedShares string `ch:"requested_shares" json:"requested_shares"`
 	RequestedBlockNumber uint64 `ch:"requested_block_number" json:"requested_block_number"`
 	RequestedDateTime uint32 `ch:"requested_date_time" json:"requested_date_time"`
 	FinalizedDateTime *uint32 `ch:"finalized_date_time" json:"finalized_date_time"`
@@ -48,9 +48,7 @@ func (r *FctStakingProtocolWithdrawalRequestRow) ToProto() *FctStakingProtocolWi
 	p.Token = r.Token
 	p.Account = r.Account
 	p.RequestedAmountWei = r.RequestedAmountWei
-	if r.RequestedShares != nil {
-		p.RequestedShares = wrapperspb.String(*r.RequestedShares)
-	}
+	p.RequestedShares = r.RequestedShares
 	p.RequestedBlockNumber = r.RequestedBlockNumber
 	p.RequestedDateTime = r.RequestedDateTime
 	if r.FinalizedDateTime != nil {

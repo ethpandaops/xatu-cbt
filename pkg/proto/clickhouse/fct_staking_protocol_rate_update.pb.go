@@ -42,7 +42,7 @@ type FctStakingProtocolRateUpdate struct {
 	TotalPooledEtherWei *wrapperspb.StringValue `protobuf:"bytes,16,opt,name=total_pooled_ether_wei,json=totalPooledEtherWei,proto3" json:"total_pooled_ether_wei,omitempty"`
 	// Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth)
 	TotalShares *wrapperspb.StringValue `protobuf:"bytes,17,opt,name=total_shares,json=totalShares,proto3" json:"total_shares,omitempty"`
-	// Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update
+	// Annualised change of the rate since the protocol's previous update. 0.03 is 3%. For lido, the APR the oracle report states over its own period. NULL for the first update
 	Apr *wrapperspb.DoubleValue `protobuf:"bytes,18,opt,name=apr,proto3" json:"apr,omitempty"`
 	// Execution block number the event was emitted in
 	EventBlockNumber uint64 `protobuf:"varint,19,opt,name=event_block_number,json=eventBlockNumber,proto3" json:"event_block_number,omitempty"`
@@ -185,7 +185,7 @@ type ListFctStakingProtocolRateUpdateRequest struct {
 	TotalPooledEtherWei *NullableStringFilter `protobuf:"bytes,8,opt,name=total_pooled_ether_wei,json=totalPooledEtherWei,proto3" json:"total_pooled_ether_wei,omitempty"`
 	// Filter by total_shares - Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth) (optional)
 	TotalShares *NullableStringFilter `protobuf:"bytes,9,opt,name=total_shares,json=totalShares,proto3" json:"total_shares,omitempty"`
-	// Filter by apr - Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update (optional)
+	// Filter by apr - Annualised change of the rate since the protocol's previous update. 0.03 is 3%. For lido, the APR the oracle report states over its own period. NULL for the first update (optional)
 	Apr *wrapperspb.DoubleValue `protobuf:"bytes,10,opt,name=apr,proto3" json:"apr,omitempty"`
 	// Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
 	TransactionHash *StringFilter `protobuf:"bytes,11,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`

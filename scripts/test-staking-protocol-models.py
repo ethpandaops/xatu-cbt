@@ -67,6 +67,13 @@ LOGS = [
      "0x5e525a525cf73653f769c8305dc71a68b85b0e62e3cc5258fe187ff9fd3e5cb9", "0xc4d5139a703b9e14ee0edf31a8b4c22b647cc8312b1ac6598d05df28b80d3b14",
      "0x000000000000000000000000" + NODE[2:], "0x000000000000000000000000000000000000000000000000000000000001d591",
      "0x0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003088c8a04c46682a0cdd1dcda99d842d5c10cd7eac23497bc412400d440a00d3b027f85d2689bd7b51ea52aaf2bc54347100000000000000000000000000000000"),
+    # Liquified: stETH deposited through the ether.fi Liquifier, and the same event from another contract.
+    (26647038, "0x590dfc40b2c5bde021ce75b14c3166e9165e775f30fb30897649c459878f3462", 36, "0x9ffdf407cde9a93c47611799da23924af3ef764f",
+     "0x2c19962a366d611900b92f328f12302cf959ee57063a989a1869fc342220ed50", None, None, None,
+     "0x000000000000000000000000cfc6d9bd7411962bfe7145451a7ef71a24b6a7a200000000000000000000000000000000000000000000000115a73c7d47d8bdbb000000000000000000000000ae7ab96520de3a18e5e111b5eaab095312d7fe840000000000000000000000000000000000000000000000000000000000000000"),
+    (26647038, "0x" + "17" * 32, 37, "0x" + "18" * 20,
+     "0x2c19962a366d611900b92f328f12302cf959ee57063a989a1869fc342220ed50", None, None, None,
+     "0x000000000000000000000000cfc6d9bd7411962bfe7145451a7ef71a24b6a7a200000000000000000000000000000000000000000000000115a73c7d47d8bdbb000000000000000000000000ae7ab96520de3a18e5e111b5eaab095312d7fe840000000000000000000000000000000000000000000000000000000000000000"),
     # EtherFiNodeCreated copied by another contract.
     (26234959, "0x" + "14" * 32, 2, "0x8b71140ad2e5d1e7018d2a7f8a288bd3cd38916f",
      "0x1a61f990373064e9c18b5f83af4cc59b932ffec1f8034b0aa496c7d896ec8888", "0x000000000000000000000000" + "77" * 20, None, None, None),
@@ -90,15 +97,16 @@ LOGS = [
 BLOCKS = {
     18294723: "2023-10-06 23:25:35", 19002312: "2024-01-14 03:02:11", 22938433: "2025-07-17 10:50:23",
     26234959: "2026-10-20 16:21:35", 26543612: "2026-12-02 16:24:35", 26564276: "2026-12-05 13:28:47",
-    26600104: "2026-12-10 13:29:47",
+    26600104: "2026-12-10 13:29:47", 26647038: "2026-12-17 02:21:59",
     11483150: "2020-12-19 10:34:44", 18293362: "2023-10-06 18:51:23", 19520932: "2024-03-26 20:20:11", 25402340: "2026-06-26 14:15:47", 26600760: "2026-12-10 15:40:59", 26605121: "2026-12-11 06:17:23",
 }
 
 # Synthetic rate updates: protocol table, share_rate, pooled ETH, shares, block, time, log_index.
+# Lido reports carry the APR the oracle report states, which the rate table keeps.
 LIDO_REPORTS = [
-    (1.2, 1200 * ETH, 1000 * ETH, 26500000, "2026-12-01 12:00:00", 1),
-    (1.2001, 1200100 * ETH // 1000, 1000 * ETH, 26507000, "2026-12-02 12:00:00", 1),
-    (1.2008, 1200800 * ETH // 1000, 1000 * ETH, 26550000, "2026-12-09 12:00:00", 1),
+    (1.2, 1200 * ETH, 1000 * ETH, 26500000, "2026-12-01 12:00:00", 1, 0.031),
+    (1.2001, 1200100 * ETH // 1000, 1000 * ETH, 26507000, "2026-12-02 12:00:00", 1, 0.032),
+    (1.2008, 1200800 * ETH // 1000, 1000 * ETH, 26550000, "2026-12-09 12:00:00", 1, 0.033),
 ]
 ETHERFI_RATES = [
     (1.05, 1050 * ETH, 1000 * ETH, 26520000, "2026-12-05 01:00:00", 1),
@@ -136,6 +144,8 @@ ETHERFI_EVENTS = [
     ("invalidated", "withdraw_request_nft", "11", "", 0, 0, 0, "", "2026-12-03 01:00:00", 1),
     ("validated", "withdraw_request_nft", "11", "", 0, 0, 0, "", "2026-12-03 02:00:00", 1),
     ("invalidated", "withdraw_request_nft", "12", "", 0, 0, 0, "", "2026-12-03 01:00:00", 2),
+    # A later bound reaches request 12, which was invalidated first, so it is never finalized.
+    ("finalized", "withdraw_request_nft", "13", "", 0, 0, 0, "", "2026-12-06 00:00:00", 1),
     ("claimed", "withdraw_request_nft", "9", "0x" + "b1" * 20, 0, 0, 4950 * ETH // 1000, "", "2026-12-05 00:00:00", 1),
     # The priority queue finalizes each request on its own.
     ("requested", "priority_queue", PQ["aa"], "0x" + "c1" * 20, 1 * ETH, ETH, 0, "", "2026-12-02 01:00:00", 1),
@@ -147,7 +157,9 @@ ETHERFI_EVENTS = [
     ("finalized", "priority_queue", PQ["cc"], "", 0, 0, 0, "", "2026-12-03 01:00:00", 2),
     ("claimed", "priority_queue", PQ["cc"], "0x" + "c3" * 20, 0, 0, ETH, "", "2026-12-04 01:00:00", 1),
     ("finalized", "priority_queue", PQ["dd"], "", 0, 0, 0, "", "2026-12-03 01:00:00", 3),
-    ("seized", "priority_queue", PQ["dd"], "", 0, 0, 0, "", "2026-12-04 01:00:00", 2),
+    # Seizing emits the request's claim event, but the ETH goes to the protocol.
+    ("claimed", "priority_queue", PQ["dd"], "0x" + "c4" * 20, 0, 0, ETH, "", "2026-12-04 01:00:00", 3),
+    ("seized", "priority_queue", PQ["dd"], "", 0, 0, 0, "", "2026-12-04 01:00:00", 4),
     # Instant payouts: a redemption in ETH counts as paid out, one in stETH does not.
     ("redeemed", "instant_redemption", "", "0x" + "d1" * 20, 3 * ETH, 3 * ETH, 2990 * ETH // 1000, ETH_TOKEN, "2026-12-02 03:00:00", 1),
     ("redeemed", "instant_redemption", "", "0x" + "d2" * 20, 3 * ETH, 3 * ETH, 2990 * ETH // 1000, "0xae7ab96520de3a18e5e111b5eaab095312d7fe84", "2026-12-02 03:00:00", 2),
@@ -223,7 +235,8 @@ def insert(table, columns, rows):
     print(f"INSERT INTO {table} ({columns}) VALUES " + ", ".join(rows) + ";")
 
 
-DECODERS = ["int_rocketpool_reth_event", "int_rocketpool_network_balance", "int_etherfi_node", "int_lido_node_operator_event"]
+DECODERS = ["int_rocketpool_reth_event", "int_rocketpool_network_balance", "int_etherfi_node", "int_lido_node_operator_event",
+            "int_etherfi_liquifier_deposit"]
 GENERIC = ["fct_staking_protocol_rate_update", "fct_staking_protocol_rate_daily", "fct_staking_protocol_withdrawal_request",
            "fct_staking_protocol_withdrawal_queue_daily", "fct_staking_protocol_flow_daily", "dim_staking_protocol_address",
            "dim_lido_node_operator"]
@@ -252,8 +265,8 @@ CREATE TABLE canonical_execution_block (block_number UInt64, block_date_time Dat
     print("INSERT INTO canonical_execution_block VALUES " + ", ".join(f"({b}, '{t}', '{NETWORK}')" for b, t in BLOCKS.items()) + ";")
 
     insert("fct_lido_oracle_report",
-           "report_date_time, share_rate, post_total_pooled_ether_wei, post_total_shares, event_block_number, event_date_time, transaction_hash, log_index",
-           [f"('{t}', {r}, {p}, {s}, {b}, '{t}', '0x{'01' * 32}', {li})" for r, p, s, b, t, li in LIDO_REPORTS])
+           "report_date_time, share_rate, apr, post_total_pooled_ether_wei, post_total_shares, event_block_number, event_date_time, transaction_hash, log_index",
+           [f"('{t}', {r}, {a}, {p}, {s}, {b}, '{t}', '0x{'01' * 32}', {li})" for r, p, s, b, t, li, a in LIDO_REPORTS])
     insert("int_etherfi_exchange_rate", "share_rate, total_pooled_ether_wei, total_shares, event_block_number, event_date_time, transaction_hash, log_index",
            [f"({r}, {p}, {s}, {b}, '{t}', '0x{'02' * 32}', {li})" for r, p, s, b, t, li in ETHERFI_RATES])
     insert("int_cbeth_exchange_rate", "share_rate, event_block_number, event_date_time, transaction_hash, log_index",
@@ -318,12 +331,17 @@ def check_decoders():
         ('{NODE}', 'validator_created')]""",
           "ether.fi nodes decoded wrongly, or read from another contract")
 
+    liquified = log(26647038, 36)
+    check(f"""(SELECT groupArray((account, toString(eeth_amount_wei), from_token, is_restaked, toString(event_date_time)))
+              FROM int_etherfi_liquifier_deposit FINAL) = [
+        ('0x{liquified[8][26:66]}', '{word(liquified[8], 1)}', '0x{liquified[8][154:194]}', false, '2026-12-17 02:21:59')]""",
+          "Liquifier deposits decoded wrongly, or read from another contract")
+
 
 def check_rates():
     v1, v2 = log(19002312, 308), log(26605121, 61)
     r1, r2 = word(v1[8], 1) / word(v1[8], 3), word(v2[8], 1) / word(v2[8], 3)
     rocketpool_apr = (r2 / r1 - 1) * 31536000 / (ts("2026-12-11 06:17:23") - ts("2024-01-14 03:02:11"))
-    lido_apr = (1.2001 / 1.2 - 1) * 365
     etherfi_apr = (1.06 / 1.05 - 1) * 31536000 / (22 * 3600)
     check(f"""(SELECT groupArray((protocol, token, round(share_rate, 6), toString(total_pooled_ether_wei), round(apr, 9)))
               FROM (SELECT * FROM fct_staking_protocol_rate_update FINAL ORDER BY protocol, event_block_number, log_index)) = [
@@ -332,9 +350,9 @@ def check_rates():
         ('etherfi', 'eeth', 1.05, '{1050 * ETH}', NULL),
         ('etherfi', 'eeth', 1.06, '{1060 * ETH}', {round(etherfi_apr, 9)}),
         ('etherfi', 'eeth', 1.061, '{1061 * ETH}', NULL),
-        ('lido', 'steth', 1.2, '{1200 * ETH}', NULL),
-        ('lido', 'steth', 1.2001, '{1200100 * ETH // 1000}', {round(lido_apr, 9)}),
-        ('lido', 'steth', 1.2008, '{1200800 * ETH // 1000}', {round((1.2008 / 1.2001 - 1) * 365 / 7, 9)}),
+        ('lido', 'steth', 1.2, '{1200 * ETH}', 0.031),
+        ('lido', 'steth', 1.2001, '{1200100 * ETH // 1000}', 0.032),
+        ('lido', 'steth', 1.2008, '{1200800 * ETH // 1000}', 0.033),
         ('rocketpool', 'reth', {round(r1, 6)}, '{word(v1[8], 1)}', NULL),
         ('rocketpool', 'reth', {round(r2, 6)}, '{word(v2[8], 1)}', {round(rocketpool_apr, 9)})]""",
           "rate updates or their APR wrong")
@@ -422,7 +440,8 @@ def check_queue_daily():
 def check_flows():
     burned, minted = log(26600104, 592), log(26600760, 119)
     reth_in, reth_out = word(minted[8], 1), word(burned[8], 1)
-    check(f"""(SELECT groupArray((protocol, toString(day_start_date), deposit_count, toString(deposited_wei), withdrawal_requested_count,
+    check(f"""(SELECT groupArray((protocol, toString(day_start_date), deposit_count, toString(deposited_wei),
+                                  toString(deposited_from_lst_wei), withdrawal_requested_count,
                                   toString(withdrawal_requested_wei), withdrawal_finalized_count, toString(withdrawal_finalized_wei),
                                   withdrawal_claimed_count, toString(withdrawal_claimed_wei), toString(net_flow_wei)))
               FROM (SELECT * FROM fct_staking_protocol_flow_daily FINAL
@@ -430,13 +449,16 @@ def check_flows():
                        OR (protocol = 'etherfi' AND day_start_date <= '2026-12-02')
                        OR (protocol = 'rocketpool' AND day_start_date = '2026-12-10')
                     ORDER BY protocol, day_start_date)) = [
-        ('etherfi', '2026-12-01', 1, '{5 * ETH}', 3, '{18 * ETH}', 0, '0', 0, '0', '{5 * ETH}'),
-        ('etherfi', '2026-12-02', 0, '0', 4, '{4 * ETH}', 1, '{5 * ETH}', 2, '{6990 * ETH // 1000}', '-{6990 * ETH // 1000}'),
-        ('lido', '2026-12-01', 1, '{32 * ETH}', 2, '{3 * ETH}', 0, '0', 0, '0', '{32 * ETH}'),
-        ('lido', '2026-12-02', 0, '0', 0, '0', 1, '{ETH}', 0, '0', '0'),
-        ('lido', '2026-12-03', 0, '0', 1, '{3 * ETH}', 0, '0', 1, '{990 * ETH // 1000}', '-{990 * ETH // 1000}'),
-        ('rocketpool', '2026-12-10', 1, '{reth_in}', 0, '0', 0, '0', 1, '{reth_out}', '{reth_in - reth_out}')]""",
+        ('etherfi', '2026-12-01', 1, '{5 * ETH}', '0', 3, '{18 * ETH}', 0, '0', 0, '0', '{5 * ETH}'),
+        ('etherfi', '2026-12-02', 0, '0', '0', 4, '{4 * ETH}', 1, '{5 * ETH}', 2, '{6990 * ETH // 1000}', '-{6990 * ETH // 1000}'),
+        ('lido', '2026-12-01', 1, '{32 * ETH}', '0', 2, '{3 * ETH}', 0, '0', 0, '0', '{32 * ETH}'),
+        ('lido', '2026-12-02', 0, '0', '0', 0, '0', 1, '{ETH}', 0, '0', '0'),
+        ('lido', '2026-12-03', 0, '0', '0', 1, '{3 * ETH}', 0, '0', 1, '{990 * ETH // 1000}', '-{990 * ETH // 1000}'),
+        ('rocketpool', '2026-12-10', 1, '{reth_in}', '0', 0, '0', 0, '0', 1, '{reth_out}', '{reth_in - reth_out}')]""",
           "daily flows wrong, or instant payouts in other tokens counted")
+    check(f"""(SELECT (deposit_count, toString(deposited_from_lst_wei)) FROM fct_staking_protocol_flow_daily FINAL
+               WHERE protocol = 'etherfi' AND day_start_date = '2026-12-17') = (0, '{word(log(26647038, 36)[8], 1)}')""",
+          "stETH deposited through the Liquifier not reported on its own")
     check("""(SELECT groupArray((protocol, min_day, max_day = today()))
               FROM (SELECT protocol, toString(min(day_start_date)) AS min_day, max(day_start_date) AS max_day
                     FROM fct_staking_protocol_flow_daily FINAL GROUP BY protocol ORDER BY protocol)) = [

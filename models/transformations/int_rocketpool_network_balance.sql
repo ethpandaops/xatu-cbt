@@ -4,6 +4,8 @@ type: incremental
 interval:
   type: block
   max: 50000
+limits:
+  min: 13330000
 fill:
   allow_gap_skipping: false
 schedules:
@@ -50,11 +52,11 @@ WHERE l.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND length(l.data) = 322
     AND (
         (
-            lower(l.address) IN {{ if eq .env.NETWORK "mainnet" }}('0x138313f102ce9a0662f826fca977e3ab4d6e5539', '0x07fcabcbe4ff0d80c2b1eb42855c0131b6cba2f4'){{ else }}('') {{ end }}
+            l.address IN {{ if eq .env.NETWORK "mainnet" }}('0x138313f102ce9a0662f826fca977e3ab4d6e5539', '0x07fcabcbe4ff0d80c2b1eb42855c0131b6cba2f4'){{ else }}('') {{ end }}
             AND l.topic0 = '0x7bbbb137fdad433d6168b1c75c714c72b8abe8d07460f0c0b433063e7bf1f394'
         )
         OR (
-            lower(l.address) IN {{ if eq .env.NETWORK "mainnet" }}('0x6cc65bf618f55ce2433f9d8d827fc44117d81399', '0x1d9f14c6bfd8358b589964bad8665add248e9473'){{ else }}('') {{ end }}
+            l.address IN {{ if eq .env.NETWORK "mainnet" }}('0x6cc65bf618f55ce2433f9d8d827fc44117d81399', '0x1d9f14c6bfd8358b589964bad8665add248e9473'){{ else }}('') {{ end }}
             AND l.topic0 = '0xdd27295717c4fbd48b1840f846e18be6f0b7bd6b55608e697e53b15848cecdf9'
             AND l.topic1 IS NOT NULL
         )

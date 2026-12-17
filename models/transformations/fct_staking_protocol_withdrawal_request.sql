@@ -36,7 +36,7 @@ lido AS (
         'steth' AS token,
         r.owner AS account,
         r.steth_amount_wei AS requested_amount_wei,
-        toNullable(r.shares) AS requested_shares,
+        r.shares AS requested_shares,
         r.event_block_number AS requested_block_number,
         r.event_date_time AS requested_date_time,
         f.finalized_date_time AS finalized_date_time,
@@ -87,7 +87,7 @@ etherfi AS (
         'eeth' AS token,
         r.account AS account,
         r.eeth_amount_wei AS requested_amount_wei,
-        toNullable(r.eeth_shares) AS requested_shares,
+        r.eeth_shares AS requested_shares,
         r.event_block_number AS requested_block_number,
         r.event_date_time AS requested_date_time,
         multiIf(
@@ -123,21 +123,26 @@ SELECT
     requested_shares,
     requested_block_number,
     requested_date_time,
-    finalized_date_time,
-    claimed_date_time,
-    claimed_eth_wei,
+    effective_finalized_date_time AS finalized_date_time,
+    effective_claimed_date_time AS claimed_date_time,
+    if(removed_status = '', claimed_eth_wei, NULL) AS claimed_eth_wei,
     multiIf(
-        claimed_date_time IS NOT NULL, 'claimed',
         removed_status != '', removed_status,
-        finalized_date_time IS NOT NULL, 'finalized',
+        effective_claimed_date_time IS NOT NULL, 'claimed',
+        effective_finalized_date_time IS NOT NULL, 'finalized',
         'pending'
     ) AS status,
-    multiIf(
-        finalized_date_time IS NOT NULL AND (removed_date_time IS NULL OR finalized_date_time <= removed_date_time), finalized_date_time,
-        removed_date_time
-    ) AS closed_date_time,
+    if(effective_finalized_date_time IS NOT NULL, effective_finalized_date_time, removed_date_time) AS closed_date_time,
     transaction_hash
-FROM requests
+FROM (
+    -- A request removed before a finalization reached it was never finalized, and a removed request is never
+    -- paid out: seizing an ether.fi NFT request emits its claim event, but the ETH goes to the protocol.
+    SELECT
+        *,
+        if(removed_date_time < finalized_date_time, NULL, finalized_date_time) AS effective_finalized_date_time,
+        if(removed_status = '', claimed_date_time, NULL) AS effective_claimed_date_time
+    FROM requests
+)
 SETTINGS join_use_nulls = 1;
 
 DELETE FROM

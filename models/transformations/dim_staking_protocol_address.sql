@@ -14,7 +14,6 @@ dependencies:
 -- One branch per protocol, each listing the withdrawal credential addresses the protocol controls. An
 -- EigenPod owned by another protocol's contract appears under both protocols. is_primary picks one protocol
 -- per address, the owner's ahead of eigenlayer, so totals across protocols count each validator once.
--- The Lido withdrawal vault differs per network.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 pods AS (
@@ -31,7 +30,7 @@ etherfi_nodes AS (
 addresses AS (
     SELECT
         'lido' AS protocol,
-        {{ if eq .env.NETWORK "mainnet" }}'0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f'{{ else if eq .env.NETWORK "hoodi" }}'0x4473dcddbf77679a643bdb654dbd86d67f8d32f2'{{ else }}''{{ end }} AS address,
+        {{ if eq .env.NETWORK "mainnet" }}'0xb9d7934878b5fb9610b3fe8a5e441e8fad7e293f'{{ else }}''{{ end }} AS address,
         'withdrawal_vault' AS address_type,
         '' AS owner,
         CAST(NULL AS Nullable(UInt64)) AS created_block_number,

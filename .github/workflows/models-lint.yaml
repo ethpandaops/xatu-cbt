@@ -9,7 +9,7 @@ on:
       - 'scripts/test-staking-protocol-models.py'
       - 'models/external/canonical_beacon_block*.sql'
       - 'migrations/225_gloas_networking.up.sql'
-      - 'migrations/240_staking_protocol.up.sql'
+      - 'migrations/243_staking_protocol.up.sql'
       - 'scripts/test-finality-models.py'
       - 'migrations/*_finalized_checkpoint_agreement.up.sql'
       - '.github/workflows/models-lint.yaml'

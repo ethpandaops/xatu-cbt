@@ -8,6 +8,7 @@ tags:
 dependencies:
   - "{{transformation}}.int_lido_deposit"
   - "{{transformation}}.int_etherfi_deposit"
+  - "{{transformation}}.int_etherfi_liquifier_deposit"
   - "{{transformation}}.int_etherfi_withdrawal_event"
   - "{{transformation}}.int_rocketpool_reth_event"
   - "{{transformation}}.fct_staking_protocol_withdrawal_request"
@@ -16,7 +17,8 @@ dependencies:
 -- fct_staking_protocol_withdrawal_request, so a queue added there is counted here too. Requested and
 -- finalized amounts are in the queue's token, worth about one ETH each. Deposits and claimed amounts are
 -- ETH, and instant payouts (rETH burns, ether.fi redemptions in ETH) count as claimed. ether.fi counts
--- Liquifier deposits of stETH at their ETH value, which Lido also counted when that stETH was minted.
+-- Liquifier deposits of stETH at their ETH value, which Lido also counted when that stETH was minted, so they
+-- are also reported on their own. rETH deposits are net of Rocket Pool's deposit fee.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 flows AS (
@@ -25,6 +27,9 @@ flows AS (
     UNION ALL
     SELECT 'etherfi', 'deposit', amount_wei, event_date_time
     FROM {{ index .dep "{{transformation}}" "int_etherfi_deposit" "helpers" "from" }} FINAL
+    UNION ALL
+    SELECT 'etherfi', 'lst_deposit', eeth_amount_wei, event_date_time
+    FROM {{ index .dep "{{transformation}}" "int_etherfi_liquifier_deposit" "helpers" "from" }} FINAL
     UNION ALL
     SELECT 'etherfi', 'claimed', eth_amount_wei, event_date_time
     FROM {{ index .dep "{{transformation}}" "int_etherfi_withdrawal_event" "helpers" "from" }} FINAL
@@ -51,6 +56,7 @@ per_day AS (
         toDate(event_date_time) AS day,
         toUInt32(countIf(flow = 'deposit')) AS deposit_count,
         sumIf(amount_wei, flow = 'deposit') AS deposited_wei,
+        sumIf(amount_wei, flow = 'lst_deposit') AS deposited_from_lst_wei,
         toUInt32(countIf(flow = 'requested')) AS withdrawal_requested_count,
         sumIf(amount_wei, flow = 'requested') AS withdrawal_requested_wei,
         toUInt32(countIf(flow = 'finalized')) AS withdrawal_finalized_count,
@@ -70,6 +76,7 @@ SELECT
     d.protocol AS protocol,
     ifNull(p.deposit_count, 0) AS deposit_count,
     ifNull(p.deposited_wei, toUInt256(0)) AS deposited_wei,
+    ifNull(p.deposited_from_lst_wei, toUInt256(0)) AS deposited_from_lst_wei,
     ifNull(p.withdrawal_requested_count, 0) AS withdrawal_requested_count,
     ifNull(p.withdrawal_requested_wei, toUInt256(0)) AS withdrawal_requested_wei,
     ifNull(p.withdrawal_finalized_count, 0) AS withdrawal_finalized_count,

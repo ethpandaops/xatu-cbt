@@ -26,7 +26,7 @@ message FctStakingProtocolRateUpdate {
   google.protobuf.StringValue total_pooled_ether_wei = 16;
   // Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth)
   google.protobuf.StringValue total_shares = 17;
-  // Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update
+  // Annualised change of the rate since the protocol's previous update. 0.03 is 3%. For lido, the APR the oracle report states over its own period. NULL for the first update
   google.protobuf.DoubleValue apr = 18;
   // Execution block number the event was emitted in
   uint64 event_block_number = 19;
@@ -60,7 +60,7 @@ message ListFctStakingProtocolRateUpdateRequest {
   NullableStringFilter total_pooled_ether_wei = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by total_shares - Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth) (optional)
   NullableStringFilter total_shares = 9 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by apr - Annualised change of the rate since the protocol's previous update. 0.03 is 3%. NULL for the first update (optional)
+  // Filter by apr - Annualised change of the rate since the protocol's previous update. 0.03 is 3%. For lido, the APR the oracle report states over its own period. NULL for the first update (optional)
   google.protobuf.DoubleValue apr = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
   StringFilter transaction_hash = 11 [(google.api.field_behavior) = OPTIONAL];

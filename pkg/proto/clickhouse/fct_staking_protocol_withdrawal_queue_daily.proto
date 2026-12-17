@@ -24,11 +24,11 @@ message FctStakingProtocolWithdrawalQueueDaily {
   string token = 15;
   // Requests made on the day
   uint32 requests = 16;
-  // Token amount requested on the day, in wei
+  // stETH or eETH requested on the day, in wei
   string requested_amount_wei = 17;
   // Requests finalized on the day
   uint32 finalized = 18;
-  // Token amount of the requests finalized on the day, in wei
+  // stETH or eETH of the requests finalized on the day, in wei
   string finalized_amount_wei = 19;
   // Requests claimed on the day
   uint32 claimed = 20;
@@ -62,11 +62,11 @@ message ListFctStakingProtocolWithdrawalQueueDailyRequest {
   UInt32Filter updated_date_time = 5 [(google.api.field_behavior) = OPTIONAL];
   // Filter by requests - Requests made on the day (optional)
   UInt32Filter requests = 6 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by requested_amount_wei - Token amount requested on the day, in wei (optional)
+  // Filter by requested_amount_wei - stETH or eETH requested on the day, in wei (optional)
   StringFilter requested_amount_wei = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized - Requests finalized on the day (optional)
   UInt32Filter finalized = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by finalized_amount_wei - Token amount of the requests finalized on the day, in wei (optional)
+  // Filter by finalized_amount_wei - stETH or eETH of the requests finalized on the day, in wei (optional)
   StringFilter finalized_amount_wei = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by claimed - Requests claimed on the day (optional)
   UInt32Filter claimed = 10 [(google.api.field_behavior) = OPTIONAL];

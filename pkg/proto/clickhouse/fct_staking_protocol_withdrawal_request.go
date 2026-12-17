@@ -237,32 +237,28 @@ func BuildListFctStakingProtocolWithdrawalRequestQuery(req *ListFctStakingProtoc
 	// Add filter for column: requested_shares
 	if req.RequestedShares != nil {
 		switch filter := req.RequestedShares.Filter.(type) {
-		case *NullableStringFilter_Eq:
+		case *StringFilter_Eq:
 			qb.AddCondition("requested_shares", "=", filter.Eq)
-		case *NullableStringFilter_Ne:
+		case *StringFilter_Ne:
 			qb.AddCondition("requested_shares", "!=", filter.Ne)
-		case *NullableStringFilter_Contains:
+		case *StringFilter_Contains:
 			qb.AddLikeCondition("requested_shares", "%" + filter.Contains + "%")
-		case *NullableStringFilter_StartsWith:
+		case *StringFilter_StartsWith:
 			qb.AddLikeCondition("requested_shares", filter.StartsWith + "%")
-		case *NullableStringFilter_EndsWith:
+		case *StringFilter_EndsWith:
 			qb.AddLikeCondition("requested_shares", "%" + filter.EndsWith)
-		case *NullableStringFilter_Like:
+		case *StringFilter_Like:
 			qb.AddLikeCondition("requested_shares", filter.Like)
-		case *NullableStringFilter_NotLike:
+		case *StringFilter_NotLike:
 			qb.AddNotLikeCondition("requested_shares", filter.NotLike)
-		case *NullableStringFilter_In:
+		case *StringFilter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("requested_shares", StringSliceToInterface(filter.In.Values))
 			}
-		case *NullableStringFilter_NotIn:
+		case *StringFilter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("requested_shares", StringSliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableStringFilter_IsNull:
-			qb.AddIsNullCondition("requested_shares")
-		case *NullableStringFilter_IsNotNull:
-			qb.AddIsNotNullCondition("requested_shares")
 		default:
 			// Unsupported filter type
 		}

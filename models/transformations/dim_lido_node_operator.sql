@@ -16,7 +16,9 @@ SELECT
     argMax(name, (event_block_number, log_index)) AS name,
     min(event_date_time) AS added_date_time
 FROM {{ index .dep "{{transformation}}" "int_lido_node_operator_event" "helpers" "from" }} FINAL
-GROUP BY staking_module_id, node_operator_id;
+GROUP BY staking_module_id, node_operator_id
+-- Merge across shards before inserting, since an operator's events can sit on different shards.
+SETTINGS parallel_distributed_insert_select = 0;
 
 DELETE FROM
   `{{ .self.database }}`.`{{ .self.table }}{{ if .clickhouse.cluster }}{{ .clickhouse.local_suffix }}{{ end }}`

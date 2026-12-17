@@ -24,10 +24,10 @@ message FctStakingProtocolWithdrawalRequest {
   string token = 15;
   // Owner of the request, lowercase 0x-prefixed
   string account = 16;
-  // Token amount requested, in wei
+  // stETH or eETH requested, in wei
   string requested_amount_wei = 17;
   // Shares locked by the request, in 18-decimal units
-  google.protobuf.StringValue requested_shares = 18;
+  string requested_shares = 18;
   // Execution block number of the request
   uint64 requested_block_number = 19;
   // Wall clock time of the block of the request
@@ -66,10 +66,10 @@ message ListFctStakingProtocolWithdrawalRequestRequest {
   StringFilter token = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by account - Owner of the request, lowercase 0x-prefixed (optional)
   StringFilter account = 7 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by requested_amount_wei - Token amount requested, in wei (optional)
+  // Filter by requested_amount_wei - stETH or eETH requested, in wei (optional)
   StringFilter requested_amount_wei = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by requested_shares - Shares locked by the request, in 18-decimal units (optional)
-  NullableStringFilter requested_shares = 9 [(google.api.field_behavior) = OPTIONAL];
+  StringFilter requested_shares = 9 [(google.api.field_behavior) = OPTIONAL];
   // Filter by requested_date_time - Wall clock time of the block of the request (optional)
   UInt32Filter requested_date_time = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by finalized_date_time - When the request was finalized: the first finalization reaching its ID, or its own finalization in the priority queue. NULL until then (optional)

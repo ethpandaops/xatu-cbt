@@ -15,6 +15,7 @@ type FctStakingProtocolFlowDailyRow struct {
 	Protocol string `ch:"protocol" json:"protocol"`
 	DepositCount uint32 `ch:"deposit_count" json:"deposit_count"`
 	DepositedWei string `ch:"deposited_wei" json:"deposited_wei"`
+	DepositedFromLstWei string `ch:"deposited_from_lst_wei" json:"deposited_from_lst_wei"`
 	WithdrawalRequestedCount uint32 `ch:"withdrawal_requested_count" json:"withdrawal_requested_count"`
 	WithdrawalRequestedWei string `ch:"withdrawal_requested_wei" json:"withdrawal_requested_wei"`
 	WithdrawalFinalizedCount uint32 `ch:"withdrawal_finalized_count" json:"withdrawal_finalized_count"`
@@ -38,6 +39,7 @@ func (r *FctStakingProtocolFlowDailyRow) ToProto() *FctStakingProtocolFlowDaily 
 	p.Protocol = r.Protocol
 	p.DepositCount = r.DepositCount
 	p.DepositedWei = r.DepositedWei
+	p.DepositedFromLstWei = r.DepositedFromLstWei
 	p.WithdrawalRequestedCount = r.WithdrawalRequestedCount
 	p.WithdrawalRequestedWei = r.WithdrawalRequestedWei
 	p.WithdrawalFinalizedCount = r.WithdrawalFinalizedCount

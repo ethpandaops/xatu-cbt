@@ -72,6 +72,31 @@ CREATE TABLE int_etherfi_node ON CLUSTER '{cluster}' AS int_etherfi_node_local E
     cityHash64(node_address)
 );
 
+CREATE TABLE int_etherfi_liquifier_deposit_local ON CLUSTER '{cluster}' (
+    `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
+    `account` String COMMENT 'Address that deposited, lowercase 0x-prefixed' CODEC(ZSTD(1)),
+    `eeth_amount_wei` UInt256 COMMENT 'eETH minted for the deposit, in wei, one ETH each' CODEC(ZSTD(1)),
+    `from_token` String COMMENT 'Token deposited, lowercase 0x-prefixed, such as stETH 0xae7ab96520de3a18e5e111b5eaab095312d7fe84' CODEC(ZSTD(1)),
+    `is_restaked` Bool COMMENT 'Whether the Liquifier restaked the deposited token',
+    `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
+    `event_date_time` DateTime COMMENT 'Wall clock time of the block the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
+    `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
+    `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
+) ENGINE = ReplicatedReplacingMergeTree(
+    '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
+    '{replica}',
+    `updated_date_time`
+) PARTITION BY toStartOfYear(event_date_time)
+ORDER BY (event_block_number, log_index)
+COMMENT 'Staking tokens deposited into ether.fi through its Liquifier for eETH, from Liquified events';
+
+CREATE TABLE int_etherfi_liquifier_deposit ON CLUSTER '{cluster}' AS int_etherfi_liquifier_deposit_local ENGINE = Distributed(
+    '{cluster}',
+    currentDatabase(),
+    int_etherfi_liquifier_deposit_local,
+    cityHash64(event_block_number, log_index)
+);
+
 CREATE TABLE fct_staking_protocol_rate_update_local ON CLUSTER '{cluster}' (
     `updated_date_time` DateTime COMMENT 'Timestamp when the record was last updated' CODEC(DoubleDelta, ZSTD(1)),
     `event_date_time` DateTime COMMENT 'Wall clock time of the block the rate was updated in' CODEC(DoubleDelta, ZSTD(1)),
@@ -80,7 +105,7 @@ CREATE TABLE fct_staking_protocol_rate_update_local ON CLUSTER '{cluster}' (
     `share_rate` Float64 COMMENT 'ETH per share for the rebasing tokens, which equals ETH per wrapped token (wstETH for steth, weETH for eeth), and ETH per token for cbeth and reth' CODEC(ZSTD(1)),
     `total_pooled_ether_wei` Nullable(UInt256) COMMENT 'ETH backing the token after the update, in wei. NULL when the protocol publishes only the rate (cbeth)' CODEC(ZSTD(1)),
     `total_shares` Nullable(UInt256) COMMENT 'Shares (steth, eeth) or tokens (reth) outstanding after the update, in 18-decimal units. NULL when the protocol publishes only the rate (cbeth)' CODEC(ZSTD(1)),
-    `apr` Nullable(Float64) COMMENT 'Annualised change of the rate since the protocol''s previous update. 0.03 is 3%. NULL for the first update' CODEC(ZSTD(1)),
+    `apr` Nullable(Float64) COMMENT 'Annualised change of the rate since the protocol''s previous update. 0.03 is 3%. For lido, the APR the oracle report states over its own period. NULL for the first update' CODEC(ZSTD(1)),
     `event_block_number` UInt64 COMMENT 'Execution block number the event was emitted in' CODEC(DoubleDelta, ZSTD(1)),
     `transaction_hash` FixedString(66) COMMENT 'Execution transaction hash that emitted the event' CODEC(ZSTD(1)),
     `log_index` UInt32 COMMENT 'Log index of the event within the block' CODEC(DoubleDelta, ZSTD(1))
@@ -132,8 +157,8 @@ CREATE TABLE fct_staking_protocol_withdrawal_request_local ON CLUSTER '{cluster}
     `request_id` String COMMENT 'Request ID within the queue: a number for Lido and the ether.fi NFT queue, a 0x hash for the ether.fi priority queue' CODEC(ZSTD(1)),
     `token` LowCardinality(String) COMMENT 'Token the request is in: steth or eeth',
     `account` String COMMENT 'Owner of the request, lowercase 0x-prefixed' CODEC(ZSTD(1)),
-    `requested_amount_wei` UInt256 COMMENT 'Token amount requested, in wei' CODEC(ZSTD(1)),
-    `requested_shares` Nullable(UInt256) COMMENT 'Shares locked by the request, in 18-decimal units' CODEC(ZSTD(1)),
+    `requested_amount_wei` UInt256 COMMENT 'stETH or eETH requested, in wei' CODEC(ZSTD(1)),
+    `requested_shares` UInt256 COMMENT 'Shares locked by the request, in 18-decimal units' CODEC(ZSTD(1)),
     `requested_block_number` UInt64 COMMENT 'Execution block number of the request' CODEC(DoubleDelta, ZSTD(1)),
     `requested_date_time` DateTime COMMENT 'Wall clock time of the block of the request' CODEC(DoubleDelta, ZSTD(1)),
     `finalized_date_time` Nullable(DateTime) COMMENT 'When the request was finalized: the first finalization reaching its ID, or its own finalization in the priority queue. NULL until then' CODEC(ZSTD(1)),
@@ -164,9 +189,9 @@ CREATE TABLE fct_staking_protocol_withdrawal_queue_daily_local ON CLUSTER '{clus
     `queue` LowCardinality(String) COMMENT 'Withdrawal queue: withdrawal_queue (Lido), withdraw_request_nft or priority_queue (ether.fi)',
     `token` LowCardinality(String) COMMENT 'Token the queue holds: steth or eeth',
     `requests` UInt32 COMMENT 'Requests made on the day' CODEC(ZSTD(1)),
-    `requested_amount_wei` UInt256 COMMENT 'Token amount requested on the day, in wei' CODEC(ZSTD(1)),
+    `requested_amount_wei` UInt256 COMMENT 'stETH or eETH requested on the day, in wei' CODEC(ZSTD(1)),
     `finalized` UInt32 COMMENT 'Requests finalized on the day' CODEC(ZSTD(1)),
-    `finalized_amount_wei` UInt256 COMMENT 'Token amount of the requests finalized on the day, in wei' CODEC(ZSTD(1)),
+    `finalized_amount_wei` UInt256 COMMENT 'stETH or eETH of the requests finalized on the day, in wei' CODEC(ZSTD(1)),
     `claimed` UInt32 COMMENT 'Requests claimed on the day' CODEC(ZSTD(1)),
     `claimed_eth_wei` UInt256 COMMENT 'ETH paid at claims on the day, in wei' CODEC(ZSTD(1)),
     `open_requests` UInt32 COMMENT 'Requests waiting for finalization at the end of the day' CODEC(ZSTD(1)),
@@ -193,14 +218,15 @@ CREATE TABLE fct_staking_protocol_flow_daily_local ON CLUSTER '{cluster}' (
     `day_start_date` Date COMMENT 'Start of the day (UTC)' CODEC(DoubleDelta, ZSTD(1)),
     `protocol` LowCardinality(String) COMMENT 'Staking protocol: lido, etherfi or rocketpool. cbETH has no on-chain deposits or withdrawals',
     `deposit_count` UInt32 COMMENT 'Deposits on the day' CODEC(ZSTD(1)),
-    `deposited_wei` UInt256 COMMENT 'ETH deposited on the day, in wei. ether.fi counts stETH deposited through its Liquifier at its ETH value, which Lido already counted when the stETH was minted, so a sum across protocols counts that ETH twice' CODEC(ZSTD(1)),
+    `deposited_wei` UInt256 COMMENT 'ETH deposited on the day, in wei, including other staking tokens deposited at their ETH value (deposited_from_lst_wei). rETH deposits are net of Rocket Pool''s deposit fee. Subtract deposited_from_lst_wei before summing across protocols, since the protocol that minted the token already counted that ETH' CODEC(ZSTD(1)),
+    `deposited_from_lst_wei` UInt256 COMMENT 'Part of deposited_wei that arrived as another staking token, such as stETH deposited through the ether.fi Liquifier, in wei of ETH value. 0 for protocols that only take ETH' CODEC(ZSTD(1)),
     `withdrawal_requested_count` UInt32 COMMENT 'Queued withdrawal requests made on the day. Always 0 for rocketpool, which has no queue' CODEC(ZSTD(1)),
-    `withdrawal_requested_wei` UInt256 COMMENT 'Token amount requested for withdrawal on the day, in wei' CODEC(ZSTD(1)),
+    `withdrawal_requested_wei` UInt256 COMMENT 'stETH or eETH requested for withdrawal on the day, in wei, worth about one ETH each. Always 0 for rocketpool, which has no queue' CODEC(ZSTD(1)),
     `withdrawal_finalized_count` UInt32 COMMENT 'Queued withdrawal requests finalized on the day. Always 0 for rocketpool, which has no queue' CODEC(ZSTD(1)),
-    `withdrawal_finalized_wei` UInt256 COMMENT 'Token amount of the requests finalized on the day, in wei' CODEC(ZSTD(1)),
+    `withdrawal_finalized_wei` UInt256 COMMENT 'stETH or eETH of the requests finalized on the day, in wei' CODEC(ZSTD(1)),
     `withdrawal_claimed_count` UInt32 COMMENT 'Claims and instant payouts on the day' CODEC(ZSTD(1)),
     `withdrawal_claimed_wei` UInt256 COMMENT 'ETH paid out on the day by claims and instant payouts (rETH burns, ether.fi redemptions in ETH), in wei' CODEC(ZSTD(1)),
-    `net_flow_wei` Int256 COMMENT 'ETH deposited minus ETH paid out on the day, in wei. Carries the deposited_wei caveat for ether.fi Liquifier deposits' CODEC(ZSTD(1))
+    `net_flow_wei` Int256 COMMENT 'ETH deposited minus ETH paid out on the day, in wei. Subtract deposited_from_lst_wei before summing across protocols' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',
     '{replica}',

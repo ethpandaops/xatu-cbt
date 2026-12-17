@@ -4,6 +4,8 @@ type: incremental
 interval:
   type: block
   max: 50000
+limits:
+  min: 11480000
 fill:
   allow_gap_skipping: false
 schedules:
@@ -33,7 +35,7 @@ SELECT
     log_index
 FROM (
     SELECT
-        if(lower(l.address) = {{ if eq .env.NETWORK "mainnet" }}'0x55032650b14df07b85bf18a3a3ec8e0af2e028d5'{{ else }}''{{ end }}, 1, 2) AS staking_module_id,
+        if(l.address = {{ if eq .env.NETWORK "mainnet" }}'0x55032650b14df07b85bf18a3a3ec8e0af2e028d5'{{ else }}''{{ end }}, 1, 2) AS staking_module_id,
         if(l.topic0 = '0xc52ec0ad7872dae440d886040390c13677df7bf3cca136d8d81e5e5e7dd62ff1', 'added', 'name_set') AS event_name,
         assumeNotNull(l.data) AS d,
         toUInt64(reinterpretAsUInt256(reverse(unhex(
@@ -54,7 +56,7 @@ FROM (
     ) AS b ON l.block_number = b.block_number
     WHERE l.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND l.meta_network_name = '{{ .env.NETWORK }}'
-        AND lower(l.address) IN {{ if eq .env.NETWORK "mainnet" }}('0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', '0xae7b191a31f627b4eb1d4dac64eab9976995b433'){{ else }}(''){{ end }}
+        AND l.address IN {{ if eq .env.NETWORK "mainnet" }}('0x55032650b14df07b85bf18a3a3ec8e0af2e028d5', '0xae7b191a31f627b4eb1d4dac64eab9976995b433'){{ else }}(''){{ end }}
         AND (
             (l.topic0 = '0xc52ec0ad7872dae440d886040390c13677df7bf3cca136d8d81e5e5e7dd62ff1' AND length(l.data) >= 322)
             OR (l.topic0 = '0xcb16868f4831cc58a28d413f658752a2958bd1f50e94ed6391716b936c48093b' AND l.topic1 IS NOT NULL AND length(l.data) >= 130)
