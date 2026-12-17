@@ -733,7 +733,9 @@ func (e *CBTEngine) modelReadyTime(model string, incrementalTimes, readyAt map[s
 		return readyAt[model]
 	}
 
-	return incrementalTimes[model]
+	// admin_cbt_incremental records whole seconds, so a scheduled run starting
+	// later in the same second may still precede the write it is compared with.
+	return incrementalTimes[model].Add(time.Second)
 }
 
 // getModelTimes returns, per model, the latest value of timeColumn recorded in
