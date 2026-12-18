@@ -24,6 +24,7 @@ on:
       - 'models/scripts/**'
       - 'scripts/test-model-cleanups.py'
       - 'scripts/test-attribution-loads.py'
+      - 'scripts/test-stakalytics-loads.py'
       - 'migrations/*_validator_attribution.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
@@ -97,6 +98,12 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/attribution.sql"
+      - name: Test that the loader keeps the load before the latest until the next load
+        run: |
+          docker run -d --name clickhouse -p 8123:8123 -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
+          timeout 60 sh -c 'until curl -sf http://localhost:8123/ping; do sleep 1; done'
+          CLICKHOUSE_URL=http://localhost:8123 python3 scripts/test-stakalytics-loads.py
 
   finality:
     name: finality model fixtures

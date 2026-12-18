@@ -15,7 +15,9 @@ SELF_TABLE picks what is loaded:
   Operators carried back to earlier intervals are marked inferred. A dataset older than the one loaded is
   skipped, one far smaller than it is refused, and everything is written in one request. Each row carries the
   number of rows in its load, so readers can tell a load every shard has fully received, and the size check compares
-  with the latest complete load. A file that repeats a validator_index and from_epoch is refused.
+  with the latest complete load. A file that repeats a validator_index and from_epoch is refused. The complete load
+  before this one stays until the next load: a reader such as dim_validator_attribution picks its load when it starts
+  and reads it in later subqueries, which would find nothing if that load were deleted as soon as a newer one landed.
 - dim_stakalytics_entity: entities.csv, with the owner of each operator organisation from validators.csv.gz.
 
 Only STAKALYTICS_NETWORK (mainnet) has data; other networks load nothing. STAKALYTICS_URL may be a file:// URL,
@@ -125,16 +127,16 @@ def target(table):
     return f"`{os.environ['SELF_DATABASE']}`.`{table}`"
 
 
-def cleanup(table, task_start):
+def cleanup(table, before):
     cluster = os.environ.get("CLICKHOUSE_CLUSTER", "")
     local = f"`{os.environ['SELF_DATABASE']}`.`{table}{os.environ.get('CLICKHOUSE_LOCAL_SUFFIX', '') if cluster else ''}`"
     if cluster:
         clickhouse(
-            f"DELETE FROM {local} ON CLUSTER '{cluster}' WHERE updated_date_time < fromUnixTimestamp({task_start}) "
+            f"DELETE FROM {local} ON CLUSTER '{cluster}' WHERE updated_date_time < fromUnixTimestamp({before}) "
             "SETTINGS lightweight_deletes_sync = 0"
         )
     else:
-        clickhouse(f"DELETE FROM {local} WHERE updated_date_time < fromUnixTimestamp({task_start})")
+        clickhouse(f"DELETE FROM {local} WHERE updated_date_time < fromUnixTimestamp({before})")
 
 
 def box_operators(validators):
@@ -154,8 +156,8 @@ def box_operators(validators):
 
 
 def load_attribution(dataset, table, task_start):
-    loaded, previous = clickhouse(
-        f"""SELECT max(snapshot_epoch), toUInt64(ifNull(argMax(rows, updated_date_time), 0))
+    loaded, previous, previous_load = clickhouse(
+        f"""SELECT max(snapshot_epoch), toUInt64(ifNull(argMax(rows, updated_date_time), 0)), toUnixTimestamp(max(updated_date_time))
         FROM (
             SELECT updated_date_time, count() AS rows, any(load_rows) AS expected, any(snapshot_epoch) AS snapshot_epoch
             FROM {target(table)}
@@ -238,7 +240,7 @@ def load_attribution(dataset, table, task_start):
             ),
         },
     )
-    cleanup(table, task_start)
+    cleanup(table, int(previous_load) or task_start)
     rows = clickhouse(
         f"SELECT count(), countIf(operator_organisation != '') FROM {target(table)} "
         f"WHERE updated_date_time = fromUnixTimestamp({task_start}) FORMAT TSV"
