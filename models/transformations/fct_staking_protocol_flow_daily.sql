@@ -66,9 +66,10 @@ per_day AS (
     FROM flows
     GROUP BY protocol, day
 ),
+-- A protocol's days end at its latest flow, so they stop where its sources do.
 days AS (
-    SELECT protocol, toDate(arrayJoin(range(toUInt32(first_day), toUInt32(today()) + 1))) AS day
-    FROM (SELECT protocol, min(day) AS first_day FROM per_day GROUP BY protocol)
+    SELECT protocol, toDate(arrayJoin(range(toUInt32(first_day), toUInt32(last_day) + 1))) AS day
+    FROM (SELECT protocol, min(day) AS first_day, max(day) AS last_day FROM per_day GROUP BY protocol)
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,

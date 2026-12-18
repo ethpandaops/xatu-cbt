@@ -8,8 +8,9 @@ tags:
 dependencies:
   - "{{transformation}}.fct_staking_protocol_withdrawal_request"
 ---
--- Each queue has a row for every day from its first request to today. A request is open from the moment it
--- is made until it is finalized, or until it is cancelled, invalidated or seized first.
+-- Each queue has a row for every day from its first request to the day of its protocol's latest event, so its
+-- rows stop where the protocol's source does even when the queue itself is quiet. A request is open from the
+-- moment it is made until it is finalized, or until it is cancelled, invalidated or seized first.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 requests AS (
@@ -17,9 +18,23 @@ requests AS (
            claimed_date_time, claimed_eth_wei, closed_date_time
     FROM {{ index .dep "{{transformation}}" "fct_staking_protocol_withdrawal_request" "helpers" "from" }} FINAL
 ),
+last_days AS (
+    SELECT
+        protocol,
+        toDate(max(greatest(
+            requested_date_time,
+            ifNull(finalized_date_time, requested_date_time),
+            ifNull(claimed_date_time, requested_date_time),
+            ifNull(closed_date_time, requested_date_time)
+        ))) AS last_day
+    FROM requests
+    GROUP BY protocol
+),
 days AS (
-    SELECT protocol, queue, token, toDate(arrayJoin(range(toUInt32(toDate(first_request)), toUInt32(today()) + 1))) AS day
-    FROM (SELECT protocol, queue, token, min(requested_date_time) AS first_request FROM requests GROUP BY protocol, queue, token)
+    SELECT q.protocol AS protocol, q.queue AS queue, q.token AS token,
+           toDate(arrayJoin(range(toUInt32(toDate(q.first_request)), toUInt32(l.last_day) + 1))) AS day
+    FROM (SELECT protocol, queue, token, min(requested_date_time) AS first_request FROM requests GROUP BY protocol, queue, token) AS q
+    GLOBAL INNER JOIN last_days AS l ON l.protocol = q.protocol
 ),
 made AS (
     SELECT protocol, queue, token, toDate(requested_date_time) AS day,
@@ -45,12 +60,14 @@ open AS (
            min(requested_date_time) AS oldest_open_request_date_time
     FROM (
         SELECT
-            protocol, queue, token, requested_amount_wei, requested_date_time,
+            r.protocol AS protocol, r.queue AS queue, r.token AS token,
+            r.requested_amount_wei AS requested_amount_wei, r.requested_date_time AS requested_date_time,
             toDate(arrayJoin(range(
-                toUInt32(toDate(requested_date_time)),
-                if(closed_date_time IS NULL, toUInt32(today()) + 1, toUInt32(toDate(assumeNotNull(closed_date_time))))
+                toUInt32(toDate(r.requested_date_time)),
+                if(r.closed_date_time IS NULL, toUInt32(l.last_day) + 1, toUInt32(toDate(assumeNotNull(r.closed_date_time))))
             ))) AS day
-        FROM requests
+        FROM requests AS r
+        GLOBAL INNER JOIN last_days AS l ON l.protocol = r.protocol
     )
     GROUP BY protocol, queue, token, day
 )

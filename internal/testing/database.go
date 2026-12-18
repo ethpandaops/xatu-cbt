@@ -1147,6 +1147,28 @@ func (m *DatabaseManager) loadParquetFile(ctx context.Context, database, tableNa
 	return nil
 }
 
+// LoadSnapshots loads parquet snapshots of transformation tables into a CBT
+// test database, keyed by table name.
+func (m *DatabaseManager) LoadSnapshots(ctx context.Context, database string, dataFiles map[string]string) error {
+	for tableName, filePath := range dataFiles {
+		insertSQL := fmt.Sprintf( //nolint:gosec // G201: Safe SQL with controlled identifiers and file path
+			"INSERT INTO `%s`.`%s` SELECT * FROM file('%s', Parquet)",
+			database, tableName, filePath,
+		)
+
+		queryCtx, cancel := context.WithTimeout(ctx, m.config.QueryTimeout)
+		_, err := m.cbtConn.ExecContext(queryCtx, insertSQL)
+
+		cancel()
+
+		if err != nil {
+			return fmt.Errorf("loading snapshot of %s: %w", tableName, err)
+		}
+	}
+
+	return nil
+}
+
 // generateDatabaseName creates a unique database name for a test
 func (m *DatabaseManager) generateDatabaseName(network, spec string) string {
 	timestamp := strconv.FormatInt(time.Now().Unix(), 10)

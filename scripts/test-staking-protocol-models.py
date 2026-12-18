@@ -107,6 +107,7 @@ LIDO_REPORTS = [
     (1.2, 1200 * ETH, 1000 * ETH, 26500000, "2026-12-01 12:00:00", 1, 0.031),
     (1.2001, 1200100 * ETH // 1000, 1000 * ETH, 26507000, "2026-12-02 12:00:00", 1, 0.032),
     (1.2008, 1200800 * ETH // 1000, 1000 * ETH, 26550000, "2026-12-09 12:00:00", 1, 0.033),
+    (1.2015, 1201500 * ETH // 1000, 1000 * ETH, 26650000, "2026-12-17 12:00:00", 1, 0.034),
 ]
 ETHERFI_RATES = [
     (1.05, 1050 * ETH, 1000 * ETH, 26520000, "2026-12-05 01:00:00", 1),
@@ -353,6 +354,7 @@ def check_rates():
         ('lido', 'steth', 1.2, '{1200 * ETH}', 0.031),
         ('lido', 'steth', 1.2001, '{1200100 * ETH // 1000}', 0.032),
         ('lido', 'steth', 1.2008, '{1200800 * ETH // 1000}', 0.033),
+        ('lido', 'steth', 1.2015, '{1201500 * ETH // 1000}', 0.034),
         ('rocketpool', 'reth', {round(r1, 6)}, '{word(v1[8], 1)}', NULL),
         ('rocketpool', 'reth', {round(r2, 6)}, '{word(v2[8], 1)}', {round(rocketpool_apr, 9)})]""",
           "rate updates or their APR wrong")
@@ -382,14 +384,11 @@ def check_rates():
                     ORDER BY protocol, day_start_date)) = [
         ('cbeth', '2026-12-02', 1.1), ('cbeth', '2026-12-03', 1.11), ('etherfi', '2026-12-05', 1.061)]""",
           "daily rate takes the wrong update around midnight or within a day")
-    check("""(SELECT groupArray((protocol, max_day = today(), toInt64(days)))
+    check("""(SELECT groupArray((protocol, toString(max_day), toInt64(days)))
               FROM (SELECT protocol, max(day_start_date) AS max_day, count() AS days
                     FROM fct_staking_protocol_rate_daily FINAL GROUP BY protocol ORDER BY protocol)) = [
-        ('cbeth', true, dateDiff('day', toDate('2026-12-02'), today()) + 1),
-        ('etherfi', true, dateDiff('day', toDate('2026-12-05'), today()) + 1),
-        ('lido', true, dateDiff('day', toDate('2026-12-01'), today()) + 1),
-        ('rocketpool', true, dateDiff('day', toDate('2024-01-14'), today()) + 1)]""",
-          "daily rates do not run from the first update to today")
+        ('cbeth', '2026-12-17', 16), ('etherfi', '2026-12-17', 13), ('lido', '2026-12-17', 17), ('rocketpool', '2026-12-17', 1069)]""",
+          "daily rates do not run from the first update to the latest update of any protocol")
 
 
 def check_requests():
@@ -422,8 +421,7 @@ def check_queue_daily():
         ('2026-12-03', 1, '{3 * ETH}', 0, '0', 1, '{990 * ETH // 1000}', 2, '{5 * ETH}', '2026-12-01 11:00:00', NULL),
         ('2026-12-04', 0, '0', 1, '{2 * ETH}', 0, '0', 1, '{3 * ETH}', '2026-12-03 09:00:00', {3 * day + 3600}),
         ('2026-12-05', 1, '{4 * ETH}', 0, '0', 1, '{2 * ETH}', 2, '{7 * ETH}', '2026-12-03 09:00:00', NULL),
-        ('2026-12-06', 0, '0', 1, '{3 * ETH}', 0, '0', 1, '{4 * ETH}', '2026-12-05 09:00:00', {3 * day - 3600}),
-        ('2026-12-07', 0, '0', 0, '0', 0, '0', 1, '{4 * ETH}', '2026-12-05 09:00:00', NULL)]""",
+        ('2026-12-06', 0, '0', 1, '{3 * ETH}', 0, '0', 1, '{4 * ETH}', '2026-12-05 09:00:00', {3 * day - 3600})]""",
           "daily queue counts or open requests wrong")
     check("""(SELECT groupArray((queue, toString(day_start_date), open_requests))
               FROM (SELECT * FROM fct_staking_protocol_withdrawal_queue_daily FINAL
@@ -432,9 +430,14 @@ def check_queue_daily():
         ('priority_queue', '2026-12-02', 3), ('priority_queue', '2026-12-03', 0), ('priority_queue', '2026-12-04', 0),
         ('withdraw_request_nft', '2026-12-02', 2), ('withdraw_request_nft', '2026-12-03', 1), ('withdraw_request_nft', '2026-12-04', 0)]""",
           "requests closed by cancellation, invalidation or finalization still counted open")
-    check("""(SELECT max(day_start_date) = today() AND argMax(open_requests, day_start_date) = 1
-              FROM fct_staking_protocol_withdrawal_queue_daily FINAL WHERE protocol = 'lido')""",
-          "open withdrawal requests stop before today")
+    # Lido's last event is the finalization on 6 Dec and ether.fi's the claim on 5 Dec, which the quiet priority
+    # queue runs to as well.
+    check("""(SELECT groupArray((protocol, queue, toString(max_day)))
+              FROM (SELECT protocol, queue, max(day_start_date) AS max_day
+                    FROM fct_staking_protocol_withdrawal_queue_daily FINAL GROUP BY protocol, queue ORDER BY protocol, queue)) = [
+        ('etherfi', 'priority_queue', '2026-12-05'), ('etherfi', 'withdraw_request_nft', '2026-12-05'),
+        ('lido', 'withdrawal_queue', '2026-12-06')]""",
+          "queue days do not end at the latest event of their protocol")
 
 
 def check_flows():
@@ -459,11 +462,11 @@ def check_flows():
     check(f"""(SELECT (deposit_count, toString(deposited_from_lst_wei)) FROM fct_staking_protocol_flow_daily FINAL
                WHERE protocol = 'etherfi' AND day_start_date = '2026-12-17') = (0, '{word(log(26647038, 36)[8], 1)}')""",
           "stETH deposited through the Liquifier not reported on its own")
-    check("""(SELECT groupArray((protocol, min_day, max_day = today()))
-              FROM (SELECT protocol, toString(min(day_start_date)) AS min_day, max(day_start_date) AS max_day
+    check("""(SELECT groupArray((protocol, min_day, max_day))
+              FROM (SELECT protocol, toString(min(day_start_date)) AS min_day, toString(max(day_start_date)) AS max_day
                     FROM fct_staking_protocol_flow_daily FINAL GROUP BY protocol ORDER BY protocol)) = [
-        ('etherfi', '2026-12-01', true), ('lido', '2026-12-01', true), ('rocketpool', '2026-12-10', true)]""",
-          "daily flows do not run from the first flow to today")
+        ('etherfi', '2026-12-01', '2026-12-17'), ('lido', '2026-12-01', '2026-12-06'), ('rocketpool', '2026-12-10', '2026-12-10')]""",
+          "daily flows do not run from the first flow to the latest")
 
 
 def check_addresses():

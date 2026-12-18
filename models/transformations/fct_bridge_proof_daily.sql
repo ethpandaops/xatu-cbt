@@ -17,11 +17,15 @@ dependencies:
 -- back every committed batch above the number it leaves, so a batch resolves
 -- against its proposer when a revert to a lower number comes before its
 -- verification. Games with an unknown status count as neither. An event
--- belongs to the UTC day it happened on. Assertions whose rollup was replaced (status superseded) carry
--- no resolution time and are left out of open_count.
+-- belongs to the UTC day it happened on. A kind's days end at the last day its
+-- source has reached, so open claims never carry past the data.
+-- Assertions whose rollup was replaced (status superseded) carry no resolution
+-- time and are left out of open_count.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
-toDate(fromUnixTimestamp({{ .task.start }})) AS today,
+(SELECT toDate(max(created_date_time)) FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }}) AS last_game_day,
+(SELECT toDate(max(block_date_time)) FROM {{ index .dep "{{transformation}}" "fct_arbitrum_assertion" "helpers" "from" }}) AS last_assertion_day,
+(SELECT toDate(max(block_date_time)) FROM {{ index .dep "{{transformation}}" "int_lighter_batch" "helpers" "from" }}) AS last_batch_day,
 commits AS (
     SELECT chain, `rollup`, block_number, log_index, block_date_time, batch_number
     FROM {{ index .dep "{{transformation}}" "int_lighter_batch" "helpers" "from" }} FINAL
@@ -70,7 +74,8 @@ claims AS (
         move_count > 0 AS contested,
         resolved_date_time,
         if(status IN ('defender_wins', 'challenger_wins'), status = 'defender_wins', NULL) AS resolved_for,
-        true AS tracked
+        true AS tracked,
+        last_game_day AS last_day
     FROM {{ index .dep "{{transformation}}" "fct_op_dispute_game" "helpers" "from" }} FINAL
     UNION ALL
     SELECT
@@ -81,10 +86,11 @@ claims AS (
         sibling_count > 0,
         coalesce(confirmed_date_time, rejected_date_time),
         multiIf(confirmed_date_time IS NOT NULL, true, rejected_date_time IS NOT NULL, false, NULL),
-        status != 'superseded'
+        status != 'superseded',
+        last_assertion_day
     FROM {{ index .dep "{{transformation}}" "fct_arbitrum_assertion" "helpers" "from" }} FINAL
     UNION ALL
-    SELECT chain, 'lighter_batch', CAST([] AS Array(LowCardinality(String))), created_date_time, false, resolved_date_time, resolved_for, true
+    SELECT chain, 'lighter_batch', CAST([] AS Array(LowCardinality(String))), created_date_time, false, resolved_date_time, resolved_for, true, last_batch_day
     FROM batches
 ),
 gaps AS (
@@ -108,7 +114,7 @@ rows AS (
     SELECT chain, kind, shared_with, toDate(assumeNotNull(resolved_date_time)),
         0, 0, 0, toUInt32(assumeNotNull(resolved_for)), toUInt32(NOT assumeNotNull(resolved_for))
     FROM claims
-    WHERE resolved_date_time IS NOT NULL AND resolved_for IS NOT NULL
+    WHERE resolved_date_time IS NOT NULL AND resolved_for IS NOT NULL AND toDate(assumeNotNull(resolved_date_time)) <= last_day
     UNION ALL
     SELECT chain, kind, shared_with, day, 0, 0, 1, 0, 0
     FROM claims
@@ -117,10 +123,10 @@ rows AS (
         range(toUInt32(greatest(0, dateDiff(
             'day',
             toDate(created_date_time),
-            toDate(ifNull(resolved_date_time, toDateTime(today + 2)) - 86400)
+            toDate(ifNull(resolved_date_time, toDateTime(last_day + 2)) - 86400)
         ) + 1)))
     ) AS day
-    WHERE tracked AND day <= today
+    WHERE tracked AND day <= last_day
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,

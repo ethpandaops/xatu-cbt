@@ -9,7 +9,7 @@ import "google/api/field_behavior.proto";
 import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// Staking protocol withdrawal queues per day, from each queue's first request to today: requests, finalizations and claims, and what was waiting for finalization at the end of the day
+// Staking protocol withdrawal queues per day, from each queue's first request to the day of its protocol's latest event: requests, finalizations and claims, and what was waiting for finalization at the end of the day
 
 message FctStakingProtocolWithdrawalQueueDaily {
   // Timestamp when the record was last updated

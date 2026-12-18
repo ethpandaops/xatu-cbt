@@ -22,6 +22,11 @@ WITH
     toDate(fromUnixTimestamp({{ .bounds.end }})) - 1 AS d,
     toUInt256('1000000000000000000') AS floor_wei,
     (
+        SELECT (min(block_number), max(block_number))
+        FROM `{{ .self.database }}`.`int_execution_block_by_date`
+        WHERE toDate(block_date_time) = d
+    ) AS day_blocks,
+    (
         SELECT count() > 0
         FROM (
             SELECT 1
@@ -43,6 +48,7 @@ SELECT
         greatest(wei_before, wei_after) >= toUInt256('10000000000000000000'), 10,
         1
     ) AS eth_tier,
+    first_signed,
     toUInt32(count()) AS address_count,
     sum(if(wei_before >= floor_wei, wei_before, toUInt256(0))) AS balance_before,
     sum(if(wei_after >= floor_wei, wei_after, toUInt256(0))) AS balance_after
@@ -52,10 +58,15 @@ FROM (
         maxIf(balance, day_start_date = d - 1) AS wei_before,
         maxIf(balance, day_start_date = d) AS wei_after,
         anyIf(key_exposure, day_start_date = d - 1) AS exposure_before,
-        anyIf(key_exposure, day_start_date = d) AS exposure_after
+        anyIf(key_exposure, day_start_date = d) AS exposure_after,
+        address GLOBAL IN (
+            SELECT address
+            FROM `{{ .self.database }}`.`int_address_first_signed`
+            WHERE block_number BETWEEN day_blocks.1 AND day_blocks.2
+        ) AS first_signed
     FROM {{ index .dep "{{transformation}}" "fct_address_eth_balance_daily" "helpers" "from" }} FINAL
     WHERE day_start_date IN (d - 1, d) AND has_day_before
     GROUP BY address
 )
 WHERE wei_before >= floor_wei OR wei_after >= floor_wei
-GROUP BY from_key_exposure, to_key_exposure, eth_tier
+GROUP BY from_key_exposure, to_key_exposure, eth_tier, first_signed

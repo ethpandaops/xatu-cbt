@@ -17,6 +17,7 @@ dependencies:
 -- method behind most of them. A label without a Stakalytics entity shows, for an operator organisation, the
 -- Stakalytics name of its validators' most common operator without a Lido programme suffix such as " - PTO", and for
 -- an organisation, its retired MigaLabs name where that is more than the label in other case or with underscores.
+-- A short curated list names the labels none of these spell out, including ebunker, whose Stakalytics name is its id.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     current AS (
@@ -83,6 +84,13 @@ SELECT
     l.role AS role,
     l.label AS label,
     multiIf(
+        e.name != '' AND e.name != l.label, e.name,
+        (transform(
+            l.label,
+            ['abyss-finance', 'bitgo', 'ebunker', 'legend', 'lighthouseteam', 'luno', 'nimbus-rc', 'nimbusteam', 'piz-42', 'tekuteam', 'token-pocket'],
+            ['Abyss Finance', 'BitGo', 'Ebunker', 'Legend', 'Lighthouse team', 'Luno', 'Nimbus RC', 'Nimbus team', 'piz 42', 'Teku team', 'TokenPocket'],
+            ''
+        ) AS curated_name) != '', curated_name,
         e.name != '', e.name,
         l.role = 'operator_organisation' AND oe.name != '', replaceRegexpOne(oe.name, ' - [^-]+$', ''),
         l.role = 'organisation' AND a.name != '' AND lower(replaceAll(a.name, '_', '-')) != l.label, a.name,

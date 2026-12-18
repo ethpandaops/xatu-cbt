@@ -39,3 +39,9 @@ assertions:
       assertions:
         - {type: equals, column: bad_gaps, value: 0}
         - {type: equals, column: missing_latest, value: 0}
+    # The fixture's last game is created on 16 Dec, so open games stop there
+    # instead of running to today.
+    - name: Open claims stop at the last day the fixture reaches
+      sql: SELECT max(day_start_date) = '2026-12-16' AS ok FROM fct_bridge_proof_daily FINAL
+      assertions:
+        - {type: equals, column: ok, value: 1}
