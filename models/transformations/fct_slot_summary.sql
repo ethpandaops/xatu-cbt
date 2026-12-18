@@ -16,8 +16,12 @@ dependencies:
   - "{{transformation}}.fct_block"
   - "{{transformation}}.int_block_blob_count_canonical"
   - "{{transformation}}.fct_block_graffiti"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
 ---
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 -- One row per slot: whether it was proposed, missed or orphaned, who proposed it, and the block's size and clients,
 -- so a slot list can filter and page on the server instead of joining per-slot tables in the browser.
 -- MEV relays, builder and value stay in int_block_mev_canonical, which starts at the merge.
@@ -50,9 +54,11 @@ WITH
         FROM {{ index .dep "{{transformation}}" "fct_block_graffiti" "helpers" "from" }} FINAL
         WHERE slot_start_date_time BETWEEN fromUnixTimestamp({{ .bounds.start }}) AND fromUnixTimestamp({{ .bounds.end }})
     ),
-    nodes AS (
-        SELECT validator_index, source
-        FROM {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} FINAL
+    attribution AS (
+        SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(allocator, '') AS allocator,
+            nullIf(operator_organisation, '') AS operator_organisation, nullIf(operator, '') AS operator
+        FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+        WHERE validator_index GLOBAL IN (SELECT proposer_validator_index FROM proposers)
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -63,8 +69,11 @@ SELECT
     p.status AS status,
     p.block_root AS block_root,
     p.proposer_validator_index AS proposer_validator_index,
-    -- Entity is the current dim_node mapping of the proposer, not a historical snapshot
-    n.source AS entity,
+    -- A slot with neither a duty nor a gossip proposer index carries proposer index 0 with no pubkey: unknown, not validator 0.
+    if(p.proposer_validator_index = 0 AND p.proposer_pubkey = '', NULL, va.organisation) AS organisation,
+    if(p.proposer_validator_index = 0 AND p.proposer_pubkey = '', NULL, va.allocator) AS allocator,
+    if(p.proposer_validator_index = 0 AND p.proposer_pubkey = '', NULL, va.operator_organisation) AS operator_organisation,
+    if(p.proposer_validator_index = 0 AND p.proposer_pubkey = '', NULL, va.operator) AS operator,
     -- Missed slots have no block
     if(p.block_root IS NULL, NULL, nullIf(b.execution_payload_block_number, 0)) AS block_number,
     if(p.block_root IS NULL, NULL, b.execution_payload_gas_used) AS gas_used,
@@ -78,5 +87,6 @@ FROM proposers AS p
 GLOBAL LEFT JOIN blocks AS b ON p.slot_start_date_time = b.slot_start_date_time AND p.block_root = b.block_root
 GLOBAL LEFT JOIN blobs AS bl ON p.slot_start_date_time = bl.slot_start_date_time AND p.block_root = bl.block_root
 GLOBAL LEFT JOIN graffiti AS g ON p.slot_start_date_time = g.slot_start_date_time AND p.block_root = g.block_root
-GLOBAL LEFT JOIN nodes AS n ON p.proposer_validator_index = n.validator_index AND NOT (p.proposer_validator_index = 0 AND p.proposer_pubkey = '')
-SETTINGS join_use_nulls = 1
+-- The attribution is the proposer's as of the slot's epoch.
+GLOBAL ASOF LEFT JOIN attribution AS va ON p.proposer_validator_index = va.validator_index AND p.epoch >= va.from_epoch
+SETTINGS join_use_nulls = 1;

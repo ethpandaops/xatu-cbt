@@ -10,7 +10,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// One row per slot from fct_block_proposer: proposed, missed or orphaned, the proposer and entity, the block number, gas, transactions, blobs and the proposer clients from the graffiti. MEV relays, builder and value are in int_block_mev_canonical
+// One row per slot from fct_block_proposer: proposed, missed or orphaned, the proposer with its organisation and operator, the block number, gas, transactions, blobs and the proposer clients from the graffiti. MEV relays, builder and value are in int_block_mev_canonical. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctSlotSummary {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -28,22 +28,30 @@ message FctSlotSummary {
   google.protobuf.StringValue block_root = 17;
   // The validator index of the proposer
   uint32 proposer_validator_index = 18;
-  // The staking entity of the proposer, from its current dim_node mapping, NULL when unknown
-  google.protobuf.StringValue entity = 19;
+  // Organisation whose staking product holds the proposer's stake, from dim_validator_attribution as of the epoch, NULL when not attributed
+  google.protobuf.StringValue organisation = 19;
+  // Staking product or protocol module that chose the proposer's operator, such as coinbase/prime or lido/1, from dim_validator_attribution as of the epoch, NULL when not attributed
+  google.protobuf.StringValue allocator = 20;
+  // Organisation that runs the proposer's keys, from dim_validator_attribution as of the epoch, NULL when not attributed
+  google.protobuf.StringValue operator_organisation = 21;
+  // The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, NULL when not attributed
+  google.protobuf.StringValue operator = 22;
+  // The organisation, under the column name readers used before the attribution roles
+  google.protobuf.StringValue entity = 23;
   // The execution block number, NULL for a missed slot or a block without an execution payload
-  google.protobuf.UInt32Value block_number = 20;
+  google.protobuf.UInt32Value block_number = 24;
   // Execution gas used by the block, NULL for a missed slot
-  google.protobuf.UInt64Value gas_used = 21;
+  google.protobuf.UInt64Value gas_used = 25;
   // Execution gas limit of the block, NULL for a missed slot
-  google.protobuf.UInt64Value gas_limit = 22;
+  google.protobuf.UInt64Value gas_limit = 26;
   // Number of transactions in the block, NULL for a missed slot
-  google.protobuf.UInt32Value transaction_count = 23;
+  google.protobuf.UInt32Value transaction_count = 27;
   // Number of blobs in the block, NULL for a missed or orphaned slot
-  google.protobuf.UInt32Value blob_count = 24;
+  google.protobuf.UInt32Value blob_count = 28;
   // Consensus client of the proposer, parsed from the block graffiti (unknown when the graffiti does not say), NULL for a missed or orphaned slot
-  google.protobuf.StringValue consensus_client = 25;
+  google.protobuf.StringValue consensus_client = 29;
   // Execution client of the proposer, parsed from the block graffiti (unknown when the graffiti does not say), NULL for a missed or orphaned slot
-  google.protobuf.StringValue execution_client = 26;
+  google.protobuf.StringValue execution_client = 30;
 }
 
 // Request for listing fct_slot_summary records
@@ -65,34 +73,42 @@ message ListFctSlotSummaryRequest {
   NullableStringFilter block_root = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by proposer_validator_index - The validator index of the proposer (optional)
   UInt32Filter proposer_validator_index = 8 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by entity - The staking entity of the proposer, from its current dim_node mapping, NULL when unknown (optional)
-  NullableStringFilter entity = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by organisation - Organisation whose staking product holds the proposer's stake, from dim_validator_attribution as of the epoch, NULL when not attributed (optional)
+  NullableStringFilter organisation = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by allocator - Staking product or protocol module that chose the proposer's operator, such as coinbase/prime or lido/1, from dim_validator_attribution as of the epoch, NULL when not attributed (optional)
+  NullableStringFilter allocator = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by operator_organisation - Organisation that runs the proposer's keys, from dim_validator_attribution as of the epoch, NULL when not attributed (optional)
+  NullableStringFilter operator_organisation = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by operator - The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, NULL when not attributed (optional)
+  NullableStringFilter operator = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  NullableStringFilter entity = 13 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_number - The execution block number, NULL for a missed slot or a block without an execution payload (optional)
-  NullableUInt32Filter block_number = 10 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt32Filter block_number = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by gas_used - Execution gas used by the block, NULL for a missed slot (optional)
-  NullableUInt64Filter gas_used = 11 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt64Filter gas_used = 15 [(google.api.field_behavior) = OPTIONAL];
   // Filter by gas_limit - Execution gas limit of the block, NULL for a missed slot (optional)
-  NullableUInt64Filter gas_limit = 12 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt64Filter gas_limit = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by transaction_count - Number of transactions in the block, NULL for a missed slot (optional)
-  NullableUInt32Filter transaction_count = 13 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt32Filter transaction_count = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by blob_count - Number of blobs in the block, NULL for a missed or orphaned slot (optional)
-  NullableUInt32Filter blob_count = 14 [(google.api.field_behavior) = OPTIONAL];
+  NullableUInt32Filter blob_count = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by consensus_client - Consensus client of the proposer, parsed from the block graffiti (unknown when the graffiti does not say), NULL for a missed or orphaned slot (optional)
-  NullableStringFilter consensus_client = 15 [(google.api.field_behavior) = OPTIONAL];
+  NullableStringFilter consensus_client = 19 [(google.api.field_behavior) = OPTIONAL];
   // Filter by execution_client - Execution client of the proposer, parsed from the block graffiti (unknown when the graffiti does not say), NULL for a missed or orphaned slot (optional)
-  NullableStringFilter execution_client = 16 [(google.api.field_behavior) = OPTIONAL];
+  NullableStringFilter execution_client = 20 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_slot_summary to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 17 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 21 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctSlotSummary` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 18 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 22 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 19 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 23 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_slot_summary records
@@ -117,7 +133,7 @@ message GetFctSlotSummaryResponse {
 
 // Query fct_slot_summary data
 service FctSlotSummaryService {
-  // List records | One row per slot from fct_block_proposer: proposed, missed or orphaned, the proposer and entity, the block number, gas, transactions, blobs and the proposer clients from the graffiti. MEV relays, builder and value are in int_block_mev_canonical
+  // List records | One row per slot from fct_block_proposer: proposed, missed or orphaned, the proposer with its organisation and operator, the block number, gas, transactions, blobs and the proposer clients from the graffiti. MEV relays, builder and value are in int_block_mev_canonical. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctSlotSummaryRequest) returns (ListFctSlotSummaryResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_slot_summary"

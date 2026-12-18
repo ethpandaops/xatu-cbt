@@ -22,6 +22,10 @@ type FctSlotSummaryRow struct {
 	Status string `ch:"status" json:"status"`
 	BlockRoot *string `ch:"block_root" json:"block_root"`
 	ProposerValidatorIndex uint32 `ch:"proposer_validator_index" json:"proposer_validator_index"`
+	Organisation *string `ch:"organisation" json:"organisation"`
+	Allocator *string `ch:"allocator" json:"allocator"`
+	OperatorOrganisation *string `ch:"operator_organisation" json:"operator_organisation"`
+	Operator *string `ch:"operator" json:"operator"`
 	Entity *string `ch:"entity" json:"entity"`
 	BlockNumber *uint32 `ch:"block_number" json:"block_number"`
 	GasUsed *uint64 `ch:"gas_used" json:"gas_used"`
@@ -51,6 +55,18 @@ func (r *FctSlotSummaryRow) ToProto() *FctSlotSummary {
 		p.BlockRoot = wrapperspb.String(*r.BlockRoot)
 	}
 	p.ProposerValidatorIndex = r.ProposerValidatorIndex
+	if r.Organisation != nil {
+		p.Organisation = wrapperspb.String(*r.Organisation)
+	}
+	if r.Allocator != nil {
+		p.Allocator = wrapperspb.String(*r.Allocator)
+	}
+	if r.OperatorOrganisation != nil {
+		p.OperatorOrganisation = wrapperspb.String(*r.OperatorOrganisation)
+	}
+	if r.Operator != nil {
+		p.Operator = wrapperspb.String(*r.Operator)
+	}
 	if r.Entity != nil {
 		p.Entity = wrapperspb.String(*r.Entity)
 	}
