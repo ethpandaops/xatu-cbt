@@ -14,7 +14,7 @@ OLDER = LATER - 86400
 
 DELETE = re.compile(r"\bDELETE\s+(?:FROM\b|WHERE\b)", re.I)
 WHERE = re.compile(r'\bDELETE\s+(?:FROM\b[^;]*?\b)?WHERE\s+(.*?)\s*(?=;|\bSETTINGS\b|"|{{-?\s*(?:if|else|end)\b|$)', re.I | re.S)
-START = re.compile(r"{{-?\s*\$?\.task\.start\s*-?}}|{task_start}")
+START = re.compile(r"{{-?\s*\$?\.task\.start\s*-?}}|{task_start}|{before}")
 
 
 def cleanups(path):
