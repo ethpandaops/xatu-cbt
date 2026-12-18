@@ -35,8 +35,9 @@ WITH
                 validator_index, from_epoch AS interval_from_epoch, organisation, allocator, allocator_basis,
                 operator, operator_organisation, operator_basis, principal, custodian
             FROM {{ index .dep "{{transformation}}" "int_validator_attribution_stakalytics" "helpers" "from" }}
-            -- Only the latest load every shard has fully received counts: a load reaches the shards one at a time, and
-            -- the loader deletes earlier loads only after it. Each load is its own row set (updated_date_time is part of
+            -- Only the latest load every shard has fully received counts: a load reaches the shards one at a time. The
+            -- load is picked once, when the run starts, and the loader keeps the load before the latest until the next
+            -- one, so the load picked here outlives the run. Each load is its own row set (updated_date_time is part of
             -- the key), so it is read without FINAL.
             WHERE updated_date_time = (
                 SELECT max(updated_date_time)
