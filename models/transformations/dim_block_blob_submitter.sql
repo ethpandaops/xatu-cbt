@@ -16,7 +16,8 @@ dependencies:
 -- Each run continues after the highest block already written, and Cannon writes blocks out of order, so a run
 -- writes a block only once it and every block before it in the run are complete: their transactions carry as many
 -- blobs as the header's blob gas pays for, at 131072 gas per blob. The run stops before the first block that is
--- not, and the next run starts there.
+-- not, and the next run starts there. The transactions are read once, so the check and the rows written see the
+-- same data even when a replica of the raw cluster has not caught up with Cannon's latest insert.
 --
 -- Cannon did not record blob hashes for older blocks on every network, so an empty table starts at the first
 -- block whose transactions have them.
@@ -57,61 +58,60 @@ WITH
             AND block_number < next_blob_block_number
     ) AS start_block_number,
 
-    transactions AS (
+    blocks AS (
         SELECT
-            block_number,
-            transaction_index,
-            transaction_hash,
-            from_address,
-            blob_versioned_hashes
-        FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }} FINAL
-        WHERE meta_network_name = '{{ .env.NETWORK }}'
-            AND block_number BETWEEN start_block_number AND start_block_number + 999
-            AND transaction_type = 3
-    ),
-
-    (
-        SELECT minOrNull(block_number)
-        FROM (SELECT start_block_number + number AS block_number FROM numbers(1000))
-        WHERE block_number NOT IN (
-            SELECT block_number
-            FROM (
-                SELECT
-                    block_number,
-                    toUInt64(intDiv(ifNull(any(blob_gas_used), 0), 131072)) AS header_blobs,
-                    toUInt64(0) AS transaction_blobs
-                FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }}
-                WHERE meta_network_name = '{{ .env.NETWORK }}'
-                    AND block_number BETWEEN start_block_number AND start_block_number + 999
-                GROUP BY block_number
-
-                UNION ALL
-
-                SELECT
-                    block_number,
-                    toUInt64(0) AS header_blobs,
-                    toUInt64(length(blob_versioned_hashes)) AS transaction_blobs
-                FROM transactions
-            )
+            start_block_number + number AS block_number,
+            ifNull(h.has_header, 0) = 1 AND ifNull(h.header_blobs, 0) = ifNull(t.transaction_blobs, 0) AS complete,
+            t.transactions
+        FROM numbers(1000) AS n
+        LEFT JOIN (
+            SELECT
+                block_number,
+                1 AS has_header,
+                toUInt64(intDiv(ifNull(any(blob_gas_used), 0), 131072)) AS header_blobs
+            FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }}
+            WHERE meta_network_name = '{{ .env.NETWORK }}'
+                AND block_number BETWEEN start_block_number AND start_block_number + 999
             GROUP BY block_number
-            HAVING sum(header_blobs) = sum(transaction_blobs)
-        )
-    ) AS first_incomplete_block_number
+        ) AS h ON h.block_number = start_block_number + n.number
+        LEFT JOIN (
+            SELECT
+                block_number,
+                toUInt64(sum(length(blob_versioned_hashes))) AS transaction_blobs,
+                groupArray((transaction_index, transaction_hash, from_address, blob_versioned_hashes)) AS transactions
+            FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }} FINAL
+            WHERE meta_network_name = '{{ .env.NETWORK }}'
+                AND block_number BETWEEN start_block_number AND start_block_number + 999
+                AND transaction_type = 3
+            GROUP BY block_number
+        ) AS t ON t.block_number = start_block_number + n.number
+    )
 
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     t.block_number,
-    t.transaction_hash,
-    t.transaction_index,
-    t.from_address AS address,
-    t.blob_versioned_hashes AS versioned_hashes,
+    t.tx.2 AS transaction_hash,
+    t.tx.1 AS transaction_index,
+    t.tx.3 AS address,
+    t.tx.4 AS versioned_hashes,
     ifNull(nullIf(bs.name, ''), 'Unknown') AS name
-FROM transactions AS t
+FROM
+(
+    SELECT block_number, tx
+    FROM (
+        SELECT
+            block_number,
+            transactions,
+            block_number < minOrNullIf(block_number, NOT complete) OVER () AS before_first_incomplete
+        FROM blocks
+    )
+    ARRAY JOIN transactions AS tx
+    WHERE ifNull(before_first_incomplete, true)
+) AS t
 GLOBAL LEFT JOIN
 (
     SELECT address, name
     FROM {{ index .dep "{{external}}" "blob_submitter" "helpers" "from" }} FINAL
     WHERE meta_network_name = '{{ .env.NETWORK }}'
 ) AS bs
-ON lower(t.from_address) = lower(bs.address)
-WHERE t.block_number < ifNull(first_incomplete_block_number, start_block_number + 1000);
+ON lower(t.tx.3) = lower(bs.address);
