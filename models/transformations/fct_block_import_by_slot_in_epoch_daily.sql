@@ -16,8 +16,11 @@ dependencies:
   - "{{transformation}}.int_block_canonical"
   - "{{transformation}}.fct_block_first_seen_by_node"
   - "{{transformation}}.fct_head_first_seen_by_node"
-  - "{{transformation}}.int_engine_new_payload"
+  - - "{{transformation}}.int_block_canonical"
+    - "{{transformation}}.int_engine_new_payload"
 ---
+-- The canonical block in the OR group keeps engine coverage from bounding the range: engine data starts later than
+-- block data on every network and has gaps, and only the newPayload columns read it.
 -- Rewrites every day the bounds touch so partial days are recounted in full. Keys stored for those days that
 -- the recount no longer produces are rewritten with zero counts and NULL times.
 -- Each observation is one Xatu node's view of one canonical block, matched across tables on the node
@@ -25,7 +28,7 @@ dependencies:
 -- validation, and its import ends at its head event.
 -- Left out, because their events would misstate the time:
 --   grandine and silver emit block_gossip at or after import, so block to head reads about 0 ms.
---   For Gloas blocks, teku's head event waits for the payload envelope, so it measures the builder, and
+--   For Gloas and later blocks, teku's head event waits for the payload envelope, so it measures the builder, and
 --   lighthouse's head event for a slot-0 block comes about 9 s after the block on most nodes, so neither
 --   marks import.
 -- tysm is a Prysm build and counts as prysm. From Gloas on, newPayload runs on the payload envelope after the
@@ -39,7 +42,7 @@ WITH
             toDate(fromUnixTimestamp({{ .bounds.end }})) AS max_day
     ),
     blocks AS (
-        SELECT block_root, slot, slot_start_date_time, block_version = 'gloas' AS is_gloas
+        SELECT block_root, slot, slot_start_date_time, block_version NOT IN ('phase0', 'altair', 'bellatrix', 'capella', 'deneb', 'electra', 'fulu') AS is_gloas
         FROM {{ index .dep "{{transformation}}" "int_block_canonical" "helpers" "from" }} FINAL
         WHERE slot_start_date_time >= (SELECT min_day FROM day_bounds)
           AND slot_start_date_time < (SELECT max_day FROM day_bounds) + INTERVAL 1 DAY

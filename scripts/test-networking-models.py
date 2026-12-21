@@ -86,8 +86,9 @@ expected = {
     "fct_slot_payload_outcome_by_slot_in_epoch_daily": {"fct_slot_payload_outcome"},
     "fct_slot_payload_outcome_by_entity_daily": {"fct_slot_payload_outcome", "fct_block_proposer_by_entity"},
     "fct_block_payload_first_seen_by_slot_in_epoch_daily": {"fct_slot_payload_outcome", "fct_block_payload_first_seen_by_node"},
+    # Engine data starts later and has gaps, so it only extends the range.
     "fct_block_import_by_slot_in_epoch_daily": {
-        "int_block_canonical", "fct_block_first_seen_by_node", "fct_head_first_seen_by_node", "int_engine_new_payload"},
+        "int_block_canonical", "fct_block_first_seen_by_node", "fct_head_first_seen_by_node"},
 }
 for name, inputs in expected.items():
     required = dependencies(name)
@@ -259,7 +260,7 @@ FROM fct_block_payload_first_seen_by_slot_in_epoch_daily FINAL;
 """)
 
 # Import times per receiving client: tysm counts as prysm, grandine's block_gossip fires after import, and
-# teku's and lighthouse's head events for a Gloas block do not mark import. A libp2p arrival must not stand in
+# teku's and lighthouse's head events for a Gloas block, or one of a later fork, do not mark import. A libp2p arrival must not stand in
 # for block_gossip, orphan 'b' is not canonical, and newPayload splits arrival and head only before Gloas.
 target("fct_block_import_by_slot_in_epoch_daily")
 source("fct_block_first_seen_by_node", """slot UInt32, slot_start_date_time DateTime, block_root String,
@@ -269,7 +270,7 @@ source("fct_head_first_seen_by_node",
 source("int_engine_new_payload", """slot_start_date_time DateTime, block_root String, meta_client_name String,
     requested_date_time DateTime64(3), duration_ms UInt64, status String""")
 print("""
-INSERT INTO int_block_canonical VALUES (64,3996,'g','gloas');
+INSERT INTO int_block_canonical VALUES (64,3996,'g','gloas'), (65,4008,'m','heze');
 INSERT INTO fct_block_first_seen_by_node VALUES
     (32,3612,'a','p1','prysm',100,'beacon_api_eth_v1_events_block_gossip'),
     (32,3612,'a','t1','tysm',200,'beacon_api_eth_v1_events_block_gossip'),
@@ -278,12 +279,13 @@ INSERT INTO fct_block_first_seen_by_node VALUES
     (32,3612,'a','l1','lighthouse',120,'beacon_api_eth_v1_events_block_gossip'),
     (35,3648,'c','k1','teku',100,'beacon_api_eth_v1_events_block_gossip'),
     (64,3996,'g','l1','lighthouse',100,'beacon_api_eth_v1_events_block_gossip'),
+    (65,4008,'m','k1','teku',100,'beacon_api_eth_v1_events_block_gossip'),
     (36,3660,'d','p1','prysm',100,'beacon_api_eth_v1_events_block_gossip'),
     (36,3660,'d','p1','prysm',10,'libp2p_gossipsub_beacon_block'),
     (34,3636,'b','p1','prysm',100,'beacon_api_eth_v1_events_block_gossip');
 INSERT INTO fct_head_first_seen_by_node VALUES
     (3612,'a','p1',400), (3612,'a','t1',300), (3612,'a','g1',51), (3612,'a','k1',250), (3612,'a','l1',220),
-    (3648,'c','k1',2500), (3996,'g','l1',9500), (3660,'d','p1',300), (3636,'b','p1',900);
+    (3648,'c','k1',2500), (3996,'g','l1',9500), (4008,'m','k1',3000), (3660,'d','p1',300), (3636,'b','p1',900);
 INSERT INTO int_engine_new_payload VALUES
     (3612,'a','p1',toDateTime64(3612.150,3),50,'VALID'), (3612,'a','t1',toDateTime64(3612.220,3),70,'INVALID'),
     (3660,'d','p1',toDateTime64(3660.600,3),40,'VALID');
