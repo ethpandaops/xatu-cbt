@@ -50,8 +50,8 @@ def target(name):
     # Exercise the migration's column order, types and replacement key without a cluster.
     marker = f"CREATE TABLE {name}_local ON CLUSTER"
     migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker in text)
-    ddl = migration.split(f"CREATE TABLE {name}_local ON CLUSTER '{{cluster}}' (")[1]
-    columns = ddl.split(') ENGINE')[0]
+    ddl = re.split(rf"CREATE TABLE {name}_local ON CLUSTER '\{{cluster\}}'\s*\(", migration)[1]
+    columns = re.split(r"\)\s*ENGINE", ddl)[0]
     key = ddl.split('ORDER BY ')[1].splitlines()[0]
     print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
 
@@ -82,6 +82,9 @@ expected = {
         "libp2p_deliver_message", "libp2p_duplicate_message", "libp2p_reject_message"},
     # Every scheduled proposal and every canonical block, before and after Gloas.
     "fct_slot_payload_outcome": {"fct_block_proposer", "int_block_canonical"},
+    # The outcome table bounds the rollups, so they never backfill past its start.
+    "fct_slot_payload_outcome_by_slot_in_epoch_daily": {"fct_slot_payload_outcome"},
+    "fct_slot_payload_outcome_by_entity_daily": {"fct_slot_payload_outcome", "fct_block_proposer_by_entity"},
 }
 for name, inputs in expected.items():
     required = dependencies(name)
@@ -167,6 +170,57 @@ INSERT INTO canonical_beacon_block_payload_attestation VALUES (41,3720,'hoodi');
 """)
 # A window whose Gloas blocks all precede the first attestation runs with null votes.
 model("fct_slot_payload_outcome", task=7600)
+
+# The epoch boundary rollups count the outcomes above: slot 32 full, 33 missed, 34 orphaned,
+# 35 empty, 36 unknown and 37 full. Slot 64 is an empty at the next epoch's first slot,
+# outside the window but on the same day, which the rollups recount in full.
+target("fct_slot_payload_outcome_by_slot_in_epoch_daily")
+target("fct_slot_payload_outcome_by_entity_daily")
+source("fct_block_proposer_by_entity", "slot UInt32, slot_start_date_time DateTime, organisation String, operator_organisation String")
+print("""
+INSERT INTO fct_slot_payload_outcome (updated_date_time, slot, slot_start_date_time, epoch, epoch_start_date_time,
+    slot_in_epoch, block_root, proposal_status, payload_outcome)
+VALUES (7600, 64, 3996, 2, 3996, 0, 'g', 'canonical', 'empty');
+INSERT INTO fct_block_proposer_by_entity VALUES
+    (32,3612,'lido','nimbus'), (34,3636,'lido','nimbus'), (35,3648,'lido','nimbus'),
+    (36,3660,'rocketpool','rocketpool'), (37,3672,'lido','nimbus'), (64,3996,'lido','nimbus');
+""")
+model("fct_slot_payload_outcome_by_slot_in_epoch_daily", task=7700)
+model("fct_slot_payload_outcome_by_entity_daily", task=7700)
+print("""
+SELECT throwIf(count() != 6
+    OR countIf(slot_in_epoch = 0 AND slot_count = 2 AND block_count = 2 AND full_payload_count = 1 AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch = 1 AND slot_count = 1 AND missed_slot_count = 1 AND block_count = 0) != 1
+    OR countIf(slot_in_epoch = 2 AND slot_count = 1 AND orphaned_block_count = 1 AND block_count = 0 AND empty_payload_count = 0) != 1
+    OR countIf(slot_in_epoch = 3 AND slot_count = 1 AND block_count = 1 AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch = 4 AND slot_count = 1 AND block_count = 1 AND unknown_payload_count = 1) != 1
+    OR countIf(slot_in_epoch = 5 AND slot_count = 1 AND block_count = 1 AND full_payload_count = 1) != 1,
+    'Wrong per-position counts of full, empty and unknown payloads, orphans or misses')
+FROM fct_slot_payload_outcome_by_slot_in_epoch_daily FINAL;
+
+SELECT throwIf(count() != 4
+    OR countIf(slot_in_epoch_group = '0' AND organisation = 'lido' AND operator_organisation = 'nimbus'
+               AND slot_count = 2 AND full_payload_count = 1 AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '1' AND organisation = 'unknown' AND operator_organisation = 'unknown'
+               AND slot_count = 1 AND missed_slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND organisation = 'lido' AND slot_count = 3 AND block_count = 2
+               AND orphaned_block_count = 1 AND empty_payload_count = 1 AND full_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND organisation = 'rocketpool' AND slot_count = 1 AND unknown_payload_count = 1) != 1,
+    'Wrong per-entity counts, or a proposer without attribution is not unknown')
+FROM fct_slot_payload_outcome_by_entity_daily FINAL;
+SET mutations_sync = 2;
+ALTER TABLE fct_block_proposer_by_entity DELETE WHERE slot = 36;
+INSERT INTO fct_block_proposer_by_entity VALUES (36,3660,'lido','nimbus');
+""")
+# A redone attribution moves slot 36 to another entity, and the recount zeroes its old key.
+model("fct_slot_payload_outcome_by_entity_daily", task=7800)
+print("""
+SELECT throwIf(count() != 4
+    OR countIf(organisation = 'rocketpool' AND slot_count + block_count + unknown_payload_count = 0) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND organisation = 'lido' AND slot_count = 4 AND unknown_payload_count = 1) != 1,
+    'A recount must zero the key a slot left and count it under its new entity')
+FROM fct_slot_payload_outcome_by_entity_daily FINAL;
+""")
 
 target("fct_gossipsub_message_by_node_by_topic_hourly")
 for kind in ("deliver", "duplicate", "reject"):
