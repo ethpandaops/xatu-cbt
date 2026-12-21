@@ -78,5 +78,16 @@ load(third)
 if complete_loads() != [second, third] or all_loads() != [second, third]:
     sys.exit(f"A third load must remove the first and keep the second whole: complete {complete_loads()}, all {all_loads()}")
 
+clickhouse(
+    f"INSERT INTO {DATABASE}.{TABLE} SELECT * REPLACE (fromUnixTimestamp({first}) AS updated_date_time) "
+    f"FROM {DATABASE}.{TABLE} WHERE updated_date_time = fromUnixTimestamp({second})"
+)
+load(third)
+if complete_loads() != [second, third] or all_loads() != [second, third]:
+    sys.exit(
+        "A retry of the third load whose first cleanup failed must remove the first, keep the second whole and leave "
+        f"the third as loaded: complete {complete_loads()}, all {all_loads()}"
+    )
+
 clickhouse(f"DROP DATABASE {DATABASE}")
 print("Stakalytics loads: the load before the latest stays whole until the next load")
