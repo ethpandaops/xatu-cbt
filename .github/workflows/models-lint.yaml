@@ -15,6 +15,7 @@ on:
       - 'migrations/225_gloas_networking.up.sql'
       - 'migrations/*_epoch_boundary_rollups.up.sql'
       - 'migrations/*_epoch_boundary_timing.up.sql'
+      - 'migrations/*_epoch_boundary_by_client.up.sql'
       - 'migrations/*_finalized_checkpoint_agreement.up.sql'
       - 'scripts/test-arbitrum-models.py'
       - 'tests/mainnet/fixtures/arbitrum/**'
