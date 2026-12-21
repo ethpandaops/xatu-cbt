@@ -65,7 +65,7 @@ WITH
             if(n.slot_start_date_time >= s.slot_start_date_time - INTERVAL 365 DAY, n.consensus_client, NULL) AS inferred_client
         FROM slots AS s
         GLOBAL LEFT JOIN own AS o ON s.block_root = o.block_root
-        ASOF LEFT JOIN named AS n
+        GLOBAL ASOF LEFT JOIN named AS n
             ON s.proposer_validator_index = n.proposer_index AND s.slot_start_date_time > n.slot_start_date_time
     )
 SELECT
@@ -76,4 +76,5 @@ SELECT
     coalesce(own_client, inferred_client, 'unknown') AS consensus_client,
     multiIf(own_client IS NOT NULL, 'graffiti', inferred_client IS NOT NULL, 'inferred', 'none') AS client_source
 FROM resolved
-SETTINGS join_use_nulls = 1
+-- Resolve every slot on the initiator, where the GLOBAL joins see every shard's graffiti.
+SETTINGS parallel_distributed_insert_select = 0, join_use_nulls = 1
