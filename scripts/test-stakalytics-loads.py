@@ -78,5 +78,9 @@ load(third)
 if complete_loads() != [second, third] or all_loads() != [second, third]:
     sys.exit(f"A third load must remove the first and keep the second whole: complete {complete_loads()}, all {all_loads()}")
 
+load(third)
+if second not in complete_loads() or all_loads() != [second, third]:
+    sys.exit(f"A retry of the third load must keep the second whole: complete {complete_loads()}, all {all_loads()}")
+
 clickhouse(f"DROP DATABASE {DATABASE}")
 print("Stakalytics loads: the load before the latest stays whole until the next load")

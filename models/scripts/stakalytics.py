@@ -16,8 +16,9 @@ SELF_TABLE picks what is loaded:
   skipped, one far smaller than it is refused, and everything is written in one request. Each row carries the
   number of rows in its load, so readers can tell a load every shard has fully received, and the size check compares
   with the latest complete load. A file that repeats a validator_index and from_epoch is refused. The complete load
-  before this one stays until the next load: a reader such as dim_validator_attribution picks its load when it starts
-  and reads it in later subqueries, which would find nothing if that load were deleted as soon as a newer one landed.
+  before this one stays until the next load, also when CBT retries this load with the same TASK_START: a reader such as
+  dim_validator_attribution picks its load when it starts and reads it in later subqueries, which would find nothing
+  if that load were deleted as soon as a newer one landed.
 - dim_stakalytics_entity: entities.csv, with the owner of each operator organisation from validators.csv.gz.
 
 Only STAKALYTICS_NETWORK (mainnet) has data; other networks load nothing. STAKALYTICS_URL may be a file:// URL,
@@ -161,6 +162,7 @@ def load_attribution(dataset, table, task_start):
         FROM (
             SELECT updated_date_time, count() AS rows, any(load_rows) AS expected, any(snapshot_epoch) AS snapshot_epoch
             FROM {target(table)}
+            WHERE updated_date_time < fromUnixTimestamp({task_start})
             GROUP BY updated_date_time
         )
         WHERE rows = expected
