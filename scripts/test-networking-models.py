@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 
-def render(name, task=7300):
+def render(name, task=7300, bounds=(3612, 3700)):
     """Use a short window inside an hour, with a canonical child beyond the end."""
     header, sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[1:]
     # CBT can only render inputs the header declares.
@@ -19,12 +19,12 @@ def render(name, task=7300):
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
     sql = sql.replace('{{ .env.NETWORK }}', 'hoodi').replace('{{ .task.start }}', str(task))
-    sql = sql.replace('{{ .bounds.start }}', '3612').replace('{{ .bounds.end }}', '3700')
+    sql = sql.replace('{{ .bounds.start }}', str(bounds[0])).replace('{{ .bounds.end }}', str(bounds[1]))
     return sql.rstrip()
 
 
-def model(name, task=7300):
-    print(render(name, task) + ';')
+def model(name, task=7300, bounds=(3612, 3700)):
+    print(render(name, task, bounds) + ';')
 
 
 def guard_waits(scenario):
@@ -89,6 +89,11 @@ expected = {
     # Engine data starts later and has gaps, so it only extends the range.
     "fct_block_import_by_slot_in_epoch_daily": {
         "int_block_canonical", "fct_block_first_seen_by_node", "fct_head_first_seen_by_node"},
+    # Head graffiti holds orphans only from late 2026, so it only extends the range.
+    "int_slot_proposer_client": {"fct_slot_payload_outcome", "fct_block_graffiti"},
+    "fct_slot_payload_outcome_by_client_daily": {"fct_slot_payload_outcome", "int_slot_proposer_client"},
+    "fct_slot_payload_outcome_by_client_entity_daily": {
+        "fct_slot_payload_outcome", "int_slot_proposer_client", "fct_block_proposer_by_entity"},
 }
 for name, inputs in expected.items():
     required = dependencies(name)
@@ -302,6 +307,69 @@ SELECT throwIf(count() != 4
                AND new_payload_p50_ms = 40 AND split_observation_count = 0 AND isNull(arrival_to_new_payload_p50_ms)) != 1,
     'Wrong import times, or a left-out client, orphan, libp2p arrival or Gloas split got counted')
 FROM fct_block_import_by_slot_in_epoch_daily FINAL;
+""")
+
+# Clients from graffiti, in a window a year after epoch time so the 365-day lookback stays positive. Slot 3200's
+# own graffiti beats its proposer's earlier client. Missed slot 3201 takes its proposer's latest earlier client,
+# not a later one. Orphan 3202 names its client in the head graffiti. Canonical 3203 names none, so an earlier
+# block stands in. Missed 3204's only named block is 18 s over 365 days old, though inside the lookup window, and
+# orphan 3205's proposer never names one.
+T0 = 100_000_000
+DAY = 86_400
+target("int_slot_proposer_client")
+target("fct_slot_payload_outcome_by_client_daily")
+target("fct_slot_payload_outcome_by_client_entity_daily")
+for graffiti in ("fct_block_graffiti", "fct_block_graffiti_head"):
+    source(graffiti, "slot_start_date_time DateTime, block_root String, proposer_index UInt32, consensus_client String")
+print(f"""
+INSERT INTO fct_slot_payload_outcome (updated_date_time, slot, slot_start_date_time, epoch, epoch_start_date_time,
+    slot_in_epoch, proposer_validator_index, block_root, proposal_status, payload_outcome)
+VALUES (7600, 3200, {T0}, 100, {T0}, 0, 10, 'p0', 'canonical', 'full'),
+       (7600, 3201, {T0 + 12}, 100, {T0}, 1, 11, NULL, 'missed', 'missed'),
+       (7600, 3202, {T0 + 24}, 100, {T0}, 2, 12, 'p2', 'orphaned', 'missed'),
+       (7600, 3203, {T0 + 36}, 100, {T0}, 3, 13, 'p3', 'canonical', 'empty'),
+       (7600, 3204, {T0 + 48}, 100, {T0}, 4, 14, NULL, 'missed', 'missed'),
+       (7600, 3205, {T0 + 60}, 100, {T0}, 5, 15, 'p5', 'orphaned', 'missed');
+INSERT INTO fct_block_graffiti VALUES
+    ({T0}, 'p0', 10, 'lighthouse'), ({T0 - 5 * DAY}, 'o10', 10, 'teku'),
+    ({T0 - 100 * DAY}, 'o11', 11, 'teku'), ({T0 + 90}, 'l11', 11, 'prysm'),
+    ({T0 + 36}, 'p3', 13, 'unknown'), ({T0 - 30 * DAY}, 'o13', 13, 'lodestar'),
+    ({T0 - 365 * DAY + 30}, 'o14', 14, 'prysm'),
+    ({T0 - 10 * DAY}, 'o15', 15, 'unknown');
+INSERT INTO fct_block_graffiti_head VALUES ({T0 + 24}, 'p2', 12, 'nimbus'), ({T0 + 60}, 'p5', 15, 'unknown');
+INSERT INTO fct_block_proposer_by_entity VALUES
+    (3200, {T0}, 'lido', 'kiln'), (3201, {T0 + 12}, 'lido', 'kiln'), (3203, {T0 + 36}, 'figment', 'figment');
+""")
+model("int_slot_proposer_client", task=8100, bounds=(T0, T0 + 100))
+print("""
+SELECT throwIf(count() != 6
+    OR countIf(slot = 3200 AND consensus_client = 'lighthouse' AND client_source = 'graffiti') != 1
+    OR countIf(slot = 3201 AND consensus_client = 'teku' AND client_source = 'inferred') != 1
+    OR countIf(slot = 3202 AND consensus_client = 'nimbus' AND client_source = 'graffiti') != 1
+    OR countIf(slot = 3203 AND consensus_client = 'lodestar' AND client_source = 'inferred') != 1
+    OR countIf(slot IN (3204, 3205) AND consensus_client = 'unknown' AND client_source = 'none') != 2,
+    'A slot must take its own graffiti first, else its proposer''s latest earlier named client within 365 days')
+FROM int_slot_proposer_client FINAL;
+""")
+model("fct_slot_payload_outcome_by_client_daily", task=8200, bounds=(T0, T0 + 100))
+model("fct_slot_payload_outcome_by_client_entity_daily", task=8200, bounds=(T0, T0 + 100))
+print("""
+SELECT throwIf(count() != 5 OR sum(slot_count) != 6
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'lighthouse' AND client_source = 'graffiti' AND full_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '1' AND consensus_client = 'teku' AND client_source = 'inferred' AND missed_slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'lodestar' AND client_source = 'inferred' AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'unknown' AND client_source = 'none'
+               AND slot_count = 2 AND missed_slot_count = 1 AND orphaned_block_count = 1) != 1,
+    'Wrong per-client counts, or a slot without a client is not kept as unknown')
+FROM fct_slot_payload_outcome_by_client_daily FINAL;
+
+SELECT throwIf(count() != 5
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'lighthouse' AND operator_organisation = 'kiln' AND slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '1' AND consensus_client = 'teku' AND operator_organisation = 'kiln' AND missed_slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'nimbus' AND operator_organisation = 'unknown' AND orphaned_block_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'unknown' AND operator_organisation = 'unknown' AND slot_count = 2) != 1,
+    'Wrong per-client and operator counts')
+FROM fct_slot_payload_outcome_by_client_entity_daily FINAL;
 """)
 
 target("fct_gossipsub_message_by_node_by_topic_hourly")
