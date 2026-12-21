@@ -18,7 +18,8 @@ SELF_TABLE picks what is loaded:
   with the latest complete load. A file that repeats a validator_index and from_epoch is refused. The complete load
   before this one stays until the next load, also when CBT retries this load with the same TASK_START: a reader such as
   dim_validator_attribution picks its load when it starts and reads it in later subqueries, which would find nothing
-  if that load were deleted as soon as a newer one landed.
+  if that load were deleted as soon as a newer one landed. A retry whose load is already complete only cleans up, so a
+  reader that picked that load never sees its rows twice.
 - dim_stakalytics_entity: entities.csv, with the owner of each operator organisation from validators.csv.gz.
 
 Only STAKALYTICS_NETWORK (mainnet) has data; other networks load nothing. STAKALYTICS_URL may be a file:// URL,
@@ -156,24 +157,7 @@ def box_operators(validators):
     return shared
 
 
-def load_attribution(dataset, table, task_start):
-    loaded, previous, previous_load = clickhouse(
-        f"""SELECT max(snapshot_epoch), toUInt64(ifNull(argMax(rows, updated_date_time), 0)), toUnixTimestamp(max(updated_date_time))
-        FROM (
-            SELECT updated_date_time, count() AS rows, any(load_rows) AS expected, any(snapshot_epoch) AS snapshot_epoch
-            FROM {target(table)}
-            WHERE updated_date_time < fromUnixTimestamp({task_start})
-            GROUP BY updated_date_time
-        )
-        WHERE rows = expected
-        FORMAT TSV"""
-    ).split()
-    if int(loaded) > dataset.through_epoch:
-        print(f"Already loaded data through epoch {loaded}, newer than this dataset's {dataset.through_epoch}; nothing to load")
-        return
-    intervals = dataset.rows.get("attributions.parquet", 0)
-    if intervals < MIN_SHARE_OF_PREVIOUS * int(previous):
-        raise ValueError(f"attributions.parquet has {intervals} intervals, under {MIN_SHARE_OF_PREVIOUS:.0%} of the {previous} loaded")
+def insert_attribution(dataset, table, task_start):
     boxes = list(csv.DictReader(io.StringIO(dataset.csv("boxes.csv").decode())))
     attributions = dataset.file("attributions.parquet")
     validators = dataset.csv("validators.csv.gz")
@@ -242,6 +226,32 @@ def load_attribution(dataset, table, task_start):
             ),
         },
     )
+
+
+def load_attribution(dataset, table, task_start):
+    loaded, previous, previous_load = clickhouse(
+        f"""SELECT max(snapshot_epoch), toUInt64(ifNull(argMax(rows, updated_date_time), 0)), toUnixTimestamp(max(updated_date_time))
+        FROM (
+            SELECT updated_date_time, count() AS rows, any(load_rows) AS expected, any(snapshot_epoch) AS snapshot_epoch
+            FROM {target(table)}
+            WHERE updated_date_time < fromUnixTimestamp({task_start})
+            GROUP BY updated_date_time
+        )
+        WHERE rows = expected
+        FORMAT TSV"""
+    ).split()
+    if int(loaded) > dataset.through_epoch:
+        print(f"Already loaded data through epoch {loaded}, newer than this dataset's {dataset.through_epoch}; nothing to load")
+        return
+    intervals = dataset.rows.get("attributions.parquet", 0)
+    if intervals < MIN_SHARE_OF_PREVIOUS * int(previous):
+        raise ValueError(f"attributions.parquet has {intervals} intervals, under {MIN_SHARE_OF_PREVIOUS:.0%} of the {previous} loaded")
+    own = clickhouse(
+        f"SELECT count() > 0 AND count() = any(load_rows) FROM {target(table)} "
+        f"WHERE updated_date_time = fromUnixTimestamp({task_start}) FORMAT TSV"
+    ).strip()
+    if own != "1":
+        insert_attribution(dataset, table, task_start)
     cleanup(table, int(previous_load) or task_start)
     rows = clickhouse(
         f"SELECT count(), countIf(operator_organisation != '') FROM {target(table)} "
