@@ -16,8 +16,11 @@ tags:
 dependencies:
   - "{{external}}.libp2p_rpc_data_column_custody_probe"
   - "{{external}}.libp2p_synthetic_heartbeat"
-  - "{{external}}.beacon_api_eth_v2_beacon_block"
   - "{{transformation}}.dim_block_blob_submitter"
+  # Cannon writes a block once it is final. The probes are in the group too, so the range never waits for it: a probe
+  # that runs before then gets no submitters, and dim_block_blob_submitter has none that early either.
+  - - "{{external}}.canonical_beacon_block"
+    - "{{external}}.libp2p_rpc_data_column_custody_probe"
 ---
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
@@ -60,12 +63,14 @@ probe_slot_times AS (
     FROM filtered_probes
 ),
 
--- Step 3: Get beacon blocks only for probed slots
+-- Step 3: Get the canonical beacon block of each probed slot. From Gloas on, its execution payload columns come from
+-- the payload it landed with, and are NULL when it landed without one, which leaves the slot without submitters. A
+-- reorged-out block has no row here, so it never takes the submitters of the canonical block at its height.
 beacon_blocks AS (
     SELECT DISTINCT
         slot_start_date_time,
         execution_payload_block_number
-    FROM {{ index .dep "{{external}}" "beacon_api_eth_v2_beacon_block" "helpers" "from" }} FINAL
+    FROM {{ index .dep "{{external}}" "canonical_beacon_block" "helpers" "from" }} FINAL
     WHERE
         meta_network_name = '{{ .env.NETWORK }}'
         AND slot_start_date_time GLOBAL IN (SELECT slot_start_date_time FROM probe_slot_times)
