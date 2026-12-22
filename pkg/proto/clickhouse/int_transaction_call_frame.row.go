@@ -32,6 +32,7 @@ type IntTransactionCallFrameRow struct {
 	IntrinsicGas *uint64 `ch:"intrinsic_gas" json:"intrinsic_gas"`
 	ReceiptGasUsed *uint64 `ch:"receipt_gas_used" json:"receipt_gas_used"`
 	CalldataFloorGas *uint64 `ch:"calldata_floor_gas" json:"calldata_floor_gas"`
+	StateGas *uint64 `ch:"state_gas" json:"state_gas"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -76,6 +77,9 @@ func (r *IntTransactionCallFrameRow) ToProto() *IntTransactionCallFrame {
 	}
 	if r.CalldataFloorGas != nil {
 		p.CalldataFloorGas = wrapperspb.UInt64(*r.CalldataFloorGas)
+	}
+	if r.StateGas != nil {
+		p.StateGas = wrapperspb.UInt64(*r.StateGas)
 	}
 	return p
 }

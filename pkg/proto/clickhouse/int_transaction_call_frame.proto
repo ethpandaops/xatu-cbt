@@ -39,12 +39,14 @@ message IntTransactionCallFrame {
   uint64 gas_cumulative = 24;
   // Total accumulated refund. Only populated for root frame, only for successful txs (refund not applied on failure).
   google.protobuf.UInt64Value gas_refund = 25;
-  // Intrinsic tx cost from the transaction: 21000 (53000 for a creation) + calldata + initcode words + access list + EIP-7702 authorizations. Excludes refunds and the calldata floor. Only populated for root frame (call_frame_id=0).
+  // Intrinsic tx cost from the transaction, at the prices of its block's fork: base cost + calldata + initcode words + access list + EIP-7702 authorizations. The base is 21000 (53000 for a creation), and from Glamsterdam 12000 to 24000 by what the transaction does (EIP-2780). Excludes refunds and the calldata floor. Only populated for root frame (call_frame_id=0).
   google.protobuf.UInt64Value intrinsic_gas = 26;
   // Actual gas used from transaction receipt. Only populated for root frame (call_frame_id=0). Source of truth for total gas display.
   google.protobuf.UInt64Value receipt_gas_used = 27;
-  // EIP-7623 calldata floor, 21000 + 10 * (zero input bytes + 4 * non-zero input bytes). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before
+  // Calldata floor. Before Glamsterdam 21000 + 10 * (zero input bytes + 4 * non-zero input bytes) (EIP-7623). From Glamsterdam 12000 for a transaction to its sender, 15000 to another account, 21000 with value or 24000 for a creation, + 64 * input bytes + 1280 * access list addresses + 2048 * storage keys (EIP-2780, EIP-7976, EIP-7981). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before
   google.protobuf.UInt64Value calldata_floor_gas = 28;
+  // The state gas (EIP-8037) in gas. From Glamsterdam the root frame also holds what the transaction pays outside its opcodes: its authorizations, the account it creates, loading a delegated recipient's code, its code deposit, and a precompile it calls directly. NULL before Glamsterdam
+  google.protobuf.UInt64Value state_gas = 29;
 }
 
 // Request for listing int_transaction_call_frame records
@@ -82,24 +84,26 @@ message ListIntTransactionCallFrameRequest {
   UInt64Filter gas_cumulative = 14;
   // Filter by gas_refund - Total accumulated refund. Only populated for root frame, only for successful txs (refund not applied on failure). (optional)
   NullableUInt64Filter gas_refund = 15;
-  // Filter by intrinsic_gas - Intrinsic tx cost from the transaction: 21000 (53000 for a creation) + calldata + initcode words + access list + EIP-7702 authorizations. Excludes refunds and the calldata floor. Only populated for root frame (call_frame_id=0). (optional)
+  // Filter by intrinsic_gas - Intrinsic tx cost from the transaction, at the prices of its block's fork: base cost + calldata + initcode words + access list + EIP-7702 authorizations. The base is 21000 (53000 for a creation), and from Glamsterdam 12000 to 24000 by what the transaction does (EIP-2780). Excludes refunds and the calldata floor. Only populated for root frame (call_frame_id=0). (optional)
   NullableUInt64Filter intrinsic_gas = 16;
   // Filter by receipt_gas_used - Actual gas used from transaction receipt. Only populated for root frame (call_frame_id=0). Source of truth for total gas display. (optional)
   NullableUInt64Filter receipt_gas_used = 17;
-  // Filter by calldata_floor_gas - EIP-7623 calldata floor, 21000 + 10 * (zero input bytes + 4 * non-zero input bytes). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before (optional)
+  // Filter by calldata_floor_gas - Calldata floor. Before Glamsterdam 21000 + 10 * (zero input bytes + 4 * non-zero input bytes) (EIP-7623). From Glamsterdam 12000 for a transaction to its sender, 15000 to another account, 21000 with value or 24000 for a creation, + 64 * input bytes + 1280 * access list addresses + 2048 * storage keys (EIP-2780, EIP-7976, EIP-7981). The receipt is max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas). Only populated for root frame (call_frame_id=0) from Prague, NULL before (optional)
   NullableUInt64Filter calldata_floor_gas = 18;
+  // Filter by state_gas - The state gas (EIP-8037) in gas. From Glamsterdam the root frame also holds what the transaction pays outside its opcodes: its authorizations, the account it creates, loading a delegated recipient's code, its code deposit, and a precompile it calls directly. NULL before Glamsterdam (optional)
+  NullableUInt64Filter state_gas = 19;
 
   // The maximum number of int_transaction_call_frame to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 19;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListIntTransactionCallFrame` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 20;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 21;
+  string order_by = 300003;
 }
 
 // Response for listing int_transaction_call_frame records

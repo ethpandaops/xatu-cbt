@@ -29,7 +29,7 @@ message FctTransactionAccessListDaily {
   uint32 p95_storage_key_count = 18;
   // Most storage keys in one access list
   uint32 max_storage_key_count = 19;
-  // 2,400 per address plus 1,900 per key, the EIP-2930 warming charge
+  // The warming charge: 2,400 per address plus 1,900 per key (EIP-2930), and from Glamsterdam 2,900 plus 2,000 (EIP-8038)
   uint64 eip2930_gas = 20;
   // 1,280 per address plus 2,048 per key, the EIP-7981 data charge
   uint64 eip7981_data_gas = 21;
@@ -58,7 +58,7 @@ message ListFctTransactionAccessListDailyRequest {
   UInt32Filter p95_storage_key_count = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by max_storage_key_count - Most storage keys in one access list (optional)
   UInt32Filter max_storage_key_count = 9 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by eip2930_gas - 2,400 per address plus 1,900 per key, the EIP-2930 warming charge (optional)
+  // Filter by eip2930_gas - The warming charge: 2,400 per address plus 1,900 per key (EIP-2930), and from Glamsterdam 2,900 plus 2,000 (EIP-8038) (optional)
   UInt64Filter eip2930_gas = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by eip7981_data_gas - 1,280 per address plus 2,048 per key, the EIP-7981 data charge (optional)
   UInt64Filter eip7981_data_gas = 11 [(google.api.field_behavior) = OPTIONAL];

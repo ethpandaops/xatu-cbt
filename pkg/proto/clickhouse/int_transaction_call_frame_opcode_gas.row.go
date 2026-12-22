@@ -3,6 +3,10 @@
 
 package clickhouse
 
+import (
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
+)
+
 // IntTransactionCallFrameOpcodeGasRow is a ClickHouse-scannable result row for the int_transaction_call_frame_opcode_gas table.
 // Field types match the SELECT column expressions produced by
 // BuildListIntTransactionCallFrameOpcodeGasQuery and BuildGetIntTransactionCallFrameOpcodeGasQuery: DateTime columns are unix
@@ -19,6 +23,7 @@ type IntTransactionCallFrameOpcodeGasRow struct {
 	Count uint64 `ch:"count" json:"count"`
 	Gas uint64 `ch:"gas" json:"gas"`
 	GasCumulative uint64 `ch:"gas_cumulative" json:"gas_cumulative"`
+	StateGas *uint64 `ch:"state_gas" json:"state_gas"`
 	MemoryWordsSumBefore uint64 `ch:"memory_words_sum_before" json:"memory_words_sum_before"`
 	MemoryWordsSumAfter uint64 `ch:"memory_words_sum_after" json:"memory_words_sum_after"`
 	MemoryWordsSqSumBefore uint64 `ch:"memory_words_sq_sum_before" json:"memory_words_sq_sum_before"`
@@ -49,6 +54,9 @@ func (r *IntTransactionCallFrameOpcodeGasRow) ToProto() *IntTransactionCallFrame
 	p.Count = r.Count
 	p.Gas = r.Gas
 	p.GasCumulative = r.GasCumulative
+	if r.StateGas != nil {
+		p.StateGas = wrapperspb.UInt64(*r.StateGas)
+	}
 	p.MemoryWordsSumBefore = r.MemoryWordsSumBefore
 	p.MemoryWordsSumAfter = r.MemoryWordsSumAfter
 	p.MemoryWordsSqSumBefore = r.MemoryWordsSqSumBefore

@@ -50,17 +50,26 @@ dependencies:
 --
 -- Transaction gas has three components, plus a floor:
 --
+-- Glamsterdam (Amsterdam on the execution layer) repriced most of them. structlog_agg's state_gas is NULL before
+-- that fork, which is how this model tells which prices a transaction was charged.
+--
 --   1. INTRINSIC GAS (structlog_agg computes it from the transaction)
---      - Base cost: 21,000 gas
+--      - Base cost: 21,000 gas. From Glamsterdam 12,000, and 3,000 for a call to another account plus
+--        6,000 if it sends value (EIP-2780)
 --      - Calldata: 4 gas/zero byte + 16 gas/non-zero byte
---      - Contract creation: +32,000 gas (if to_address is NULL), +2 gas per initcode word (EIP-3860)
---      - Access list: 2,400/address + 1,900/storage key (EIP-2930)
---      - Authorizations: 25,000 each (EIP-7702)
+--      - Contract creation: +32,000 gas (if to_address is NULL), from Glamsterdam +12,000, and +2 gas per
+--        initcode word (EIP-3860)
+--      - Access list: 2,400/address + 1,900/storage key (EIP-2930), from Glamsterdam 4,180 + 4,048
+--        (EIP-8038, EIP-7981)
+--      - Authorizations: 25,000 each (EIP-7702), from Glamsterdam 7,816 (EIP-8037)
 --
 --   2. EVM EXECUTION GAS (this table - root frame's gas_cumulative)
 --      - All opcode execution costs
 --      - Includes CALL overhead and child frame gas
 --      - For simple transfers: 0 (no EVM execution)
+--      - From Glamsterdam, also what the transaction pays outside its opcodes: its authorizations, the
+--        account it creates (183,600, so a simple transfer can have execution gas), loading a delegated
+--        recipient's code, its code deposit, and a precompile it calls directly
 --
 --   3. GAS REFUND (from SSTORE operations clearing storage)
 --      - Accumulated during execution
@@ -68,11 +77,14 @@ dependencies:
 --
 --   4. CALLDATA FLOOR (EIP-7623, from Prague)
 --      - 21,000 + 10 * (zero bytes + 4 * non-zero bytes)
+--      - From Glamsterdam, the intrinsic base for the kind of transaction (12,000 to itself, 15,000,
+--        21,000 with value, 24,000 for a creation) + 64 * calldata bytes + 1,280 * access list addresses
+--        + 2,048 * storage keys (EIP-2780, EIP-7976, EIP-7981)
 --      - The receipt is charged at least this much:
 --        receipt_gas_used = max(intrinsic_gas + gas_cumulative - min(gas_refund, (intrinsic_gas + gas_cumulative) / 5), calldata_floor_gas)
 --
 -- =============================================================================
--- CONTRACT CREATION CODE DEPOSIT COST
+-- CONTRACT CREATION CODE DEPOSIT COST, BEFORE GLAMSTERDAM
 -- =============================================================================
 --
 -- For CREATE/CREATE2 transactions, there's an additional gas cost NOT captured
@@ -90,6 +102,8 @@ dependencies:
 --   2. Getting deployed bytecode from traces.result_code
 --   3. Adding code_deposit = len(bytecode) * 200 to gas and gas_cumulative
 --
+-- From Glamsterdam structlog_agg's root row includes the deposit, so nothing is added.
+--
 -- =============================================================================
 -- COLUMN DEFINITIONS
 -- =============================================================================
@@ -97,12 +111,14 @@ dependencies:
 --   gas:            Gas consumed by THIS frame only (excludes child frames).
 --                   This is what flame graphs show as "self" gas.
 --                   sum(gas) for all frames = total EVM execution gas.
---                   For simple transfers: 0
+--                   For simple transfers: 0 before Glamsterdam
 --
 --   gas_cumulative: Gas consumed by this frame AND all descendants.
 --                   For root frame (call_frame_id=0), this is total EVM execution gas.
 --                   Relationship: parent.gas_cumulative = parent.gas + sum(children.gas_cumulative)
---                   For simple transfers: 0
+--                   For simple transfers: 0 before Glamsterdam
+--
+--   state_gas:      The part of gas that is state gas (EIP-8037). NULL before Glamsterdam.
 --
 --   gas_refund:     Total accumulated refund for the transaction.
 --                   Only populated for root frame (call_frame_id=0).
@@ -120,7 +136,8 @@ dependencies:
 --
 --   calldata_floor_gas: EIP-7623 calldata floor. Only populated for the root frame of
 --                       blocks at or after PRAGUE_BLOCK_NUMBER (0, the default, for chains
---                       that start at Prague or later), NULL elsewhere.
+--                       that start at Prague or later), NULL elsewhere. Follows the fork,
+--                       see GAS MODEL above.
 --
 -- =============================================================================
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
@@ -204,22 +221,26 @@ structlog_frames AS (
     agg.opcode_count,
     agg.error_count,
     -- CODE DEPOSIT CORRECTION (see "CONTRACT CREATION CODE DEPOSIT COST" section above)
-    -- For CREATE: add code_deposit = len(deployed_bytecode) * 200 to gas fields
+    -- For CREATE before Glamsterdam: add code_deposit = len(deployed_bytecode) * 200 to gas fields
     -- result_code is hex with '0x' prefix, so byte_count = (length - 2) / 2
     -- Cast to UInt64 to avoid Int64 promotion from subtraction
-    if(agg.call_frame_id = 0 AND tr.action_type = 'create' AND tr.result_code IS NOT NULL AND length(tr.result_code) > 2,
+    if(agg.state_gas IS NULL AND agg.call_frame_id = 0 AND tr.action_type = 'create' AND tr.result_code IS NOT NULL AND length(tr.result_code) > 2,
        agg.gas + toUInt64(intDiv(length(tr.result_code) - 2, 2) * 200),
        agg.gas) as gas,
-    if(agg.call_frame_id = 0 AND tr.action_type = 'create' AND tr.result_code IS NOT NULL AND length(tr.result_code) > 2,
+    if(agg.state_gas IS NULL AND agg.call_frame_id = 0 AND tr.action_type = 'create' AND tr.result_code IS NOT NULL AND length(tr.result_code) > 2,
        agg.gas_cumulative + toUInt64(intDiv(length(tr.result_code) - 2, 2) * 200),
        agg.gas_cumulative) as gas_cumulative,
     agg.gas_refund,
     if(agg.call_frame_id = 0, agg.intrinsic_gas, NULL) as intrinsic_gas,
     -- Receipt gas used from transaction table (only for root frame)
     if(agg.call_frame_id = 0, tx.receipt_gas_used, NULL) as receipt_gas_used,
-    if(agg.call_frame_id = 0 AND agg.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
+    multiIf(
+       agg.call_frame_id != 0, NULL,
+       agg.state_gas IS NOT NULL, tx.glamsterdam_floor_gas,
+       agg.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
        toUInt64(21000) + toUInt64(10) * (toUInt64(tx.n_input_zero_bytes) + toUInt64(4) * toUInt64(tx.n_input_nonzero_bytes)),
-       NULL) as calldata_floor_gas
+       NULL) as calldata_floor_gas,
+    agg.state_gas
   FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} agg
   -- GLOBAL LEFT ANY JOIN: evaluates subquery once, broadcasts result, uses first match only
   GLOBAL LEFT ANY JOIN (
@@ -244,7 +265,17 @@ structlog_frames AS (
       transaction_hash,
       gas_used as receipt_gas_used,
       n_input_zero_bytes,
-      n_input_nonzero_bytes
+      n_input_nonzero_bytes,
+      -- EIP-2780 base, then 64 gas per byte of calldata (EIP-7976) and of the access list (EIP-7981)
+      toUInt64(12000)
+        + multiIf(
+            to_address IS NULL, toUInt64(12000),
+            lower(assumeNotNull(to_address)) = lower(from_address), toUInt64(0),
+            value > 0, toUInt64(9000),
+            toUInt64(3000))
+        + toUInt64(64) * toUInt64(n_input_bytes)
+        + toUInt64(1280) * toUInt64(ifNull(n_access_list_addresses, 0))
+        + toUInt64(2048) * length(access_list_storage_keys) as glamsterdam_floor_gas
     FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }}
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
       AND meta_network_name = '{{ .env.NETWORK }}'
@@ -269,7 +300,8 @@ structlog_frames AS (
 ),
 
 -- =============================================================================
--- PART 3: Build synthetic root frames for simple transfers (no structlogs)
+-- PART 3: Build synthetic root frames for simple transfers (no structlogs), at the prices before Glamsterdam:
+-- execution-processor has written a root row for these since long before the fork
 -- =============================================================================
 
 simple_transfer_frames AS (
@@ -304,7 +336,8 @@ simple_transfer_frames AS (
     toUInt64(st.receipt_gas_used) as receipt_gas_used,
     if(st.block_number >= {{ default "0" .env.PRAGUE_BLOCK_NUMBER }},
        toUInt64(21000) + toUInt64(10) * (toUInt64(st.n_input_zero_bytes) + toUInt64(4) * toUInt64(st.n_input_nonzero_bytes)),
-       NULL) as calldata_floor_gas
+       NULL) as calldata_floor_gas,
+    CAST(NULL AS Nullable(UInt64)) as state_gas
   FROM simple_transfers st
 )
 

@@ -46,6 +46,9 @@ dependencies:
 --                   Uses gas_self which excludes child frame gas for CALL/CREATE opcodes.
 --   gas_cumulative: For CALL opcodes: includes descendant gas. For others: same as gas.
 --
+-- state_gas is the part of gas that is state gas (EIP-8037, from Glamsterdam). It is NULL before the fork,
+-- which is how the models that read this table tell which gas prices a row was charged.
+--
 -- Use cases:
 --   - Dive into a specific call frame to see its opcode composition
 --   - Compare opcode usage across different frames in a transaction
@@ -68,6 +71,7 @@ SELECT
     opcode_count AS count,
     gas,
     gas_cumulative,
+    state_gas,
     memory_words_sum_before,
     memory_words_sum_after,
     memory_words_sq_sum_before,

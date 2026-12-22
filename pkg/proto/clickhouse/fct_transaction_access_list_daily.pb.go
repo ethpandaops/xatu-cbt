@@ -46,7 +46,7 @@ type FctTransactionAccessListDaily struct {
 	P95StorageKeyCount uint32 `protobuf:"varint,18,opt,name=p95_storage_key_count,json=p95StorageKeyCount,proto3" json:"p95_storage_key_count,omitempty"`
 	// Most storage keys in one access list
 	MaxStorageKeyCount uint32 `protobuf:"varint,19,opt,name=max_storage_key_count,json=maxStorageKeyCount,proto3" json:"max_storage_key_count,omitempty"`
-	// 2,400 per address plus 1,900 per key, the EIP-2930 warming charge
+	// The warming charge: 2,400 per address plus 1,900 per key (EIP-2930), and from Glamsterdam 2,900 plus 2,000 (EIP-8038)
 	Eip2930Gas uint64 `protobuf:"varint,20,opt,name=eip2930_gas,json=eip2930Gas,proto3" json:"eip2930_gas,omitempty"`
 	// 1,280 per address plus 2,048 per key, the EIP-7981 data charge
 	Eip7981DataGas uint64 `protobuf:"varint,21,opt,name=eip7981_data_gas,json=eip7981DataGas,proto3" json:"eip7981_data_gas,omitempty"`
@@ -194,7 +194,7 @@ type ListFctTransactionAccessListDailyRequest struct {
 	P95StorageKeyCount *UInt32Filter `protobuf:"bytes,8,opt,name=p95_storage_key_count,json=p95StorageKeyCount,proto3" json:"p95_storage_key_count,omitempty"`
 	// Filter by max_storage_key_count - Most storage keys in one access list (optional)
 	MaxStorageKeyCount *UInt32Filter `protobuf:"bytes,9,opt,name=max_storage_key_count,json=maxStorageKeyCount,proto3" json:"max_storage_key_count,omitempty"`
-	// Filter by eip2930_gas - 2,400 per address plus 1,900 per key, the EIP-2930 warming charge (optional)
+	// Filter by eip2930_gas - The warming charge: 2,400 per address plus 1,900 per key (EIP-2930), and from Glamsterdam 2,900 plus 2,000 (EIP-8038) (optional)
 	Eip2930Gas *UInt64Filter `protobuf:"bytes,10,opt,name=eip2930_gas,json=eip2930Gas,proto3" json:"eip2930_gas,omitempty"`
 	// Filter by eip7981_data_gas - 1,280 per address plus 2,048 per key, the EIP-7981 data charge (optional)
 	Eip7981DataGas *UInt64Filter `protobuf:"bytes,11,opt,name=eip7981_data_gas,json=eip7981DataGas,proto3" json:"eip7981_data_gas,omitempty"`
