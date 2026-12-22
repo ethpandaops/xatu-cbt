@@ -77,9 +77,9 @@ def check(condition, message):
     print(f"SELECT throwIf(NOT ({condition}), '{message}');")
 
 
-ZEROS = ("(availability_pct, success_count, failure_count, missing_count, probe_count, min_response_time_ms, "
+ZEROS = ("((availability_pct, success_count, failure_count, missing_count, probe_count, min_response_time_ms, "
          "p50_response_time_ms, p95_response_time_ms, p99_response_time_ms, max_response_time_ms, unique_peer_count, "
-         "unique_client_count, unique_implementation_count) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)")
+         "unique_client_count, unique_implementation_count) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))")
 
 print(target())
 print(
