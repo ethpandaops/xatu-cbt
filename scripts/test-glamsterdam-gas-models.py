@@ -15,7 +15,7 @@ OPCODE = "int_transaction_call_frame_opcode_gas"
 OPCODE_RESOURCE = "int_transaction_call_frame_opcode_resource_gas"
 RESOURCE = "int_transaction_resource_gas"
 ACCESS_LIST = "fct_transaction_access_list_daily"
-CONTRACT = "int_block_transaction_contract_gas"
+CONTRACT, BLOCK_CONTRACT = "int_block_transaction_contract_gas", "int_block_contract_gas"
 RESOURCES = ("compute", "memory", "address_access", "state_growth", "history", "bloom_topics", "block_size")
 BEFORE, AFTER = 100, 200
 SENDER, ACCOUNT, PRECOMPILE = "0x5b11", "0x10a2", f"0x{1:040x}"
@@ -77,6 +77,7 @@ target(OPCODE_RESOURCE)
 target(RESOURCE)
 target(ACCESS_LIST)
 target(CONTRACT)
+target(BLOCK_CONTRACT)
 source(AGG, "block_number, transaction_hash, call_frame_id, operation",
        "block_number UInt64, transaction_hash FixedString(66), transaction_index UInt32 DEFAULT 0, "
        "call_frame_id UInt32, parent_call_frame_id Nullable(UInt32), depth UInt32 DEFAULT 0, "
@@ -198,6 +199,11 @@ for name, resources in (("slot created by a call", (4857 + 103 + 200, 0, 3172 + 
     CHECKS.append((f"SELECT ({', '.join('gas_' + resource for resource in RESOURCES)}) FROM {RESOURCE} "
                    f"WHERE transaction_hash = '{name}'", values(*resources), f"{name}: wrong resource split"))
 
+# An authorization on a call that runs code: 9,000 to write the account and 35,190 for its delegation.
+transaction(AFTER, "authorization and code", used=67109, intrinsic=22816, floor=15000, outside=44190,
+            outside_state=35190, opcodes=(("PUSH1", 103, 0, 0, 0),),
+            resources=(4960, 0, 19988, 35190, 3714, 0, 3257))
+
 
 def opcode_rows(block, rows):
     """Check single-execution rows: opcode, gas, state gas, cold accesses, memory words, then the expected split."""
@@ -236,13 +242,17 @@ run(OPCODE_RESOURCE)
 run(RESOURCE)
 run(ACCESS_LIST)
 run(CONTRACT)
+run(BLOCK_CONTRACT)
 for item in CHECKS:
     check(*item)
 
 # One day holds both sides of the fork: 1 address and 5 keys before it, 2 addresses and 6 keys after.
 check(f"SELECT (address_count, storage_key_count, eip2930_gas) FROM {ACCESS_LIST}",
       f"(3, 11, {2400 + 5 * 1900 + 2 * 2900 + 6 * 2000})", "The access list must cost what its fork charges")
-check(f"SELECT arraySort(groupArray((toStringCutToZero(transaction_hash), gas))) FROM {CONTRACT} WHERE block_number = {AFTER}",
-      "[('creation', 249432), ('precompile', 3000), ('selfdestruct to a new account', 200603)]",
-      "Only contracts and precompiles use contract gas")
+check(f"SELECT arraySort(groupArray((toStringCutToZero(transaction_hash), gas))) FROM {CONTRACT} "
+      f"WHERE block_number = {AFTER}",
+      "[('authorization and code', 103), ('creation', 249432), ('precompile', 3000), "
+      "('selfdestruct to a new account', 200603)]", "Only contracts and precompiles use contract gas")
+check(f"SELECT arraySort(groupArray((target_address, gas))) FROM {BLOCK_CONTRACT} WHERE block_number = {AFTER}",
+      f"[('{PRECOMPILE}', 3000), ('{ACCOUNT}', {103 + 249432 + 200603})]", "The contracts of a block must add up")
 print("SELECT 'glamsterdam gas fixtures passed';")
