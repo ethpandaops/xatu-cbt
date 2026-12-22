@@ -130,9 +130,10 @@ jobs:
       - name: Test who the queue and exit tables count
         run: |
           python3 scripts/test-validator-queue-and-exits.py > "$RUNNER_TEMP/validator-queue-and-exits.sql"
-          docker run --rm -i --entrypoint clickhouse \
-            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
-            local --multiquery < "$RUNNER_TEMP/validator-queue-and-exits.sql"
+          docker run -d --name clickhouse -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
+          timeout 60 sh -c 'until docker exec clickhouse clickhouse-client -q "SELECT 1"; do sleep 1; done'
+          docker exec -i clickhouse clickhouse-client --multiquery < "$RUNNER_TEMP/validator-queue-and-exits.sql"
 
   finality:
     name: finality model fixtures

@@ -1,7 +1,8 @@
 """Check who the validator queue and exit tables count, and for whom.
 
-Run from the repository root with
-python3 scripts/test-validator-queue-and-exits.py | clickhouse local --multiquery
+The tables are Distributed and read over the network, as in production, so this needs a server. Run
+from the repository root with
+python3 scripts/test-validator-queue-and-exits.py | clickhouse client --multiquery
 """
 
 import re
@@ -15,6 +16,11 @@ NOON = DAY + 43_200
 ETH = 10**9
 
 
+def table(name, columns, engine):
+    print(f"CREATE TABLE {name}_local ({columns}) ENGINE = {engine};")
+    print(f"CREATE TABLE {name} AS {name}_local ENGINE = Distributed('default', currentDatabase(), {name}_local);")
+
+
 def target(name):
     migration = next(
         text for text in (p.read_text() for p in sorted(Path("migrations").glob("*.up.sql"), reverse=True))
@@ -24,7 +30,7 @@ def target(name):
     columns, engine = ddl.split(") ENGINE", 1)
     version = re.search(r"'{replica}',\s*`(\w+)`", engine)[1]
     key = engine.split("ORDER BY ")[1].splitlines()[0]
-    print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree({version}) ORDER BY {key};")
+    table(name, columns, f"ReplacingMergeTree({version}) ORDER BY {key}")
 
 
 def render(model, task, start=0, end=0):
@@ -58,28 +64,48 @@ def credentials(n, prefix="02"):
     return f"0x{prefix}" + "0" * 22 + f"{n:040x}"
 
 
+print("SET distributed_foreground_insert = 1, prefer_localhost_replica = 0;")
 for name in (QUEUE, EXITS):
     target(name)
-print("""
-CREATE TABLE dim_validator (epoch UInt32, epoch_start_date_time DateTime, validator_index UInt32, pubkey String,
-    withdrawal_address Nullable(String), status LowCardinality(String), slashed Bool, effective_balance Nullable(UInt64))
-    ENGINE = ReplacingMergeTree(epoch) ORDER BY validator_index;
-CREATE TABLE dim_validator_attribution (updated_date_time DateTime DEFAULT 1, validator_index UInt32, from_epoch UInt32,
-    to_epoch Nullable(UInt32), organisation LowCardinality(String), allocator LowCardinality(String),
-    operator String, operator_organisation LowCardinality(String), principal LowCardinality(String),
-    custodian LowCardinality(String)) ENGINE = ReplacingMergeTree(updated_date_time) ORDER BY (validator_index, from_epoch);
-CREATE TABLE canonical_beacon_state_pending_consolidation (meta_network_name String, epoch_start_date_time DateTime,
-    position_in_queue UInt32, source_index UInt32, target_index UInt32)
-    ENGINE = ReplacingMergeTree ORDER BY (epoch_start_date_time, position_in_queue);
-CREATE TABLE canonical_beacon_state_pending_deposit (meta_network_name String, epoch_start_date_time DateTime,
-    position_in_queue UInt32, pubkey String, withdrawal_credentials FixedString(66), amount UInt128)
-    ENGINE = ReplacingMergeTree ORDER BY (epoch_start_date_time, position_in_queue);
-CREATE TABLE canonical_beacon_validators (meta_network_name String, epoch_start_date_time DateTime, `index` UInt32,
-    effective_balance Nullable(UInt64)) ENGINE = ReplacingMergeTree ORDER BY (epoch_start_date_time, `index`);
-CREATE TABLE fct_validator_event (slot UInt32, slot_start_date_time DateTime, epoch UInt32, epoch_start_date_time DateTime,
-    validator_index UInt32, event_type LowCardinality(String))
-    ENGINE = ReplacingMergeTree ORDER BY (validator_index, slot_start_date_time, event_type);
-""")
+table(
+    "dim_validator",
+    "epoch UInt32, epoch_start_date_time DateTime, validator_index UInt32, pubkey String, "
+    "withdrawal_address Nullable(String), status LowCardinality(String), slashed Bool, "
+    "effective_balance Nullable(UInt64)",
+    "ReplacingMergeTree(epoch) ORDER BY validator_index",
+)
+table(
+    "dim_validator_attribution",
+    "updated_date_time DateTime DEFAULT 1, validator_index UInt32, from_epoch UInt32, "
+    "to_epoch Nullable(UInt32), organisation LowCardinality(String), "
+    "allocator LowCardinality(String), operator String, operator_organisation LowCardinality(String), "
+    "principal LowCardinality(String), custodian LowCardinality(String)",
+    "ReplacingMergeTree(updated_date_time) ORDER BY (validator_index, from_epoch)",
+)
+table(
+    "canonical_beacon_state_pending_consolidation",
+    "meta_network_name String, epoch_start_date_time DateTime, position_in_queue UInt32, "
+    "source_index UInt32, target_index UInt32",
+    "ReplacingMergeTree ORDER BY (epoch_start_date_time, position_in_queue)",
+)
+table(
+    "canonical_beacon_state_pending_deposit",
+    "meta_network_name String, epoch_start_date_time DateTime, position_in_queue UInt32, "
+    "pubkey String, withdrawal_credentials FixedString(66), amount UInt128",
+    "ReplacingMergeTree ORDER BY (epoch_start_date_time, position_in_queue)",
+)
+table(
+    "canonical_beacon_validators",
+    "meta_network_name String, epoch_start_date_time DateTime, `index` UInt32, "
+    "effective_balance Nullable(UInt64)",
+    "ReplacingMergeTree ORDER BY (epoch_start_date_time, `index`)",
+)
+table(
+    "fct_validator_event",
+    "slot UInt32, slot_start_date_time DateTime, epoch UInt32, epoch_start_date_time DateTime, "
+    "validator_index UInt32, event_type LowCardinality(String)",
+    "ReplacingMergeTree ORDER BY (validator_index, slot_start_date_time, event_type)",
+)
 
 # index: (address, status, ETH, organisation)
 validators = {
@@ -175,6 +201,6 @@ expect(rows % (counts, "c"), f"(0, 0, 1, {64 * ETH})", "The whole day must be co
 expect(rows % (counts, "unknown"), f"(1, {32 * ETH}, 0, 0)", "Validators without attribution must be unknown")
 expect(f"SELECT (count(), uniqExact(day_start_date)) FROM {EXITS} FINAL", "(4, 1)", "Only days the bounds touch are written")
 
-print("ALTER TABLE fct_validator_event DELETE WHERE validator_index = 6 SETTINGS mutations_sync = 1;")
+print("ALTER TABLE fct_validator_event_local DELETE WHERE validator_index = 6 SETTINGS mutations_sync = 1;")
 render(EXITS, 3000, DAY + 3600, DAY + 7200)
 expect(rows % (counts, "c"), "(0, 0, 0, 0)", "An entity a recount drops must keep a row of zeros")

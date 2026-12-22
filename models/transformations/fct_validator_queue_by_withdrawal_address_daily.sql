@@ -73,7 +73,8 @@ WITH
             ifNull(withdrawal_address, '') AS withdrawal_address,
             status,
             slashed,
-            ifNull(effective_balance, 0) AS effective_balance
+            ifNull(effective_balance, 0) AS effective_balance,
+            validator_index GLOBAL IN (SELECT source_index FROM consolidations) AS is_source
         FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
         WHERE status = 'active_exiting'
            OR validator_index GLOBAL IN (SELECT source_index FROM consolidations UNION ALL SELECT target_index FROM consolidations)
@@ -88,6 +89,7 @@ WITH
             v.status AS status,
             v.slashed AS slashed,
             v.effective_balance AS effective_balance,
+            v.is_source AS is_source,
             tuple(
                 ifNull(nullIf(a.organisation, ''), 'unknown'),
                 ifNull(nullIf(a.allocator, ''), 'unknown'),
@@ -124,13 +126,13 @@ WITH
         SELECT withdrawal_address, roles, 'exit' AS kind, effective_balance AS gwei, true AS is_active
         FROM attributed
         WHERE status = 'active_exiting'
-          AND validator_index GLOBAL NOT IN (SELECT source_index FROM consolidations)
+          AND NOT is_source
 
         UNION ALL
 
         SELECT withdrawal_address, roles, 'consolidation_source' AS kind, effective_balance AS gwei, status IN ('active_ongoing', 'active_exiting') AS is_active
         FROM attributed
-        WHERE validator_index GLOBAL IN (SELECT source_index FROM consolidations)
+        WHERE is_source
 
         UNION ALL
 
