@@ -53,8 +53,31 @@ dependencies:
 -- transactions this also holds 25,000 gas per authorization.
 -- EIP-3860 initcode word cost: all to Compute.
 --
+-- From Glamsterdam (the root frame's state_gas is not NULL) the base is 12,000 (EIP-2780), split in the same
+-- proportions as the 21,000:
+--     Compute=4857, History=3714, Access=172, Block Size=3257
+-- What is left of intrinsic_gas is still all Address Access. It now also holds the charges for the recipient:
+-- 3,000 for a call, 6,000 more with value, and 12,000 for a contract creation (EIP-8038).
+--
+-- Glamsterdam also charges for things outside both intrinsic gas and opcodes, in the root frame's gas. Their state
+-- gas (a created account, an authorization's delegation, the code deposit) is State Growth. The rest is Address
+-- Access (writing an authority, loading delegated code), or Compute for a creation (hashing its code) and
+-- for a transaction sent straight to a precompile.
+--
+-- A transaction without a trace has its receipt's gas as intrinsic gas and no state gas. From Glamsterdam that can be
+-- less than the 21,000 taken off it, so what is left stops at 0 instead of wrapping.
+--
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
+
+-- Gas in the root frame that neither its opcodes nor a precompile they called used
+toUInt64(greatest(toInt64(i.gas_cumulative) - toInt64(coalesce(o.total_opcode_gas, toUInt64(0)))
+    - toInt64(coalesce(p.gas, toUInt64(0))), 0)) AS outside_gas,
+-- ...and the part of it that is not state gas, from Glamsterdam
+if(i.is_glamsterdam,
+    toUInt64(greatest(toInt64(outside_gas) + toInt64(coalesce(o.gas_state_growth, toUInt64(0)))
+        - toInt64(coalesce(s.gas, toUInt64(0))), 0)),
+    toUInt64(0)) AS outside_execution_gas,
 
 -- =============================================================================
 -- CTE 1: Opcode-level resource totals per transaction
@@ -88,6 +111,7 @@ precompile_gas AS (
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND opcode_count = 0
+        AND (call_frame_id != 0 OR state_gas IS NULL)  -- From Glamsterdam a root frame also has charges of its own
     GROUP BY block_number, transaction_hash
     HAVING gas > 0
 ),
@@ -103,6 +127,7 @@ intrinsic AS (
         cf.intrinsic_gas,
         cf.gas_cumulative,
         cf.gas_refund,
+        cf.state_gas IS NOT NULL AS is_glamsterdam,
         tx.to_address,
         tx.n_input_zero_bytes,
         tx.n_input_nonzero_bytes,
@@ -111,8 +136,11 @@ intrinsic AS (
         -- Input data gas cost
         toUInt64(tx.n_input_zero_bytes) * toUInt64(4)
             + toUInt64(tx.n_input_nonzero_bytes) * toUInt64(16) AS input_data_cost,
-        -- Base cost (21000 regular, 53000 contract creation)
-        if(tx.to_address IS NULL, toUInt64(53000), toUInt64(21000)) AS base_cost,
+        -- 0x01 to 0x1ff covers every precompile (0x100 is P256VERIFY)
+        ifNull(lower(tx.to_address) BETWEEN '0x0000000000000000000000000000000000000001'
+            AND '0x00000000000000000000000000000000000001ff', 0) AS is_precompile_call,
+        -- Base cost (21000 regular, 53000 contract creation, 12000 from Glamsterdam)
+        multiIf(is_glamsterdam, toUInt64(12000), tx.to_address IS NULL, toUInt64(53000), toUInt64(21000)) AS base_cost,
         -- EIP-3860 initcode word cost for CREATE transactions
         -- 2 gas per 32-byte word of input, ceil(input_length / 32)
         if(tx.to_address IS NULL AND tx.n_input_bytes > 0,
@@ -138,10 +166,24 @@ intrinsic AS (
     WHERE cf.block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND cf.call_frame_id = 0  -- Root frame only
         AND cf.intrinsic_gas IS NOT NULL
+),
+
+-- =============================================================================
+-- CTE 4: State gas per transaction, from Glamsterdam: its opcodes' and what it paid outside them
+-- =============================================================================
+transaction_state_gas AS (
+    SELECT
+        block_number,
+        transaction_hash,
+        sum(state_gas) AS gas
+    FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+        AND state_gas > 0
+    GROUP BY block_number, transaction_hash
 )
 
 -- =============================================================================
--- FINAL: Combine all three sources
+-- FINAL: Combine all sources
 -- =============================================================================
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -152,8 +194,9 @@ SELECT
     -- gas_compute: opcode compute + precompile gas + intrinsic compute + initcode word cost
     coalesce(o.gas_compute, toUInt64(0))
         + coalesce(p.gas, toUInt64(0))
-        + if(i.is_create, toUInt64(9500), toUInt64(8500))
+        + multiIf(i.is_glamsterdam, toUInt64(4857), i.is_create, toUInt64(9500), toUInt64(8500))
         + i.initcode_word_cost
+        + if(i.is_create OR i.is_precompile_call, outside_execution_gas, toUInt64(0))
         AS gas_compute,
 
     -- gas_memory: opcode memory only (no intrinsic memory component)
@@ -162,26 +205,26 @@ SELECT
     -- gas_address_access: opcode access + intrinsic access + access list cost
     -- Access list cost (+ EIP-7702 authorizations) = intrinsic_gas - base_cost - input_data_cost - initcode_word_cost
     coalesce(o.gas_address_access, toUInt64(0))
-        + if(i.is_create, toUInt64(2800), toUInt64(300))
-        + toUInt64(i.intrinsic_gas - i.base_cost - i.input_data_cost - i.initcode_word_cost)
+        + multiIf(i.is_glamsterdam, toUInt64(172), i.is_create, toUInt64(2800), toUInt64(300))
+        + if(i.is_create OR i.is_precompile_call, toUInt64(0), outside_execution_gas)
+        + toUInt64(greatest(toInt64(i.intrinsic_gas) - toInt64(i.base_cost) - toInt64(i.input_data_cost)
+            - toInt64(i.initcode_word_cost), 0))
         AS gas_address_access,
 
     -- gas_state_growth: opcode state + intrinsic state (CREATE only) + code deposit
     -- Code deposit (200 gas/byte of deployed code) is charged post-execution for
     -- CREATE txs. Computed as residual: gas_cumulative - opcode_gas - precompile_gas.
-    coalesce(o.gas_state_growth, toUInt64(0))
-        + if(i.is_create, toUInt64(21800), toUInt64(0))
-        + if(i.is_create,
-            toUInt64(i.gas_cumulative
-                - coalesce(o.total_opcode_gas, toUInt64(0))
-                - coalesce(p.gas, toUInt64(0))),
-            toUInt64(0))
+    -- From Glamsterdam: the transaction's state gas.
+    if(i.is_glamsterdam,
+        coalesce(s.gas, toUInt64(0)),
+        coalesce(o.gas_state_growth, toUInt64(0))
+            + if(i.is_create, toUInt64(21800) + outside_gas, toUInt64(0)))
         AS gas_state_growth,
 
     -- gas_history: opcode history + intrinsic history + calldata history
     -- Calldata history uses batch rounding: intDiv(n_zero * 1 + n_nonzero * 10, 2)
     coalesce(o.gas_history, toUInt64(0))
-        + if(i.is_create, toUInt64(13200), toUInt64(6500))
+        + multiIf(i.is_glamsterdam, toUInt64(3714), i.is_create, toUInt64(13200), toUInt64(6500))
         + toUInt64(intDiv(
             toUInt64(i.n_input_zero_bytes) * toUInt64(1)
                 + toUInt64(i.n_input_nonzero_bytes) * toUInt64(10),
@@ -193,7 +236,7 @@ SELECT
 
     -- gas_block_size: intrinsic block size + calldata block size
     -- Calldata block size = input_data_cost - history_calldata (absorbs rounding residual)
-    toUInt64(5700)
+    if(i.is_glamsterdam, toUInt64(3257), toUInt64(5700))
         + toUInt64(i.input_data_cost
             - toUInt64(intDiv(
                 toUInt64(i.n_input_zero_bytes) * toUInt64(1)
@@ -213,6 +256,9 @@ GLOBAL LEFT JOIN opcode_resources o
 GLOBAL LEFT JOIN precompile_gas p
     ON i.block_number = p.block_number
     AND i.transaction_hash = p.transaction_hash
+GLOBAL LEFT JOIN transaction_state_gas s
+    ON i.block_number = s.block_number
+    AND i.transaction_hash = s.transaction_hash
 SETTINGS
     max_threads = 8,
     max_bytes_before_external_group_by = 10000000000,

@@ -16,11 +16,17 @@ tags:
   - block
 dependencies:
   - "{{transformation}}.int_transaction_call_frame"
+  - "{{transformation}}.int_transaction_call_frame_opcode_gas"
 ---
 -- Gas each contract used within each transaction of a block, the flows from transactions to contracts.
 -- gas is the frames' own gas, excluding their children, so contracts add up without double counting. Root frames
 -- count as a CALL to the transaction's target. Frames without a target or a call type are left out, and so are
 -- contracts that used no gas (calls to accounts without code).
+--
+-- From Glamsterdam the root frame of a call also holds what the transaction pays outside its opcodes, such as an
+-- authorization or the account a transfer creates. No contract used that, so only the root's opcodes count.
+-- A direct call to a precompile runs no opcodes and is left out, as it is before the fork. A creation keeps all of
+-- its root gas: the state gas for its account and code is what the new contract cost.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -38,8 +44,16 @@ FROM (
         call_frame_id,
         assumeNotNull(target_address) AS target,
         if(call_type = '' AND call_frame_id = 0, 'CALL', call_type) AS frame_call_type,
-        gas
-    FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
+        if(state_gas IS NULL OR call_frame_id != 0 OR call_type != '', gas, ifNull(root_opcode_gas, 0)) AS gas
+    FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} AS frames FINAL
+    GLOBAL LEFT JOIN (
+        SELECT block_number, transaction_hash, sum(gas) AS root_opcode_gas
+        FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame_opcode_gas" "helpers" "from" }} FINAL
+        WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
+            AND call_frame_id = 0
+            AND state_gas IS NOT NULL
+        GROUP BY block_number, transaction_hash
+    ) AS root_opcodes USING (block_number, transaction_hash)
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND target_address IS NOT NULL
         AND (call_type != '' OR call_frame_id = 0)

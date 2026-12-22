@@ -3,10 +3,11 @@ syntax = "proto3";
 package cbt;
 
 import "common.proto";
+import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// Aggregated opcode-level gas usage per call frame. Enables per-frame opcode analysis.
 
+// Aggregated opcode-level gas usage per call frame. Enables per-frame opcode analysis.
 message IntTransactionCallFrameOpcodeGas {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -42,6 +43,8 @@ message IntTransactionCallFrameOpcodeGas {
   uint64 error_count = 26;
   // The name of the network
   string meta_network_name = 27;
+  // The state gas (EIP-8037) in gas. NULL before Glamsterdam
+  google.protobuf.UInt64Value state_gas = 28;
 }
 
 // Request for listing int_transaction_call_frame_opcode_gas records
@@ -85,18 +88,20 @@ message ListIntTransactionCallFrameOpcodeGasRequest {
   UInt64Filter cold_access_count = 16;
   // Filter by error_count - Number of times this opcode resulted in an error in this frame (optional)
   UInt64Filter error_count = 17;
+  // Filter by state_gas - The state gas (EIP-8037) in gas. NULL before Glamsterdam (optional)
+  NullableUInt64Filter state_gas = 18;
 
   // The maximum number of int_transaction_call_frame_opcode_gas to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 18;
+  int32 page_size = 300001;
   // A page token, received from a previous `ListIntTransactionCallFrameOpcodeGas` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 19;
+  string page_token = 300002;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 20;
+  string order_by = 300003;
 }
 
 // Response for listing int_transaction_call_frame_opcode_gas records
@@ -121,7 +126,7 @@ message GetIntTransactionCallFrameOpcodeGasResponse {
 
 // Query int_transaction_call_frame_opcode_gas data
 service IntTransactionCallFrameOpcodeGasService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Aggregated opcode-level gas usage per call frame. Enables per-frame opcode analysis.
   rpc List(ListIntTransactionCallFrameOpcodeGasRequest) returns (ListIntTransactionCallFrameOpcodeGasResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntTransactionCallFrameOpcodeGasRequest) returns (GetIntTransactionCallFrameOpcodeGasResponse);

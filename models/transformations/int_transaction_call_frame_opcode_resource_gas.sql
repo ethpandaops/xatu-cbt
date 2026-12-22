@@ -28,8 +28,9 @@ dependencies:
 -- Every opcode's gas is split into exactly 7 buckets that sum to gas:
 --   gas_compute        - Pure computation (arithmetic, stack, control flow)
 --   gas_memory         - Memory expansion cost
---   gas_address_access - Cold address/storage access premium (EIP-2929)
---   gas_state_growth   - New storage slot / contract creation cost
+--   gas_address_access - Cold address/storage access premium (EIP-2929), from Glamsterdam also account and
+--                        storage writes (EIP-8038)
+--   gas_state_growth   - New storage slot / contract creation cost, from Glamsterdam the state gas (EIP-8037)
 --   gas_history        - LOG data storage cost
 --   gas_bloom_topics   - LOG bloom filter topic indexing
 --   gas_block_size     - Always 0 at opcode level (only at transaction level)
@@ -61,6 +62,17 @@ dependencies:
 -- CREATE family: compute = 1000*count, memory = mem_exp, access = 250*count,
 --                state = gas - 1000*count - 6700*count - 250*count - mem_exp, history = 6700*count
 -- SELFDESTRUCT:  compute = 5000 * count, access = cold * 2600, state = remainder
+--
+-- From Glamsterdam (state_gas is not NULL) these rules replace the ones above. State growth is the state gas
+-- (EIP-8037), and the rest of the gas follows EIP-8038's components: reading and writing accounts and
+-- storage is access.
+--
+-- Account reads: BALANCE, EXTCODESIZE, EXTCODEHASH, EXTCODECOPY and the CALL family: access = cold * 2900,
+--                memory = mem_exp, compute = remainder. As before the fork, compute includes what a CALL
+--                pays to transfer value: the row doesn't say how many calls did.
+-- SSTORE:        compute = 100 * count, access = remainder (cold * 2000, and 10000 for a first change)
+-- CREATE family: access = 12000 * count, memory = mem_exp, compute = remainder (hashing and initcode words)
+-- SELFDESTRUCT:  compute = 5000 * count, access = remainder (cold * 3000, and 9000 for a new account)
 --
 -- =============================================================================
 -- UNDERFLOW PROTECTION (Priority-Based Clamping)
@@ -103,6 +115,25 @@ source AS (
             AS mem_exp,
         cold_access_count AS cold,
         meta_network_name,
+
+        -- === Glamsterdam: opcodes whose rule changed, and their split of the gas that isn't state gas ===
+        state_gas IS NOT NULL AND opcode IN (
+            'BALANCE', 'EXTCODESIZE', 'EXTCODEHASH', 'EXTCODECOPY', 'CALL', 'STATICCALL', 'DELEGATECALL',
+            'CALLCODE', 'SSTORE', 'CREATE', 'CREATE2', 'SELFDESTRUCT'
+        ) AS repriced,
+        ifNull(state_gas, toUInt64(0)) AS state_growth,
+        toUInt64(gas - state_growth) AS execution_gas,
+        if(opcode IN ('SSTORE', 'SELFDESTRUCT', 'BALANCE', 'EXTCODESIZE', 'EXTCODEHASH'),
+            toUInt64(0), least(mem_exp, execution_gas)) AS repriced_memory,
+        least(
+            multiIf(
+                opcode = 'SSTORE', toUInt64(execution_gas - least(toUInt64(100) * count, execution_gas)),
+                opcode = 'SELFDESTRUCT', toUInt64(execution_gas - least(toUInt64(5000) * count, execution_gas)),
+                opcode IN ('CREATE', 'CREATE2'), toUInt64(12000) * count,
+                toUInt64(2900) * cold_access_count
+            ),
+            toUInt64(execution_gas - repriced_memory)
+        ) AS repriced_access,
 
         -- === Priority-clamped values for underflow protection ===
 
@@ -171,6 +202,8 @@ SELECT
 
     -- gas_compute
     CASE
+        WHEN repriced THEN toUInt64(execution_gas - repriced_memory - repriced_access)
+
         -- Pure compute opcodes: all gas is compute
         WHEN opcode IN (
             'STOP', 'ADD', 'MUL', 'SUB', 'DIV', 'SDIV', 'MOD', 'SMOD',
@@ -235,6 +268,8 @@ SELECT
 
     -- gas_memory
     CASE
+        WHEN repriced THEN repriced_memory
+
         WHEN opcode IN (
             'MLOAD', 'MSTORE', 'MSTORE8', 'RETURN', 'REVERT',
             'MCOPY', 'KECCAK256', 'CALLDATACOPY', 'CODECOPY', 'RETURNDATACOPY'
@@ -256,6 +291,8 @@ SELECT
 
     -- gas_address_access
     CASE
+        WHEN repriced THEN repriced_access
+
         -- Access opcodes: access = min(cold * 2500, gas - compute)
         WHEN opcode IN ('BALANCE', 'EXTCODESIZE', 'EXTCODEHASH')
         THEN access_account_access
@@ -284,6 +321,8 @@ SELECT
 
     -- gas_state_growth
     CASE
+        WHEN repriced THEN state_growth
+
         -- SSTORE: remainder after compute + access (safe: sum = gas by construction)
         WHEN opcode = 'SSTORE'
         THEN toUInt64(gas - sstore_compute - sstore_access)
@@ -301,6 +340,8 @@ SELECT
 
     -- gas_history
     CASE
+        WHEN repriced THEN toUInt64(0)
+
         -- LOG0: history = remainder after compute + memory (no bloom)
         WHEN opcode = 'LOG0' THEN toUInt64(log_remaining)
 

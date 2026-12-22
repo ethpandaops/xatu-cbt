@@ -3,6 +3,10 @@
 
 package clickhouse
 
+import (
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
+)
+
 // IntTransactionCallFrameOpcodeGasRow is a ClickHouse-scannable result row for the int_transaction_call_frame_opcode_gas table.
 // Field types match the SELECT column expressions produced by
 // BuildListIntTransactionCallFrameOpcodeGasQuery and BuildGetIntTransactionCallFrameOpcodeGasQuery: DateTime columns are unix
@@ -27,6 +31,7 @@ type IntTransactionCallFrameOpcodeGasRow struct {
 	ColdAccessCount uint64 `ch:"cold_access_count" json:"cold_access_count"`
 	ErrorCount uint64 `ch:"error_count" json:"error_count"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	StateGas *uint64 `ch:"state_gas" json:"state_gas"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -57,5 +62,8 @@ func (r *IntTransactionCallFrameOpcodeGasRow) ToProto() *IntTransactionCallFrame
 	p.ColdAccessCount = r.ColdAccessCount
 	p.ErrorCount = r.ErrorCount
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.StateGas != nil {
+		p.StateGas = wrapperspb.UInt64(*r.StateGas)
+	}
 	return p
 }

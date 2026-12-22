@@ -46,6 +46,9 @@ dependencies:
 --                   Uses gas_self which excludes child frame gas for CALL/CREATE opcodes.
 --   gas_cumulative: For CALL opcodes: includes descendant gas. For others: same as gas.
 --
+-- state_gas is the part of gas that is state gas (EIP-8037, from Glamsterdam). It is NULL before the fork,
+-- which is how the models that read this table tell which gas prices a row was charged.
+--
 -- Use cases:
 --   - Dive into a specific call frame to see its opcode composition
 --   - Compare opcode usage across different frames in a transaction
@@ -75,7 +78,8 @@ SELECT
     memory_expansion_gas,
     cold_access_count,
     error_count,
-    meta_network_name
+    meta_network_name,
+    state_gas
 FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} AS agg
 WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND meta_network_name = '{{ .env.NETWORK }}'
