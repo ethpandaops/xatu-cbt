@@ -1,0 +1,32 @@
+model: fct_block_first_seen_histogram_by_slot_in_epoch_daily
+network: mainnet
+dataset: clients_blocks
+extra_models: [fct_block_first_seen_by_slot_in_epoch_daily]
+assertions:
+    - name: Buckets add up to the daily block counts and to those seen after 3 s
+      sql: |
+        SELECT
+          (SELECT sum(block_count) FROM fct_block_first_seen_histogram_by_slot_in_epoch_daily FINAL) AS blocks,
+          (
+            SELECT count() FROM (
+              SELECT day_start_date, slot_in_epoch_group, proposal_status, sum(block_count) AS n,
+                     sumIf(block_count, bucket_lower_ms >= 3100) AS after_3100,
+                     sumIf(block_count, bucket_lower_ms >= 3000) AS from_3000
+              FROM fct_block_first_seen_histogram_by_slot_in_epoch_daily FINAL
+              GROUP BY day_start_date, slot_in_epoch_group, proposal_status
+              HAVING n > 0
+            ) AS h
+            GLOBAL FULL OUTER JOIN (
+              SELECT day_start_date, slot_in_epoch_group, proposal_status, block_count, after_3s_block_count
+              FROM fct_block_first_seen_by_slot_in_epoch_daily FINAL
+              WHERE block_count > 0
+            ) AS d USING (day_start_date, slot_in_epoch_group, proposal_status)
+            WHERE h.n != d.block_count OR d.after_3s_block_count NOT BETWEEN h.after_3100 AND h.from_3000
+          ) AS mismatches
+      assertions:
+        - type: greater_than
+          column: blocks
+          value: 40
+        - type: equals
+          column: mismatches
+          value: 0
