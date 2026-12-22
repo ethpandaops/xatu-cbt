@@ -34,8 +34,7 @@ dependencies:
 -- PRAGUE_BLOCK_NUMBER and 0x100 only from OSAKA_BLOCK_NUMBER: earlier calls to them reached empty accounts.
 --
 -- Frames carry no precompile outcome, so failed calls count. Blocks missing from int_transaction_call_frame read
--- as no calls. On mainnet, structlog frames hold precompile calls only from block 23,272,871, as for
--- int_block_precompile_call, so blocks before it are not written and must be read as missing, not as zero.
+-- as no calls.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     [
@@ -62,7 +61,6 @@ WITH
     '0x0000000000000000000000000000000000000100' AS p256_verify,
     {{ default "0" .env.PRAGUE_BLOCK_NUMBER }} AS prague_block,
     {{ default "0" .env.OSAKA_BLOCK_NUMBER }} AS osaka_block,
-    if('{{ .env.NETWORK }}' = 'mainnet', 23272871, 0) AS first_covered_block,
 frames AS (
     SELECT
         block_number,
@@ -81,7 +79,7 @@ frames AS (
             OR (target = p256_verify AND block_number >= osaka_block)
         ) AS is_precompile_call
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
-    WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
 ),
 verifier_transactions AS (
     SELECT DISTINCT block_number, transaction_hash
@@ -97,7 +95,7 @@ created AS (
         argMax((result_address, error), updated_date_time) AS root,
         lower(if(root.2 IS NULL, ifNull(root.1, ''), '')) AS created_address
     FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }}
-    WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND meta_network_name = '{{ .env.NETWORK }}'
         AND internal_index = 1
         AND action_type = 'create'

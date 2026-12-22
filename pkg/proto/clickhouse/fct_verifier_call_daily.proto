@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 23,272,871, where int_verifier_precompile_call starts
+// Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 21,313,920, where int_verifier_precompile_call starts
 message FctVerifierCallDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -95,7 +95,7 @@ message GetFctVerifierCallDailyResponse {
 
 // Query fct_verifier_call_daily data
 service FctVerifierCallDailyService {
-  // List records | Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 23,272,871, where int_verifier_precompile_call starts
+  // List records | Calls into verifiers per day, with the bridge they serve and the precompiles they used. On mainnet from block 21,313,920, where int_verifier_precompile_call starts
   rpc List(ListFctVerifierCallDailyRequest) returns (ListFctVerifierCallDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_verifier_call_daily"
