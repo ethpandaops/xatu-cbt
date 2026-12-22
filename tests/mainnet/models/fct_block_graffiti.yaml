@@ -1,5 +1,8 @@
 model: fct_block_graffiti
 network: mainnet
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
 external_data:
     canonical_beacon_block_graffiti:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/canonical_beacon_block_graffiti_v3.parquet
@@ -521,12 +524,13 @@ assertions:
         - type: equals
           column: mismatched
           value: 0
-    - name: Any entity set on a block matches the proposer's dim_node mapping
+    - name: Any organisation set on a block matches the proposer's attribution as of the block's epoch
       sql: |
         SELECT COUNT(*) AS mismatched
         FROM fct_block_graffiti AS g FINAL
-        GLOBAL LEFT JOIN (SELECT validator_index, source FROM dim_node FINAL) AS d ON g.proposer_index = d.validator_index
-        WHERE g.entity != '' AND g.entity != d.source
+        GLOBAL ASOF LEFT JOIN (SELECT validator_index, from_epoch, organisation FROM dim_validator_attribution FINAL) AS va
+            ON g.proposer_index = va.validator_index AND g.epoch >= va.from_epoch
+        WHERE g.organisation != '' AND g.organisation != va.organisation
       assertions:
         - type: equals
           column: mismatched

@@ -1,5 +1,8 @@
 model: fct_block_graffiti_client_version_by_entity_hourly
 network: mainnet
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
 external_data:
     canonical_beacon_block_graffiti:
         url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/canonical_beacon_block_graffiti_v3.parquet
@@ -22,18 +25,18 @@ assertions:
     - name: Counts match the per-block model
       sql: |
         SELECT COUNT(*) AS mismatched FROM (
-          SELECT hour_start_date_time, entity, layer, client, version, commit_prefix, release_status, block_count
+          SELECT hour_start_date_time, organisation, operator_organisation, layer, client, version, commit_prefix, release_status, block_count
           FROM fct_block_graffiti_client_version_by_entity_hourly FINAL
         ) AS a
         FULL OUTER JOIN (
-          SELECT toStartOfHour(slot_start_date_time) AS hour_start_date_time, entity, lc.1 AS layer, lc.2 AS client, lc.3 AS version, lc.4 AS commit_prefix, lc.5 AS release_status, toUInt32(count()) AS block_count
+          SELECT toStartOfHour(slot_start_date_time) AS hour_start_date_time, if(organisation = '', 'unknown', organisation) AS organisation, if(operator_organisation = '', 'unknown', operator_organisation) AS operator_organisation, lc.1 AS layer, lc.2 AS client, lc.3 AS version, lc.4 AS commit_prefix, lc.5 AS release_status, toUInt32(count()) AS block_count
           FROM int_block_graffiti_release FINAL
           ARRAY JOIN [
             ('consensus', consensus_client, consensus_client_version, consensus_client_commit, consensus_client_release_status),
             ('execution', execution_client, execution_client_version, execution_client_commit, execution_client_release_status)
           ] AS lc
-          GROUP BY hour_start_date_time, entity, layer, client, version, commit_prefix, release_status
-        ) AS b USING (hour_start_date_time, entity, layer, client, version, commit_prefix, release_status)
+          GROUP BY hour_start_date_time, organisation, operator_organisation, layer, client, version, commit_prefix, release_status
+        ) AS b USING (hour_start_date_time, organisation, operator_organisation, layer, client, version, commit_prefix, release_status)
         WHERE a.block_count != b.block_count
       assertions:
         - type: equals
@@ -50,9 +53,9 @@ assertions:
     - name: One row per key
       sql: |
         SELECT COUNT(*) AS duplicate_keys FROM (
-          SELECT hour_start_date_time, entity, layer, client, version, commit_prefix, release_status
+          SELECT hour_start_date_time, organisation, operator_organisation, layer, client, version, commit_prefix, release_status
           FROM fct_block_graffiti_client_version_by_entity_hourly FINAL
-          GROUP BY hour_start_date_time, entity, layer, client, version, commit_prefix, release_status
+          GROUP BY hour_start_date_time, organisation, operator_organisation, layer, client, version, commit_prefix, release_status
           HAVING COUNT(*) > 1
         )
       assertions:

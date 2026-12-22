@@ -84,6 +84,66 @@ func BuildListFctBlockGraffitiClientVersionByEntityDailyQuery(req *ListFctBlockG
 		}
 	}
 
+	// Add filter for column: organisation
+	if req.Organisation != nil {
+		switch filter := req.Organisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator_organisation
+	if req.OperatorOrganisation != nil {
+		switch filter := req.OperatorOrganisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator_organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator_organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator_organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator_organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator_organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator_organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator_organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: entity
 	if req.Entity != nil {
 		switch filter := req.Entity.Filter.(type) {
@@ -319,7 +379,7 @@ func BuildListFctBlockGraffitiClientVersionByEntityDailyQuery(req *ListFctBlockG
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "entity", "layer", "client", "version", "commit_prefix", "release_status", "block_count"}
+		validFields := []string{"updated_date_time", "day_start_date", "organisation", "operator_organisation", "entity", "layer", "client", "version", "commit_prefix", "release_status", "block_count"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -327,11 +387,11 @@ func BuildListFctBlockGraffitiClientVersionByEntityDailyQuery(req *ListFctBlockG
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY day_start_date" + ", entity" + ", layer" + ", client" + ", version" + ", commit_prefix" + ", release_status"
+		orderByClause = " ORDER BY day_start_date" + ", organisation" + ", operator_organisation" + ", layer" + ", client" + ", version" + ", commit_prefix" + ", release_status"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "entity", "layer", "client", "version", "commit_prefix", "release_status", "block_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "organisation", "operator_organisation", "entity", "layer", "client", "version", "commit_prefix", "release_status", "block_count"}
 
 	return BuildParameterizedQuery("fct_block_graffiti_client_version_by_entity_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -348,10 +408,10 @@ func BuildGetFctBlockGraffitiClientVersionByEntityDailyQuery(req *GetFctBlockGra
 	qb.AddCondition("day_start_date", "=", req.DayStartDate)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY day_start_date, entity, layer, client, version, commit_prefix, release_status"
+	orderByClause := " ORDER BY day_start_date, organisation, operator_organisation, layer, client, version, commit_prefix, release_status"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "entity", "layer", "client", "version", "commit_prefix", "release_status", "block_count"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "organisation", "operator_organisation", "entity", "layer", "client", "version", "commit_prefix", "release_status", "block_count"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_graffiti_client_version_by_entity_daily", columns, qb, orderByClause, 1, 0, options...)

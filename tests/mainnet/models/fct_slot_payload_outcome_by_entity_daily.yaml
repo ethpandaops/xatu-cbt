@@ -1,0 +1,94 @@
+model: fct_slot_payload_outcome_by_entity_daily
+network: mainnet
+# The fct_slot_payload_outcome fixture: that model's fill buffer needs a window longer than 15
+# minutes, which the clients_blocks dataset is not.
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
+    # This fixture predates Gloas, so it has no included PTC votes to drive the vote table.
+    - int_block_payload_ptc_vote_canonical
+external_data:
+    beacon_api_eth_v1_events_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_beacon_api_eth_v1_events_block.parquet
+        network_column: meta_network_name
+    beacon_api_eth_v1_events_block_gossip:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_beacon_api_eth_v1_events_block_gossip.parquet
+        network_column: meta_network_name
+    beacon_api_eth_v1_proposer_duty:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_beacon_api_eth_v1_proposer_duty.parquet
+        network_column: meta_network_name
+    canonical_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_canonical_beacon_block.parquet
+        network_column: meta_network_name
+    canonical_beacon_proposer_duty:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_canonical_beacon_proposer_duty.parquet
+        network_column: meta_network_name
+    libp2p_gossipsub_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_reorg_hourly_libp2p_gossipsub_beacon_block.parquet
+        network_column: meta_network_name
+    ethseer_validator_entity:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_graffiti_ethseer_validator_entity.parquet
+        network_column: meta_network_name
+# Runs the per-position table in the same databases, so the assertions below can check the
+# entity rows of each day and position group add up to it.
+extra_models:
+    - fct_slot_payload_outcome_by_slot_in_epoch_daily
+assertions:
+    - name: Entity rows of each day and position group sum to the per-position table
+      sql: |
+        SELECT count() AS mismatches
+        FROM (
+          SELECT day_start_date, slot_in_epoch_group,
+                 sum(slot_count) AS slots, sum(block_count) AS blocks, sum(orphaned_block_count) AS orphaned,
+                 sum(missed_slot_count) AS missed, sum(full_payload_count) AS full_payloads
+          FROM fct_slot_payload_outcome_by_entity_daily FINAL
+          GROUP BY day_start_date, slot_in_epoch_group
+        ) AS e
+        GLOBAL FULL OUTER JOIN (
+          SELECT day_start_date, multiIf(slot_in_epoch = 0, '0', slot_in_epoch = 1, '1', '2-31') AS slot_in_epoch_group,
+                 sum(slot_count) AS slots, sum(block_count) AS blocks, sum(orphaned_block_count) AS orphaned,
+                 sum(missed_slot_count) AS missed, sum(full_payload_count) AS full_payloads
+          FROM fct_slot_payload_outcome_by_slot_in_epoch_daily FINAL
+          GROUP BY day_start_date, slot_in_epoch_group
+        ) AS p USING (day_start_date, slot_in_epoch_group)
+        WHERE e.slots != p.slots OR e.blocks != p.blocks OR e.orphaned != p.orphaned
+           OR e.missed != p.missed OR e.full_payloads != p.full_payloads
+      expected:
+        mismatches: 0
+    - name: Each entity counts the proposals fct_block_proposer_by_entity gives it
+      sql: |
+        SELECT
+          (SELECT count() FROM fct_slot_payload_outcome_by_entity_daily FINAL WHERE slot_count > 0) AS entity_rows,
+          (SELECT uniqExact(organisation) FROM fct_slot_payload_outcome_by_entity_daily FINAL WHERE organisation != 'unknown') AS named_organisations,
+          (
+            SELECT count()
+            FROM (
+              SELECT day_start_date, slot_in_epoch_group, organisation, operator_organisation,
+                     slot_count, orphaned_block_count, missed_slot_count
+              FROM fct_slot_payload_outcome_by_entity_daily FINAL
+              WHERE slot_count > 0
+            ) AS e
+            GLOBAL FULL OUTER JOIN (
+              SELECT toDate(slot_start_date_time) AS day_start_date,
+                     multiIf(slot % 32 = 0, '0', slot % 32 = 1, '1', '2-31') AS slot_in_epoch_group,
+                     organisation, operator_organisation,
+                     toUInt32(count()) AS slot_count,
+                     toUInt32(countIf(`status` = 'orphaned')) AS orphaned_block_count,
+                     toUInt32(countIf(`status` = 'missed')) AS missed_slot_count
+              FROM fct_block_proposer_by_entity FINAL
+              WHERE slot GLOBAL IN (SELECT slot FROM fct_slot_payload_outcome FINAL)
+              GROUP BY day_start_date, slot_in_epoch_group, organisation, operator_organisation
+            ) AS b USING (day_start_date, slot_in_epoch_group, organisation, operator_organisation)
+            WHERE e.slot_count != b.slot_count OR e.orphaned_block_count != b.orphaned_block_count
+               OR e.missed_slot_count != b.missed_slot_count
+          ) AS mismatches
+      assertions:
+        - type: greater_than
+          column: entity_rows
+          value: 3
+        - type: greater_than
+          column: named_organisations
+          value: 0
+        - type: equals
+          column: mismatches
+          value: 0

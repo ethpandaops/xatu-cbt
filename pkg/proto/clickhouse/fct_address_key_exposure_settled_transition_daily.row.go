@@ -15,6 +15,7 @@ type FctAddressKeyExposureSettledTransitionDailyRow struct {
 	FromKeyExposure string `ch:"from_key_exposure" json:"from_key_exposure"`
 	ToKeyExposure string `ch:"to_key_exposure" json:"to_key_exposure"`
 	EthTier uint32 `ch:"eth_tier" json:"eth_tier"`
+	FirstSigned bool `ch:"first_signed" json:"first_signed"`
 	AddressCount uint32 `ch:"address_count" json:"address_count"`
 	BalanceBefore string `ch:"balance_before" json:"balance_before"`
 	BalanceAfter string `ch:"balance_after" json:"balance_after"`
@@ -34,6 +35,7 @@ func (r *FctAddressKeyExposureSettledTransitionDailyRow) ToProto() *FctAddressKe
 	p.FromKeyExposure = r.FromKeyExposure
 	p.ToKeyExposure = r.ToKeyExposure
 	p.EthTier = r.EthTier
+	p.FirstSigned = r.FirstSigned
 	p.AddressCount = r.AddressCount
 	p.BalanceBefore = r.BalanceBefore
 	p.BalanceAfter = r.BalanceAfter

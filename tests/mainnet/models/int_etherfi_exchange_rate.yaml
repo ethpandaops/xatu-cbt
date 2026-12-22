@@ -1,0 +1,35 @@
+model: int_etherfi_exchange_rate
+network: mainnet
+# Blocks 25496000-25544999, one interval, around the EtherFiRedemptionManager and WithdrawRequestNFT
+# upgrades at block 25533308 so both event versions of each appear. Every log of the LiquidityPool,
+# WithdrawRequestNFT, PriorityWithdrawalQueue, EtherFiRedemptionManager and EtherFiAdmin, plus up to
+# 40 logs per matching topic0 from other contracts that must be ignored. Blocks are those the logs
+# and traces reference.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/etherfi_canonical_execution_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every LiquidityPool rebase is kept with its totals and share rate
+      sql: |
+        SELECT
+          count() AS n,
+          countIf(
+            event_block_number = 25498881
+            AND log_index = 523
+            AND total_pooled_ether_wei = toUInt256('1883518737428787287843017')
+            AND total_shares = toUInt256('1714081027632468227365310')
+            AND abs(share_rate - 1.0988504668477375) < 1e-12
+            AND event_date_time = toDateTime('2026-07-10 01:23:47')
+          ) AS golden
+        FROM int_etherfi_exchange_rate FINAL
+      assertions:
+        - type: equals
+          column: n
+          value: 35
+        - type: equals
+          column: golden
+          value: 1

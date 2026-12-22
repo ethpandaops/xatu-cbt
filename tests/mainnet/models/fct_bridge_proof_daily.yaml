@@ -1,0 +1,47 @@
+model: fct_bridge_proof_daily
+network: mainnet
+dataset: op_stack_bridge
+# The OP Stack fixture has no storage diffs, which Lighter's batch model needs.
+skip_wait:
+    - int_lighter_batch
+assertions:
+    # Counted from the fixture's DisputeGameCreated logs outside ClickHouse. OP
+    # Mainnet's own and shared factories both count under op_mainnet, Unichain's
+    # own factory under unichain. No game created in the window resolved in it.
+    - name: Games created per day and chain match the raw logs
+      sql: |
+        SELECT
+          sumIf(created_count, chain = 'op_mainnet' AND day_start_date = '2026-12-14') AS op_14,
+          sumIf(created_count, chain = 'op_mainnet' AND day_start_date = '2026-12-16') AS op_16,
+          sumIf(created_count, chain = 'unichain' AND day_start_date = '2026-12-14') AS unichain_14,
+          sumIf(created_count, chain = 'base' AND day_start_date = '2026-12-15') AS base_15,
+          sumIf(open_count, chain = 'base' AND day_start_date = '2026-12-16') AS base_open_16,
+          sum(resolved_for_count + resolved_against_count) AS resolved,
+          countIf(kind != 'dispute_game') AS other_kinds,
+          countIf(chain = 'op_mainnet' AND day_start_date = '2026-12-16' AND NOT has(shared_with, 'unichain')) AS unshared
+        FROM fct_bridge_proof_daily FINAL
+        WHERE day_start_date BETWEEN '2026-12-14' AND '2026-12-16'
+      assertions:
+        - {type: equals, column: op_14, value: 15}
+        - {type: equals, column: op_16, value: 25}
+        - {type: equals, column: unichain_14, value: 4}
+        - {type: equals, column: base_15, value: 72}
+        - {type: equals, column: base_open_16, value: 180}
+        - {type: equals, column: resolved, value: 0}
+        - {type: equals, column: other_kinds, value: 0}
+        - {type: equals, column: unshared, value: 0}
+    - name: Gaps are measured from the previous creation
+      sql: |
+        SELECT
+          countIf(chain = 'base' AND day_start_date = '2026-12-15' AND (p50_gap_seconds IS NULL OR max_gap_seconds < p50_gap_seconds)) AS bad_gaps,
+          countIf(latest_created_date_time IS NULL AND created_count > 0) AS missing_latest
+        FROM fct_bridge_proof_daily FINAL
+      assertions:
+        - {type: equals, column: bad_gaps, value: 0}
+        - {type: equals, column: missing_latest, value: 0}
+    # The fixture's last game is created on 16 Dec, so open games stop there
+    # instead of running to today.
+    - name: Open claims stop at the last day the fixture reaches
+      sql: SELECT max(day_start_date) = '2026-12-16' AS ok FROM fct_bridge_proof_daily FINAL
+      assertions:
+        - {type: equals, column: ok, value: 1}

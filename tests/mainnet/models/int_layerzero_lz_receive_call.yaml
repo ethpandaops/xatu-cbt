@@ -1,0 +1,36 @@
+model: int_layerzero_lz_receive_call
+network: mainnet
+dataset: layerzero
+extra_models:
+    - int_layerzero_packet_inbound_event
+assertions:
+    # 23 calls reverted, all with the payload the endpoint committed, so they
+    # were executors running out of gas or the receiver reverting.
+    - name: Every lzReceive call, and the ones whose changes were reverted
+      sql: |
+        SELECT
+          COUNT(*) AS calls,
+          countIf(NOT succeeded) AS failed
+        FROM int_layerzero_lz_receive_call FINAL
+      assertions:
+        - type: equals
+          column: calls
+          value: 1734
+        - type: equals
+          column: failed
+          value: 23
+    - name: Calls carry the committed payload and the packet guid
+      sql: |
+        SELECT
+          COUNT(*) AS calls_on_committed_packets,
+          countIf(c.payload_hash = v.payload_hash AND c.guid = v.guid) AS matching
+        FROM (SELECT * FROM int_layerzero_lz_receive_call FINAL) AS c
+        INNER JOIN (SELECT * FROM int_layerzero_packet_inbound_event FINAL WHERE event_name = 'packet_verified') AS v
+            USING (receiver, src_eid, sender, nonce)
+      assertions:
+        - type: equals
+          column: calls_on_committed_packets
+          value: 1732
+        - type: equals
+          column: matching
+          value: 1732

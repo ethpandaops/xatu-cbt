@@ -19,12 +19,13 @@ dependencies:
   - "{{external}}.canonical_beacon_validators_withdrawal_credentials"
   - "{{external}}.canonical_beacon_state_pending_consolidation"
   - "{{transformation}}.fct_validator_event"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
 ---
 -- Stake each entity moved onto compounding (0x02) credentials each day, credited
--- to the entity of the validator the stake left (dim_node labels as they are today,
--- 'unknown' without one), so stake consolidated into a validator labelled
--- otherwise still counts for the entity it came from. Each run rewrites every day
+-- to the entity of the validator the stake left (its dim_validator_attribution
+-- organisation and operator organisation as of the epoch of the move, 'unknown'
+-- without one), so stake consolidated into a validator attributed otherwise
+-- still counts for the entity it came from. Each run rewrites every day
 -- it touches, and entities stored for those days that the rewrite no longer
 -- produces are written as zero.
 --
@@ -40,6 +41,10 @@ dependencies:
 -- The model stays an hour behind fct_validator_event (fill.buffer) for switches,
 -- and ignores the newest snapshot read, as Cannon writes the queue and validator
 -- tables separately.
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     days AS (
@@ -90,7 +95,7 @@ WITH
         GROUP BY `index`
     ),
     switches AS (
-        SELECT validator_index, epoch_start_date_time, toDate(slot_start_date_time) AS day_start_date
+        SELECT validator_index, epoch, epoch_start_date_time, toDate(slot_start_date_time) AS day_start_date
         FROM {{ index .dep "{{transformation}}" "fct_validator_event" "helpers" "from" }} FINAL
         WHERE event_type = 'switch_to_compounding'
           AND slot_start_date_time >= toDateTime(toDate(fromUnixTimestamp({{ .bounds.start }})))
@@ -105,6 +110,7 @@ WITH
     moves AS (
         SELECT
             toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }} + p.epoch * 384)) AS day_start_date,
+            p.epoch AS epoch,
             p.source_index AS validator_index,
             if(t.credential_type = '0x02', 'merged', 'consolidated') AS kind,
             if(ifNull(s.slashed, false), toUInt64(0), ifNull(s.effective_balance, toUInt64(0))) AS effective_balance
@@ -116,21 +122,18 @@ WITH
 
         SELECT
             w.day_start_date AS day_start_date,
+            w.epoch AS epoch,
             w.validator_index AS validator_index,
             'switched' AS kind,
             ifNull(ws.effective_balance, toUInt64(0)) AS effective_balance
         FROM switches AS w
         GLOBAL LEFT JOIN switch_states AS ws ON ws.epoch_start_date_time = w.epoch_start_date_time AND ws.validator_index = w.validator_index
-    ),
-    entities AS (
-        SELECT validator_index, source
-        FROM {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} FINAL
-        WHERE validator_index GLOBAL IN (SELECT validator_index FROM moves)
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     day_start_date,
-    entity,
+    organisation,
+    operator_organisation,
     toUInt32(countIf(kind = 'consolidated')) AS consolidated_count,
     toUInt64(sumIf(effective_balance, kind = 'consolidated')) AS consolidated_effective_balance,
     toUInt32(countIf(kind = 'merged')) AS merged_count,
@@ -140,18 +143,25 @@ SELECT
 FROM (
     SELECT
         m.day_start_date AS day_start_date,
-        if(e.source IS NULL OR e.source = '', 'unknown', e.source) AS entity,
+        ifNull(va.organisation, 'unknown') AS organisation,
+        ifNull(va.operator_organisation, 'unknown') AS operator_organisation,
         m.kind AS kind,
         m.effective_balance AS effective_balance
     FROM moves AS m
-    GLOBAL LEFT JOIN entities AS e ON e.validator_index = m.validator_index
+    GLOBAL ASOF LEFT JOIN (
+        SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
+        FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+        WHERE validator_index GLOBAL IN (SELECT validator_index FROM moves)
+    ) AS va
+        ON m.validator_index = va.validator_index
+        AND m.epoch >= va.from_epoch
     WHERE m.day_start_date GLOBAL IN (SELECT day_start_date FROM days)
 
     UNION ALL
 
-    SELECT o.day_start_date AS day_start_date, o.entity AS entity, 'none' AS kind, toUInt64(0) AS effective_balance
+    SELECT o.day_start_date AS day_start_date, o.organisation AS organisation, o.operator_organisation AS operator_organisation, 'none' AS kind, toUInt64(0) AS effective_balance
     FROM `{{ .self.database }}`.`{{ .self.table }}` AS o FINAL
     WHERE o.day_start_date GLOBAL IN (SELECT day_start_date FROM days)
 )
-GROUP BY day_start_date, entity
+GROUP BY day_start_date, organisation, operator_organisation
 SETTINGS join_use_nulls = 1

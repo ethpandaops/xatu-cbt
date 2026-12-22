@@ -1,0 +1,19 @@
+model: int_eigenlayer_operator_event
+network: mainnet
+dataset: eigenlayer_index_era
+assertions:
+    - name: Event counts match the fixture's logs
+      sql: |
+        SELECT
+            countIf(event_name = 'operator_registered') AS registered,
+            countIf(event_name = 'operator_details_modified') AS details,
+            countIf(event_name = 'operator_metadata_uri_updated' AND metadata_uri LIKE 'http%') AS metadata,
+            countIf(event_name = 'operator_avs_registered' AND avs != '') AS avs_registered,
+            countIf(event_name = 'operator_avs_deregistered' AND avs != '') AS avs_deregistered
+        FROM int_eigenlayer_operator_event FINAL
+      assertions:
+        - {type: equals, column: registered, value: 13}
+        - {type: equals, column: details, value: 14}
+        - {type: equals, column: metadata, value: 14}
+        - {type: equals, column: avs_registered, value: 33}
+        - {type: equals, column: avs_deregistered, value: 23}

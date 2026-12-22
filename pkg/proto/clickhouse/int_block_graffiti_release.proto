@@ -5,8 +5,8 @@ package cbt;
 import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
-// Canonical blocks with the client releases their graffiti resolves to, resolved like the Lab slot page. release_status: commit_match (the commit is a release tag commit agreeing with any version the graffiti states), commit_untagged (a default or release branch commit between tags, version is the release it builds on, else the stated version, empty for a development build with no recent tag), commit_mismatch (the commit resolves to another release than the stated version, which some clients leave stale, version is the commit release), commit_ambiguous (the prefix matches several commits), commit_unmatched (no release or branch commit, a custom or fork build), commit_short (a 2 character commit), commit_zero (an all-zero commit), version_match or version_unmatched (a version string with no commit, matched to a release tag or not), codes_min (client codes without commits), no_commit (no version information) or none (unknown client). Rows whose commit does not resolve keep the version the graffiti states. Rows with neither have an empty version
 
+// Canonical blocks with the client releases their graffiti resolves to, resolved like the Lab slot page. release_status: commit_match (the commit is a release tag commit agreeing with any version the graffiti states), commit_untagged (a default or release branch commit between tags, version is the release it builds on, else the stated version, empty for a development build with no recent tag), commit_mismatch (the commit resolves to another release than the stated version, which some clients leave stale, version is the commit release), commit_ambiguous (the prefix matches several commits), commit_unmatched (no release or branch commit, a custom or fork build), commit_short (a 2 character commit), commit_zero (an all-zero commit), version_match or version_unmatched (a version string with no commit, matched to a release tag or not), codes_min (client codes without commits), no_commit (no version information) or none (unknown client). Rows whose commit does not resolve keep the version the graffiti states. Rows with neither have an empty version. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message IntBlockGraffitiRelease {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -22,26 +22,34 @@ message IntBlockGraffitiRelease {
   string block_root = 16;
   // The validator index of the block proposer
   uint32 proposer_index = 17;
-  // Staking entity of the proposer from dim_node, empty when the validator has none
-  string entity = 18;
+  // Organisation whose staking product holds the stake, from dim_validator_attribution as of the epoch, empty when not attributed
+  string organisation = 18;
+  // Staking product or protocol module that chose the operator, such as coinbase/prime or lido/1, from dim_validator_attribution as of the epoch, empty when not attributed
+  string allocator = 19;
+  // Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, empty when not attributed
+  string operator_organisation = 20;
+  // The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, empty when not attributed
+  string operator = 21;
+  // The organisation, under the column name readers used before the attribution roles
+  string entity = 22;
   // Graffiti format from fct_block_graffiti that identified the clients
-  string graffiti_format = 19;
+  string graffiti_format = 23;
   // Consensus client named by the graffiti, e.g. lighthouse, or unknown
-  string consensus_client = 20;
+  string consensus_client = 24;
   // Consensus client release version from dim_client_release (or the release a branch commit builds on), else the version the graffiti states, empty when unresolved
-  string consensus_client_version = 21;
+  string consensus_client_version = 25;
   // Consensus client commit prefix from the graffiti, lowercase, empty when there is none
-  string consensus_client_commit = 22;
+  string consensus_client_commit = 26;
   // How the consensus client version was resolved, see the table comment for values
-  string consensus_client_release_status = 23;
+  string consensus_client_release_status = 27;
   // Execution client named by the graffiti, e.g. geth, or unknown
-  string execution_client = 24;
+  string execution_client = 28;
   // Execution client release version from dim_client_release (or the release a branch commit builds on), empty when unresolved
-  string execution_client_version = 25;
+  string execution_client_version = 29;
   // Execution client commit prefix from the graffiti, lowercase, empty when there is none
-  string execution_client_commit = 26;
+  string execution_client_commit = 30;
   // How the execution client version was resolved, see the table comment for values
-  string execution_client_release_status = 27;
+  string execution_client_release_status = 31;
 }
 
 // Request for listing int_block_graffiti_release records
@@ -62,38 +70,46 @@ message ListIntBlockGraffitiReleaseRequest {
   UInt32Filter epoch_start_date_time = 6;
   // Filter by proposer_index - The validator index of the block proposer (optional)
   UInt32Filter proposer_index = 7;
-  // Filter by entity - Staking entity of the proposer from dim_node, empty when the validator has none (optional)
-  StringFilter entity = 8;
+  // Filter by organisation - Organisation whose staking product holds the stake, from dim_validator_attribution as of the epoch, empty when not attributed (optional)
+  StringFilter organisation = 8;
+  // Filter by allocator - Staking product or protocol module that chose the operator, such as coinbase/prime or lido/1, from dim_validator_attribution as of the epoch, empty when not attributed (optional)
+  StringFilter allocator = 9;
+  // Filter by operator_organisation - Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, empty when not attributed (optional)
+  StringFilter operator_organisation = 10;
+  // Filter by operator - The specific operator, such as a Lido node operator or rocket-pool/node/<address>, from dim_validator_attribution as of the epoch, empty when not attributed (optional)
+  StringFilter operator = 11;
+  // Filter by entity - The organisation, under the column name readers used before the attribution roles (optional)
+  StringFilter entity = 12;
   // Filter by graffiti_format - Graffiti format from fct_block_graffiti that identified the clients (optional)
-  StringFilter graffiti_format = 9;
+  StringFilter graffiti_format = 13;
   // Filter by consensus_client - Consensus client named by the graffiti, e.g. lighthouse, or unknown (optional)
-  StringFilter consensus_client = 10;
+  StringFilter consensus_client = 14;
   // Filter by consensus_client_version - Consensus client release version from dim_client_release (or the release a branch commit builds on), else the version the graffiti states, empty when unresolved (optional)
-  StringFilter consensus_client_version = 11;
+  StringFilter consensus_client_version = 15;
   // Filter by consensus_client_commit - Consensus client commit prefix from the graffiti, lowercase, empty when there is none (optional)
-  StringFilter consensus_client_commit = 12;
+  StringFilter consensus_client_commit = 16;
   // Filter by consensus_client_release_status - How the consensus client version was resolved, see the table comment for values (optional)
-  StringFilter consensus_client_release_status = 13;
+  StringFilter consensus_client_release_status = 17;
   // Filter by execution_client - Execution client named by the graffiti, e.g. geth, or unknown (optional)
-  StringFilter execution_client = 14;
+  StringFilter execution_client = 18;
   // Filter by execution_client_version - Execution client release version from dim_client_release (or the release a branch commit builds on), empty when unresolved (optional)
-  StringFilter execution_client_version = 15;
+  StringFilter execution_client_version = 19;
   // Filter by execution_client_commit - Execution client commit prefix from the graffiti, lowercase, empty when there is none (optional)
-  StringFilter execution_client_commit = 16;
+  StringFilter execution_client_commit = 20;
   // Filter by execution_client_release_status - How the execution client version was resolved, see the table comment for values (optional)
-  StringFilter execution_client_release_status = 17;
+  StringFilter execution_client_release_status = 21;
 
   // The maximum number of int_block_graffiti_release to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 18;
+  int32 page_size = 22;
   // A page token, received from a previous `ListIntBlockGraffitiRelease` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 19;
+  string page_token = 23;
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 20;
+  string order_by = 24;
 }
 
 // Response for listing int_block_graffiti_release records
@@ -118,7 +134,7 @@ message GetIntBlockGraffitiReleaseResponse {
 
 // Query int_block_graffiti_release data
 service IntBlockGraffitiReleaseService {
-  // List records | Retrieve paginated results with optional filtering
+  // List records | Canonical blocks with the client releases their graffiti resolves to, resolved like the Lab slot page. release_status: commit_match (the commit is a release tag commit agreeing with any version the graffiti states), commit_untagged (a default or release branch commit between tags, version is the release it builds on, else the stated version, empty for a development build with no recent tag), commit_mismatch (the commit resolves to another release than the stated version, which some clients leave stale, version is the commit release), commit_ambiguous (the prefix matches several commits), commit_unmatched (no release or branch commit, a custom or fork build), commit_short (a 2 character commit), commit_zero (an all-zero commit), version_match or version_unmatched (a version string with no commit, matched to a release tag or not), codes_min (client codes without commits), no_commit (no version information) or none (unknown client). Rows whose commit does not resolve keep the version the graffiti states. Rows with neither have an empty version. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListIntBlockGraffitiReleaseRequest) returns (ListIntBlockGraffitiReleaseResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntBlockGraffitiReleaseRequest) returns (GetIntBlockGraffitiReleaseResponse);

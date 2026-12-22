@@ -30,6 +30,7 @@ var (
 	errDatasetNotFound                   = errors.New("dataset not found")
 	errDatasetInvalidName                = errors.New("dataset must name a file in the network's datasets directory")
 	errDatasetEmpty                      = errors.New("dataset has no external_data")
+	errSnapshotMissingURL                = errors.New("snapshot missing URL")
 )
 
 // TestDefinition represents a complete per-model test specification.
@@ -53,6 +54,20 @@ type TestDefinition struct {
 	// buffer longer than the data window). The harness does not wait for them to
 	// run and treats them as complete for their dependents.
 	SkipWait []string `yaml:"skip_wait,omitempty"`
+	// Snapshots maps transformations to copies of their tables, from
+	// tests/<network>/snapshots.yaml. The test loads a snapshot in place of
+	// running its transformation. A test always runs its own model.
+	Snapshots map[string]*Snapshot `yaml:"-"`
+}
+
+// Snapshot is a parquet copy of a transformation's table.
+type Snapshot struct {
+	URL string `yaml:"url"`
+}
+
+// snapshots is tests/<network>/snapshots.yaml.
+type snapshots struct {
+	Snapshots map[string]*Snapshot `yaml:"snapshots"`
 }
 
 // ExternalTable returns the fixture for an external table: the test's own
@@ -134,6 +149,10 @@ func (l *loader) LoadForModel(network, modelName string) (*TestDefinition, error
 		return nil, fmt.Errorf("loading dataset for %s: %w", modelName, err)
 	}
 
+	if err := l.loadSnapshots(network, config); err != nil {
+		return nil, fmt.Errorf("loading snapshots for %s: %w", modelName, err)
+	}
+
 	if err := l.validateDefinition(config); err != nil {
 		return nil, fmt.Errorf("validating definition for %s: %w", modelName, err)
 	}
@@ -168,6 +187,10 @@ func (l *loader) LoadAll(network string) (map[string]*TestDefinition, error) {
 
 		if err := l.loadDataset(network, config); err != nil {
 			return nil, fmt.Errorf("loading dataset for %s: %w", modelName, err)
+		}
+
+		if err := l.loadSnapshots(network, config); err != nil {
+			return nil, fmt.Errorf("loading snapshots for %s: %w", modelName, err)
 		}
 
 		if err := l.validateDefinition(config); err != nil {
@@ -252,6 +275,44 @@ func (l *loader) loadDataset(network string, definition *TestDefinition) error {
 	}
 
 	definition.DatasetData = set.ExternalData
+
+	return nil
+}
+
+// loadSnapshots fills in the definition's Snapshots from the network's
+// snapshots.yaml, if it has one, leaving out the definition's own model.
+func (l *loader) loadSnapshots(network string, definition *TestDefinition) error {
+	path := filepath.Join(l.baseDir, network, "snapshots.yaml")
+
+	data, err := os.ReadFile(path) //nolint:gosec // G304: Reading snapshots from trusted paths
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("reading snapshots %s: %w", path, err)
+	}
+
+	var set snapshots
+
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+
+	if err := decoder.Decode(&set); err != nil {
+		return fmt.Errorf("parsing snapshots %s: %w", path, err)
+	}
+
+	definition.Snapshots = make(map[string]*Snapshot, len(set.Snapshots))
+
+	for model, snapshot := range set.Snapshots {
+		if snapshot == nil || snapshot.URL == "" {
+			return fmt.Errorf("%w: %s", errSnapshotMissingURL, model)
+		}
+
+		if model != definition.Model {
+			definition.Snapshots[model] = snapshot
+		}
+	}
 
 	return nil
 }

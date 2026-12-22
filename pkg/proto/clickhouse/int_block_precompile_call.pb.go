@@ -20,7 +20,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Calls to precompiles per block, precompile, execution context and calling code, including calls made inside a transaction. On mainnet from block 23,272,871 only: earlier blocks are missing, not zero
+// Calls to precompiles per block, precompile, execution context and calling code, including calls made inside a transaction. On mainnet from block 21,313,920 only: earlier blocks are missing, not zero
 type IntBlockPrecompileCall struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

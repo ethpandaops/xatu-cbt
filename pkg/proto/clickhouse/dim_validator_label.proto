@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every label of each attribution role with its display name and the evidence behind it. Names, kinds and websites come from Stakalytics (pintail.xyz/staking, CC BY 4.0)
+message DimValidatorLabel {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
+  string role = 12;
+  // The label, as dim_validator_attribution writes it
+  string label = 13;
+  // Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators' most common operator, else for an organisation its retired MigaLabs name, else the label
+  string display_name = 14;
+  // Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label
+  string kind = 15;
+  // The entity's website, from Stakalytics
+  string url = 16;
+  // Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster
+  string source = 17;
+  // How most of them are known: derived, asserted, inferred or legacy, empty for principal and custodian
+  string basis = 18;
+  // Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources
+  string method = 19;
+  // Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0
+  uint32 validator_count = 20;
+}
+
+// Request for listing dim_validator_label records
+message ListDimValidatorLabelRequest {
+  // Filter by role - Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it) (PRIMARY KEY - required)
+  StringFilter role = 1;
+
+  // Filter by label - The label, as dim_validator_attribution writes it (ORDER BY column 2 - optional)
+  StringFilter label = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by display_name - Name to show: the Stakalytics entity name, else for an operator organisation the Stakalytics name of its validators' most common operator, else for an organisation its retired MigaLabs name, else the label (optional)
+  StringFilter display_name = 4;
+  // Filter by kind - Stakalytics entity kind, such as exchange or node_operator, empty when Stakalytics has no entity for the label (optional)
+  StringFilter kind = 5;
+  // Filter by url - The entity's website, from Stakalytics (optional)
+  StringFilter url = 6;
+  // Filter by source - Source most of its validators take this label from: stakalytics, rocketpool, cartographoor, dora, address_seed, address_match or whale_cluster (optional)
+  StringFilter source = 7;
+  // Filter by basis - How most of them are known: derived, asserted, inferred or legacy, empty for principal and custodian (optional)
+  StringFilter basis = 8;
+  // Filter by method - Stakalytics method behind most of them, such as lido.signing_key or decision.attribute, empty for other sources (optional)
+  StringFilter method = 9;
+  // Filter by validator_count - Active validators (active_ongoing, active_exiting or active_slashed in dim_validator) currently carrying the label. Labels whose validators have all exited stay with 0 (optional)
+  UInt32Filter validator_count = 10;
+
+  // The maximum number of dim_validator_label to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 11;
+  // A page token, received from a previous `ListDimValidatorLabel` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 12;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 13;
+}
+
+// Response for listing dim_validator_label records
+message ListDimValidatorLabelResponse {
+  // The list of dim_validator_label.
+  repeated DimValidatorLabel dim_validator_label = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single dim_validator_label record by primary key
+message GetDimValidatorLabelRequest {
+  // Attribution role: organisation (whose staking product holds the stake), allocator (the product or module that chose the operator), operator_organisation (the company running the keys), operator (the single operator, such as a Lido node operator), principal (whose ETH it is, where Stakalytics names it) or custodian (who holds the withdrawal address, where Stakalytics names it)
+  string role = 1; // Primary key (required)
+}
+
+// Response for getting a single dim_validator_label record
+message GetDimValidatorLabelResponse {
+  DimValidatorLabel item = 1;
+}
+
+// Query dim_validator_label data
+service DimValidatorLabelService {
+  // List records | Every label of each attribution role with its display name and the evidence behind it. Names, kinds and websites come from Stakalytics (pintail.xyz/staking, CC BY 4.0)
+  rpc List(ListDimValidatorLabelRequest) returns (ListDimValidatorLabelResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetDimValidatorLabelRequest) returns (GetDimValidatorLabelResponse);
+}

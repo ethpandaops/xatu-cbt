@@ -12,6 +12,8 @@ package clickhouse
 type FctBlockGraffitiClientByEntityDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Entity string `ch:"entity" json:"entity"`
 	ConsensusClient string `ch:"consensus_client" json:"consensus_client"`
 	ExecutionClient string `ch:"execution_client" json:"execution_client"`
@@ -29,6 +31,8 @@ func (r *FctBlockGraffitiClientByEntityDailyRow) ToProto() *FctBlockGraffitiClie
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Entity = r.Entity
 	p.ConsensusClient = r.ConsensusClient
 	p.ExecutionClient = r.ExecutionClient

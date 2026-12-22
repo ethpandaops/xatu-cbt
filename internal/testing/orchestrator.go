@@ -630,7 +630,7 @@ func (o *Orchestrator) executeTestWithDBs(
 	}
 
 	// Step 3: Run transformations (reads extDB, writes cbtDB)
-	if transformErr := o.runTestTransformations(ctx, network, cbtDB, extDB, deps, testConfig.SkipWait); transformErr != nil {
+	if transformErr := o.runTestTransformations(ctx, network, cbtDB, extDB, deps, testConfig); transformErr != nil {
 		result.Error = transformErr
 		return result
 	}
@@ -686,17 +686,56 @@ func (o *Orchestrator) fetchAndLoadParquetData(
 	return nil
 }
 
+// loadSnapshots loads the snapshots of transformations in the test's graph
+// into the CBT test database and returns those transformations.
+func (o *Orchestrator) loadSnapshots(
+	ctx context.Context,
+	cbtDB string,
+	testConfig *testdef.TestDefinition,
+	deps *Dependencies,
+) ([]string, error) {
+	var models []string
+
+	localPaths := make(map[string]string)
+
+	for _, model := range deps.TransformationModels {
+		snapshot, ok := testConfig.Snapshots[model.Name]
+		if !ok {
+			continue
+		}
+
+		path, err := o.cache.Get(ctx, snapshot.URL, model.Name)
+		if err != nil {
+			return nil, fmt.Errorf("fetching snapshot of %s: %w", model.Name, err)
+		}
+
+		models = append(models, model.Name)
+		localPaths[model.Name] = path
+	}
+
+	if err := o.dbManager.LoadSnapshots(ctx, cbtDB, localPaths); err != nil {
+		return nil, fmt.Errorf("loading snapshots: %w", err)
+	}
+
+	return models, nil
+}
+
 // runTestTransformations runs CBT transformations for the test.
 // Skips if there are no transformation models (external model tests).
 func (o *Orchestrator) runTestTransformations(
 	ctx context.Context,
 	network, cbtDB, extDB string,
 	deps *Dependencies,
-	skipWait []string,
+	testConfig *testdef.TestDefinition,
 ) error {
 	// Skip for external model tests - no transformations to run
 	if len(deps.TransformationModels) == 0 {
 		return nil
+	}
+
+	snapshotModels, err := o.loadSnapshots(ctx, cbtDB, testConfig, deps)
+	if err != nil {
+		return err
 	}
 
 	transformationNames := extractModelNames(deps.TransformationModels)
@@ -704,7 +743,8 @@ func (o *Orchestrator) runTestTransformations(
 	allModels = append(allModels, deps.ExternalTables...)
 	allModels = append(allModels, transformationNames...)
 
-	if err := o.cbtEngine.RunTransformations(ctx, network, cbtDB, extDB, allModels, transformationNames, skipWait); err != nil {
+	err = o.cbtEngine.RunTransformations(ctx, network, cbtDB, extDB, allModels, transformationNames, testConfig.SkipWait, snapshotModels)
+	if err != nil {
 		return fmt.Errorf("running transformations: %w", err)
 	}
 
@@ -823,6 +863,11 @@ func extractCloneTableNames(models []*ModelMetadata) []string {
 	// int_storage_slot_next_touch relies on a helper table that is not a model.
 	if _, ok := nameSet["int_storage_slot_next_touch"]; ok {
 		nameSet["helper_storage_slot_next_touch_latest_state"] = struct{}{}
+	}
+
+	// dim_validator_attribution reads fct_rocketpool_validator without declaring it as a dependency.
+	if _, ok := nameSet["dim_validator_attribution"]; ok {
+		nameSet["fct_rocketpool_validator"] = struct{}{}
 	}
 
 	names := make([]string, 0, len(nameSet))
