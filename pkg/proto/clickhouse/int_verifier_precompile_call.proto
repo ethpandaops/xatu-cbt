@@ -6,7 +6,7 @@ import "common.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Calls into verifiers, contracts that call BN254 (0x06-0x08), KZG point evaluation (0x0a) or EIP-2537 (0x0b-0x11) precompiles, one row per call with every precompile it used, its caller and the call path above it. A verifier called several times in a transaction has several rows. On mainnet from block 23,272,871 only: earlier blocks are missing, not zero
+// Calls into verifiers, contracts that call BN254 (0x06-0x08), KZG point evaluation (0x0a) or EIP-2537 (0x0b-0x11) precompiles, one row per call with every precompile it used, its caller and the call path above it. A verifier called several times in a transaction has several rows. On mainnet from block 21,313,920 only: earlier blocks are missing, not zero
 message IntVerifierPrecompileCall {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -103,7 +103,7 @@ message GetIntVerifierPrecompileCallResponse {
 
 // Query int_verifier_precompile_call data
 service IntVerifierPrecompileCallService {
-  // List records | Calls into verifiers, contracts that call BN254 (0x06-0x08), KZG point evaluation (0x0a) or EIP-2537 (0x0b-0x11) precompiles, one row per call with every precompile it used, its caller and the call path above it. A verifier called several times in a transaction has several rows. On mainnet from block 23,272,871 only: earlier blocks are missing, not zero
+  // List records | Calls into verifiers, contracts that call BN254 (0x06-0x08), KZG point evaluation (0x0a) or EIP-2537 (0x0b-0x11) precompiles, one row per call with every precompile it used, its caller and the call path above it. A verifier called several times in a transaction has several rows. On mainnet from block 21,313,920 only: earlier blocks are missing, not zero
   rpc List(ListIntVerifierPrecompileCallRequest) returns (ListIntVerifierPrecompileCallResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntVerifierPrecompileCallRequest) returns (GetIntVerifierPrecompileCallResponse);
