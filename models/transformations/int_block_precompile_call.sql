@@ -34,8 +34,9 @@ dependencies:
 -- here. Calls sent directly by a transaction (depth 0) are left out. Blocks missing from int_transaction_call_frame
 -- are missing here too, and read as no calls.
 --
--- 0x100 is P-256 verification (EIP-7951) only from OSAKA_BLOCK_NUMBER (23,935,694 on mainnet, 1,507,304 on
--- hoodi, 0 for networks that start at Osaka), and earlier calls to it reached an empty account and are left out.
+-- 0x0b to 0x11 are EIP-2537 precompiles only from PRAGUE_BLOCK_NUMBER, and 0x100 is P-256 verification (EIP-7951)
+-- only from OSAKA_BLOCK_NUMBER (23,935,694 on mainnet, 1,507,304 on hoodi, 0 for networks that start at Osaka).
+-- Earlier calls to them reached empty accounts and are left out.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     [
@@ -43,13 +44,16 @@ WITH
         '0x0000000000000000000000000000000000000003', '0x0000000000000000000000000000000000000004',
         '0x0000000000000000000000000000000000000005', '0x0000000000000000000000000000000000000006',
         '0x0000000000000000000000000000000000000007', '0x0000000000000000000000000000000000000008',
-        '0x0000000000000000000000000000000000000009', '0x000000000000000000000000000000000000000a',
+        '0x0000000000000000000000000000000000000009', '0x000000000000000000000000000000000000000a'
+    ] AS early_precompiles,
+    [
         '0x000000000000000000000000000000000000000b', '0x000000000000000000000000000000000000000c',
         '0x000000000000000000000000000000000000000d', '0x000000000000000000000000000000000000000e',
         '0x000000000000000000000000000000000000000f', '0x0000000000000000000000000000000000000010',
         '0x0000000000000000000000000000000000000011'
-    ] AS precompiles,
+    ] AS eip2537_precompiles,
     '0x0000000000000000000000000000000000000100' AS p256_verify,
+    {{ default "0" .env.PRAGUE_BLOCK_NUMBER }} AS prague_block,
     {{ default "0" .env.OSAKA_BLOCK_NUMBER }} AS osaka_block,
 frames AS (
     SELECT
@@ -62,8 +66,11 @@ frames AS (
         lower(ifNull(target_address, '')) AS target,
         call_type,
         gas,
-        depth > 0
-            AND (has(precompiles, target) OR (target = p256_verify AND block_number >= osaka_block)) AS is_precompile_call
+        depth > 0 AND (
+            has(early_precompiles, target)
+            OR (has(eip2537_precompiles, target) AND block_number >= prague_block)
+            OR (target = p256_verify AND block_number >= osaka_block)
+        ) AS is_precompile_call
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
 ),
