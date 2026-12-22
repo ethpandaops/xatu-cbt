@@ -122,6 +122,10 @@ insert(
         ("mainnet", NOON, 3, "0xnew3", credentials(0, "00"), 32 * ETH),
     ],
 )
+newer_epoch = "INSERT INTO canonical_beacon_validators VALUES ('mainnet', %d, 0, 0);"
+render(QUEUE, 1500)
+expect(f"SELECT count() FROM {QUEUE}", 0, "Nothing must be written while the snapshot is the newest epoch")
+print(newer_epoch % (NOON + 384))
 render(QUEUE, 2000)
 
 rows = f"SELECT %s FROM {QUEUE} FINAL WHERE withdrawal_address = '%s' AND organisation = '%s'"
@@ -143,13 +147,7 @@ insert(
     "epoch, epoch_start_date_time, validator_index, pubkey, withdrawal_address, status, effective_balance",
     [(EPOCH + 1, NOON + 384, i, f"0xkey{i}", a and address(a), "active_ongoing", e * ETH) for i, (a, _, e, _) in validators.items()],
 )
-render(QUEUE, 3000)
-expect(f"SELECT (sum(exit_count), max(epoch)) FROM {QUEUE} FINAL", f"(3, {EPOCH})",
-       "Nothing must be written while the queues may lag the validators")
-insert(
-    "canonical_beacon_validators", "meta_network_name, epoch_start_date_time, `index`, effective_balance",
-    [("mainnet", NOON + 384 + 3600, 0, 32 * ETH)],
-)
+print(newer_epoch % (NOON + 768))
 render(QUEUE, 3000)
 expect(f"SELECT (count(), sum(exit_count), sum(consolidation_target_count), sum(deposit_amount), min(epoch)) FROM {QUEUE} FINAL",
        f"(5, 0, 0, 0, {EPOCH + 1})", "Groups that left the queues must keep rows of zeros")

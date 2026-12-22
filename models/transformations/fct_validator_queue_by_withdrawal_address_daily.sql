@@ -25,8 +25,9 @@ dependencies:
 -- withdrawable, and only then does its stake reach the target.
 --
 -- Cannon writes the queues and the validators separately, and an empty queue has no
--- rows. So nothing is written until both queues have rows from the snapshot on, or
--- the validators are an hour past it, and the next run tries again.
+-- rows to show it was read. So, as in fct_validator_consolidation_by_entity_daily, the
+-- newest epoch is never used: nothing is written until the validators are past the
+-- snapshot, and the next run tries again.
 --
 -- Attribution comes from the current row of dim_validator_attribution, and
 -- validators without one are 'unknown'. A pending deposit whose pubkey has no
@@ -45,30 +46,6 @@ WITH
             max(epoch) AS snapshot_epoch,
             max(epoch_start_date_time) AS snapshot_time
         FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
-    ),
-    queues_ready AS (
-        SELECT
-            (
-                SELECT count()
-                FROM {{ index .dep "{{external}}" "canonical_beacon_validators" "helpers" "from" }}
-                WHERE meta_network_name = '{{ .env.NETWORK }}'
-                  AND `index` = 0
-                  AND epoch_start_date_time >= (SELECT snapshot_time FROM snapshot) + INTERVAL 1 HOUR
-            ) > 0
-            OR (
-                (
-                    SELECT count()
-                    FROM {{ index .dep "{{external}}" "canonical_beacon_state_pending_consolidation" "helpers" "from" }}
-                    WHERE meta_network_name = '{{ .env.NETWORK }}'
-                      AND epoch_start_date_time >= (SELECT snapshot_time FROM snapshot)
-                ) > 0
-                AND (
-                    SELECT count()
-                    FROM {{ index .dep "{{external}}" "canonical_beacon_state_pending_deposit" "helpers" "from" }}
-                    WHERE meta_network_name = '{{ .env.NETWORK }}'
-                      AND epoch_start_date_time >= (SELECT snapshot_time FROM snapshot)
-                ) > 0
-            ) AS is_ready
     ),
     consolidations AS (
         SELECT source_index, target_index
@@ -203,6 +180,13 @@ SELECT
     toUInt32(countIf(kind = 'deposit')) AS deposit_count,
     toUInt64(sumIf(gwei, kind = 'deposit')) AS deposit_amount
 FROM entries
-WHERE (SELECT is_ready FROM queues_ready)
+WHERE (
+    SELECT count()
+    FROM {{ index .dep "{{external}}" "canonical_beacon_validators" "helpers" "from" }}
+    WHERE meta_network_name = '{{ .env.NETWORK }}'
+      AND `index` = 0
+      AND epoch_start_date_time > (SELECT snapshot_time FROM snapshot)
+      AND epoch_start_date_time <= (SELECT snapshot_time FROM snapshot) + INTERVAL 1 DAY
+) > 0
 GROUP BY withdrawal_address, roles
 SETTINGS join_use_nulls = 0, parallel_distributed_insert_select = 0
