@@ -14,10 +14,11 @@ tags:
   - head
 dependencies:
   - "{{external}}.beacon_api_eth_v2_beacon_block"
-  # Gloas payload sources: the revealed payload's hash and what execution clients ran for it. OR-grouped with the
-  # block SSE events so networks where these tables are empty or absent schedule unaffected. The plain v2_beacon_block
-  # dependency above still caps the processable range - bounds take the minimum across deps.
-  - - "{{external}}.beacon_api_eth_v1_events_execution_payload"
+  # Gloas payload sources: the revealed payload's hash and what execution clients ran for it. The block is in the group
+  # too, so the range starts with the blocks: some networks' block events start later, and CBT backfills a model without
+  # end when its range starts after the coverage it already has.
+  - - "{{external}}.beacon_api_eth_v2_beacon_block"
+    - "{{external}}.beacon_api_eth_v1_events_execution_payload"
     - "{{external}}.execution_engine_new_payload"
     - "{{external}}.beacon_api_eth_v1_events_block"
 ---
