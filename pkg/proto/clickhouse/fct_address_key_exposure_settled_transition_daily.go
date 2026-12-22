@@ -174,6 +174,18 @@ func BuildListFctAddressKeyExposureSettledTransitionDailyQuery(req *ListFctAddre
 		}
 	}
 
+	// Add filter for column: first_signed
+	if req.FirstSigned != nil {
+		switch filter := req.FirstSigned.Filter.(type) {
+		case *BoolFilter_Eq:
+			qb.AddCondition("first_signed", "=", filter.Eq)
+		case *BoolFilter_Ne:
+			qb.AddCondition("first_signed", "!=", filter.Ne)
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: address_count
 	if req.AddressCount != nil {
 		switch filter := req.AddressCount.Filter.(type) {
@@ -289,7 +301,7 @@ func BuildListFctAddressKeyExposureSettledTransitionDailyQuery(req *ListFctAddre
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "from_key_exposure", "to_key_exposure", "eth_tier", "address_count", "balance_before", "balance_after"}
+		validFields := []string{"updated_date_time", "day_start_date", "from_key_exposure", "to_key_exposure", "eth_tier", "first_signed", "address_count", "balance_before", "balance_after"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -297,11 +309,11 @@ func BuildListFctAddressKeyExposureSettledTransitionDailyQuery(req *ListFctAddre
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY _t.day_start_date" + ", _t.from_key_exposure" + ", _t.to_key_exposure" + ", _t.eth_tier"
+		orderByClause = " ORDER BY _t.day_start_date" + ", _t.from_key_exposure" + ", _t.to_key_exposure" + ", _t.eth_tier" + ", _t.first_signed"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "from_key_exposure", "to_key_exposure", "eth_tier", "address_count", "toString(`balance_before`) AS `balance_before`", "toString(`balance_after`) AS `balance_after`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "from_key_exposure", "to_key_exposure", "eth_tier", "first_signed", "address_count", "toString(`balance_before`) AS `balance_before`", "toString(`balance_after`) AS `balance_after`"}
 
 	return BuildParameterizedQuery("fct_address_key_exposure_settled_transition_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -318,10 +330,10 @@ func BuildGetFctAddressKeyExposureSettledTransitionDailyQuery(req *GetFctAddress
 	qb.AddCondition("day_start_date", "=", req.DayStartDate)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY _t.day_start_date, _t.from_key_exposure, _t.to_key_exposure, _t.eth_tier"
+	orderByClause := " ORDER BY _t.day_start_date, _t.from_key_exposure, _t.to_key_exposure, _t.eth_tier, _t.first_signed"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "from_key_exposure", "to_key_exposure", "eth_tier", "address_count", "toString(`balance_before`) AS `balance_before`", "toString(`balance_after`) AS `balance_after`"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "from_key_exposure", "to_key_exposure", "eth_tier", "first_signed", "address_count", "toString(`balance_before`) AS `balance_before`", "toString(`balance_after`) AS `balance_after`"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_address_key_exposure_settled_transition_daily", columns, qb, orderByClause, 1, 0, options...)

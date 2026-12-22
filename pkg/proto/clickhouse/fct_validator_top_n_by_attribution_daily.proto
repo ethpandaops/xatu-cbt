@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Validators and stake by attribution (organisation, allocator, operator organisation, operator, principal and custodian) among the top N active, unslashed validators by effective balance (N of 6,144, 7,168 and 8,192), one snapshot per day. Read the rows of each day's latest epoch with validator_count > 0: runs that write one day at the same time can leave rows of an earlier snapshot, and an attribution that left the top N keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
+
+message FctValidatorTopNByAttributionDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Start of the UTC day
+  string day_start_date = 12;
+  // Epoch of the day's snapshot, the same as fct_validator_stake_by_entity_daily
+  uint32 epoch = 13;
+  // Number of validators ranked: the top N active, unslashed validators by effective balance
+  uint32 top_n = 14;
+  // Organisation whose staking product holds the stake, from dim_validator_attribution as of the snapshot epoch, unknown when the validator has none
+  string organisation = 15;
+  // Staking product or protocol module that chose the operator, as organisation
+  string allocator = 16;
+  // Organisation behind the operator, as organisation
+  string operator_organisation = 17;
+  // The single operator running the keys, as organisation
+  string operator = 18;
+  // Whose ETH it is, where Stakalytics establishes that it differs from the allocator, as organisation. Current rows of the attribution only
+  string principal = 19;
+  // Who holds the withdrawal address for another, where Stakalytics establishes it, as organisation. Current rows of the attribution only
+  string custodian = 20;
+  // Validators with this attribution in the top N
+  uint32 validator_count = 21;
+  // Their effective balance in Gwei
+  uint64 effective_balance = 22;
+  // All active, unslashed validators with this attribution
+  uint32 group_validator_count = 23;
+  // Their effective balance in Gwei
+  uint64 group_effective_balance = 24;
+  // Effective balance of the whole top N in Gwei, the same on every row of a day and top_n
+  uint64 top_n_effective_balance = 25;
+  // Effective balance of every active, unslashed validator in Gwei, the same on every row of a day
+  uint64 network_effective_balance = 26;
+  // Smallest effective balance in the top N in Gwei, the same on every row of a day and top_n
+  uint64 min_effective_balance = 27;
+}
+
+// Request for listing fct_validator_top_n_by_attribution_daily records
+message ListFctValidatorTopNByAttributionDailyRequest {
+  // Filter by day_start_date - Start of the UTC day (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by top_n - Number of validators ranked: the top N active, unslashed validators by effective balance (ORDER BY column 2 - optional)
+  UInt32Filter top_n = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by organisation - Organisation whose staking product holds the stake, from dim_validator_attribution as of the snapshot epoch, unknown when the validator has none (ORDER BY column 3 - optional)
+  StringFilter organisation = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by allocator - Staking product or protocol module that chose the operator, as organisation (ORDER BY column 4 - optional)
+  StringFilter allocator = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by operator_organisation - Organisation behind the operator, as organisation (ORDER BY column 5 - optional)
+  StringFilter operator_organisation = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by operator - The single operator running the keys, as organisation (ORDER BY column 6 - optional)
+  StringFilter operator = 6 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by principal - Whose ETH it is, where Stakalytics establishes that it differs from the allocator, as organisation. Current rows of the attribution only (ORDER BY column 7 - optional)
+  StringFilter principal = 7 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by custodian - Who holds the withdrawal address for another, where Stakalytics establishes it, as organisation. Current rows of the attribution only (ORDER BY column 8 - optional)
+  StringFilter custodian = 8 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch - Epoch of the day's snapshot, the same as fct_validator_stake_by_entity_daily (optional)
+  UInt32Filter epoch = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by validator_count - Validators with this attribution in the top N (optional)
+  UInt32Filter validator_count = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by effective_balance - Their effective balance in Gwei (optional)
+  UInt64Filter effective_balance = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by group_validator_count - All active, unslashed validators with this attribution (optional)
+  UInt32Filter group_validator_count = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by group_effective_balance - Their effective balance in Gwei (optional)
+  UInt64Filter group_effective_balance = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by top_n_effective_balance - Effective balance of the whole top N in Gwei, the same on every row of a day and top_n (optional)
+  UInt64Filter top_n_effective_balance = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by network_effective_balance - Effective balance of every active, unslashed validator in Gwei, the same on every row of a day (optional)
+  UInt64Filter network_effective_balance = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by min_effective_balance - Smallest effective balance in the top N in Gwei, the same on every row of a day and top_n (optional)
+  UInt64Filter min_effective_balance = 17 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_validator_top_n_by_attribution_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 18 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctValidatorTopNByAttributionDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 19 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 20 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_validator_top_n_by_attribution_daily records
+message ListFctValidatorTopNByAttributionDailyResponse {
+  // The list of fct_validator_top_n_by_attribution_daily.
+  repeated FctValidatorTopNByAttributionDaily fct_validator_top_n_by_attribution_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_validator_top_n_by_attribution_daily record by primary key
+message GetFctValidatorTopNByAttributionDailyRequest {
+  // Start of the UTC day
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_validator_top_n_by_attribution_daily record
+message GetFctValidatorTopNByAttributionDailyResponse {
+  FctValidatorTopNByAttributionDaily item = 1;
+}
+
+// Query fct_validator_top_n_by_attribution_daily data
+service FctValidatorTopNByAttributionDailyService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListFctValidatorTopNByAttributionDailyRequest) returns (ListFctValidatorTopNByAttributionDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_top_n_by_attribution_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctValidatorTopNByAttributionDailyRequest) returns (GetFctValidatorTopNByAttributionDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_top_n_by_attribution_daily/{day_start_date}"
+    };
+  }
+}

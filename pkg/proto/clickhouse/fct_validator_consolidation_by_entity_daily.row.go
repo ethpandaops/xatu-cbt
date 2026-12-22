@@ -12,6 +12,8 @@ package clickhouse
 type FctValidatorConsolidationByEntityDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Entity string `ch:"entity" json:"entity"`
 	ConsolidatedCount uint32 `ch:"consolidated_count" json:"consolidated_count"`
 	ConsolidatedEffectiveBalance uint64 `ch:"consolidated_effective_balance" json:"consolidated_effective_balance"`
@@ -32,6 +34,8 @@ func (r *FctValidatorConsolidationByEntityDailyRow) ToProto() *FctValidatorConso
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Entity = r.Entity
 	p.ConsolidatedCount = r.ConsolidatedCount
 	p.ConsolidatedEffectiveBalance = r.ConsolidatedEffectiveBalance

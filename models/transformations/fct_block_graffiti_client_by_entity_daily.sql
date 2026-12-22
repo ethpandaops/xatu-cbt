@@ -30,27 +30,30 @@ WITH
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     day_start_date,
-    entity,
+    organisation,
+    operator_organisation,
     consensus_client,
     execution_client,
     toUInt32(sum(blocks)) AS block_count
 FROM (
     SELECT
         toDate(slot_start_date_time) AS day_start_date,
-        entity,
+        if(organisation = '', 'unknown', organisation) AS organisation,
+        if(operator_organisation = '', 'unknown', operator_organisation) AS operator_organisation,
         consensus_client,
         execution_client,
         count() AS blocks
     FROM {{ index .dep "{{transformation}}" "fct_block_graffiti" "helpers" "from" }} FINAL
     WHERE toDate(slot_start_date_time) >= (SELECT min_day FROM day_bounds)
       AND toDate(slot_start_date_time) <= (SELECT max_day FROM day_bounds)
-    GROUP BY day_start_date, entity, consensus_client, execution_client
+    GROUP BY day_start_date, organisation, operator_organisation, consensus_client, execution_client
 
     UNION ALL
 
     SELECT
         day_start_date,
-        entity,
+        organisation,
+        operator_organisation,
         consensus_client,
         execution_client,
         toUInt64(0) AS blocks
@@ -59,6 +62,6 @@ FROM (
       AND day_start_date <= (SELECT max_day FROM day_bounds)
       AND block_count > 0
 )
-GROUP BY day_start_date, entity, consensus_client, execution_client
+GROUP BY day_start_date, organisation, operator_organisation, consensus_client, execution_client
 -- Merge counts across shards before inserting instead of each shard inserting its partial counts.
 SETTINGS parallel_distributed_insert_select = 0

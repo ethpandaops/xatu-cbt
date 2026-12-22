@@ -17,3 +17,8 @@ models:
       enabled: false
     fct_address_call_by_caller_daily:
       enabled: false
+    # Off here like int_block_precompile_call, which reads the same frames.
+    # ethpandaops/platform starts it on production mainnet and disables it
+    # everywhere else.
+    int_verifier_precompile_call:
+      enabled: false

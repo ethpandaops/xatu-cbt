@@ -16,6 +16,8 @@ import (
 type FctBlockProposalByEntityDailyRow struct {
 	UpdatedDateTime uint32 `ch:"updated_date_time" json:"updated_date_time"`
 	DayStartDate string `ch:"day_start_date" json:"day_start_date"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
 	Entity string `ch:"entity" json:"entity"`
 	BlockCount uint32 `ch:"block_count" json:"block_count"`
 	MevBlockCount uint32 `ch:"mev_block_count" json:"mev_block_count"`
@@ -35,6 +37,8 @@ func (r *FctBlockProposalByEntityDailyRow) ToProto() *FctBlockProposalByEntityDa
 
 	p.UpdatedDateTime = r.UpdatedDateTime
 	p.DayStartDate = r.DayStartDate
+	p.Organisation = r.Organisation
+	p.OperatorOrganisation = r.OperatorOrganisation
 	p.Entity = r.Entity
 	p.BlockCount = r.BlockCount
 	p.MevBlockCount = r.MevBlockCount

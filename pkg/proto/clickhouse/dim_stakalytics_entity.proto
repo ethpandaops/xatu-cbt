@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Entities named by Stakalytics (pintail.xyz/staking, CC BY 4.0). Mainnet only
+message DimStakalyticsEntity {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Stakalytics entity id, such as coinbase/prime, stable across releases
+  string entity = 12;
+  // Display name
+  string name = 13;
+  // Kind of entity, such as exchange, node_operator or liquid_staking_protocol
+  string kind = 14;
+  // Parent entity id, empty for an organisation
+  string parent = 15;
+  // Top of the entity chain of parents
+  string organisation = 16;
+  // Ultimate owner of an operator organisation, where a Stakalytics decision records one
+  string owner = 17;
+  // Website
+  string url = 18;
+}
+
+// Request for listing dim_stakalytics_entity records
+message ListDimStakalyticsEntityRequest {
+  // Filter by entity - Stakalytics entity id, such as coinbase/prime, stable across releases (PRIMARY KEY - required)
+  StringFilter entity = 1;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2;
+  // Filter by name - Display name (optional)
+  StringFilter name = 3;
+  // Filter by kind - Kind of entity, such as exchange, node_operator or liquid_staking_protocol (optional)
+  StringFilter kind = 4;
+  // Filter by parent - Parent entity id, empty for an organisation (optional)
+  StringFilter parent = 5;
+  // Filter by organisation - Top of the entity chain of parents (optional)
+  StringFilter organisation = 6;
+  // Filter by owner - Ultimate owner of an operator organisation, where a Stakalytics decision records one (optional)
+  StringFilter owner = 7;
+  // Filter by url - Website (optional)
+  StringFilter url = 8;
+
+  // The maximum number of dim_stakalytics_entity to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 9;
+  // A page token, received from a previous `ListDimStakalyticsEntity` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 10;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 11;
+}
+
+// Response for listing dim_stakalytics_entity records
+message ListDimStakalyticsEntityResponse {
+  // The list of dim_stakalytics_entity.
+  repeated DimStakalyticsEntity dim_stakalytics_entity = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single dim_stakalytics_entity record by primary key
+message GetDimStakalyticsEntityRequest {
+  // Stakalytics entity id, such as coinbase/prime, stable across releases
+  string entity = 1; // Primary key (required)
+}
+
+// Response for getting a single dim_stakalytics_entity record
+message GetDimStakalyticsEntityResponse {
+  DimStakalyticsEntity item = 1;
+}
+
+// Query dim_stakalytics_entity data
+service DimStakalyticsEntityService {
+  // List records | Entities named by Stakalytics (pintail.xyz/staking, CC BY 4.0). Mainnet only
+  rpc List(ListDimStakalyticsEntityRequest) returns (ListDimStakalyticsEntityResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetDimStakalyticsEntityRequest) returns (GetDimStakalyticsEntityResponse);
+}

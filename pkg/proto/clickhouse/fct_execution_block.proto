@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Execution blocks from the first head block on, with their status: every finalized block as canonical, and every block seen at head that lost its height to another as orphaned
+message FctExecutionBlock {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The block timestamp
+  uint32 block_date_time = 12;
+  // The block number
+  uint64 block_number = 13;
+  // The block hash
+  string block_hash = 14;
+  // The parent block hash
+  string parent_hash = 15;
+  // The block author
+  google.protobuf.StringValue author = 16;
+  // The block gas used
+  google.protobuf.UInt64Value gas_used = 17;
+  // The block gas limit
+  uint64 gas_limit = 18;
+  // The block base fee per gas
+  google.protobuf.UInt64Value base_fee_per_gas = 19;
+  // canonical for the finalized block at its height, orphaned for a block seen at head that lost its height to another
+  string status = 20;
+  // How many head collectors saw the block, 0 for a canonical block none of them saw
+  uint32 collector_count = 21;
+}
+
+// Request for listing fct_execution_block records
+message ListFctExecutionBlockRequest {
+  // Filter by block_number - The block number (PRIMARY KEY - required)
+  UInt64Filter block_number = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by block_hash - The block hash (ORDER BY column 2 - optional)
+  StringFilter block_hash = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_date_time - The block timestamp (optional)
+  UInt32Filter block_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by parent_hash - The parent block hash (optional)
+  StringFilter parent_hash = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by author - The block author (optional)
+  NullableStringFilter author = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas_used - The block gas used (optional)
+  NullableUInt64Filter gas_used = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas_limit - The block gas limit (optional)
+  UInt64Filter gas_limit = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by base_fee_per_gas - The block base fee per gas (optional)
+  NullableUInt64Filter base_fee_per_gas = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by status - canonical for the finalized block at its height, orphaned for a block seen at head that lost its height to another (optional)
+  StringFilter status = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by collector_count - How many head collectors saw the block, 0 for a canonical block none of them saw (optional)
+  UInt32Filter collector_count = 11 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_execution_block to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctExecutionBlock` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_execution_block records
+message ListFctExecutionBlockResponse {
+  // The list of fct_execution_block.
+  repeated FctExecutionBlock fct_execution_block = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_execution_block record by primary key
+message GetFctExecutionBlockRequest {
+  // The block number
+  uint64 block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_execution_block record
+message GetFctExecutionBlockResponse {
+  FctExecutionBlock item = 1;
+}
+
+// Query fct_execution_block data
+service FctExecutionBlockService {
+  // List records | Execution blocks from the first head block on, with their status: every finalized block as canonical, and every block seen at head that lost its height to another as orphaned
+  rpc List(ListFctExecutionBlockRequest) returns (ListFctExecutionBlockResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_execution_block"
+    };
+  }
+  // Get record | Retrieve a single record by block_number
+  rpc Get(GetFctExecutionBlockRequest) returns (GetFctExecutionBlockResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_execution_block/{block_number}"
+    };
+  }
+}

@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// ETH staked with Lido for stETH, one row per Submitted event of the Lido contract
+
+message IntLidoDeposit {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Address that staked the ETH, lowercase 0x-prefixed
+  string account = 12;
+  // ETH staked, in wei
+  string amount_wei = 13;
+  // Referral address given with the deposit, lowercase 0x-prefixed, the zero address when none
+  string referral = 14;
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 15;
+  // Wall clock time of the block the event was emitted in
+  uint32 event_date_time = 16;
+  // Execution transaction hash that emitted the event
+  string transaction_hash = 17;
+  // Log index of the event within the block
+  uint32 log_index = 18;
+}
+
+// Request for listing int_lido_deposit records
+message ListIntLidoDepositRequest {
+  // Filter by event_block_number - Execution block number the event was emitted in (PRIMARY KEY - required)
+  UInt64Filter event_block_number = 1;
+
+  // Filter by log_index - Log index of the event within the block (ORDER BY column 2 - optional)
+  UInt32Filter log_index = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by account - Address that staked the ETH, lowercase 0x-prefixed (optional)
+  StringFilter account = 4;
+  // Filter by amount_wei - ETH staked, in wei (optional)
+  StringFilter amount_wei = 5;
+  // Filter by referral - Referral address given with the deposit, lowercase 0x-prefixed, the zero address when none (optional)
+  StringFilter referral = 6;
+  // Filter by event_date_time - Wall clock time of the block the event was emitted in (optional)
+  UInt32Filter event_date_time = 7;
+  // Filter by transaction_hash - Execution transaction hash that emitted the event (optional)
+  StringFilter transaction_hash = 8;
+
+  // The maximum number of int_lido_deposit to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 9;
+  // A page token, received from a previous `ListIntLidoDeposit` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 10;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 11;
+}
+
+// Response for listing int_lido_deposit records
+message ListIntLidoDepositResponse {
+  // The list of int_lido_deposit.
+  repeated IntLidoDeposit int_lido_deposit = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_lido_deposit record by primary key
+message GetIntLidoDepositRequest {
+  // Execution block number the event was emitted in
+  uint64 event_block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_lido_deposit record
+message GetIntLidoDepositResponse {
+  IntLidoDeposit item = 1;
+}
+
+// Query int_lido_deposit data
+service IntLidoDepositService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListIntLidoDepositRequest) returns (ListIntLidoDepositResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLidoDepositRequest) returns (GetIntLidoDepositResponse);
+}

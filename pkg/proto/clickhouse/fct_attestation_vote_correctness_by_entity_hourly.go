@@ -10,14 +10,14 @@ import (
 // BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery constructs a parameterized SQL query from a ListFctAttestationVoteCorrectnessByEntityHourlyRequest
 //
 // Available projections:
-//   - p_by_entity (primary key: entity)
+//   - p_by_organisation (primary key: organisation)
 //
 // Use WithProjection() option to select a specific projection.
 func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttestationVoteCorrectnessByEntityHourlyRequest, options ...QueryOption) (SQLQuery, error) {
 	// Validate that at least one primary key is provided
 	// Primary keys can come from base table or projections
-	if req.Entity == nil && req.HourStartDateTime == nil {
-		return SQLQuery{}, fmt.Errorf("at least one primary key field is required: entity, hour_start_date_time")
+	if req.HourStartDateTime == nil && req.Organisation == nil {
+		return SQLQuery{}, fmt.Errorf("at least one primary key field is required: hour_start_date_time, organisation")
 	}
 
 	// Build query using QueryBuilder
@@ -93,6 +93,66 @@ func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttes
 					converted[i] = DateTimeValue{v}
 				}
 				qb.AddNotInCondition("updated_date_time", converted)
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: organisation
+	if req.Organisation != nil {
+		switch filter := req.Organisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator_organisation
+	if req.OperatorOrganisation != nil {
+		switch filter := req.OperatorOrganisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator_organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator_organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator_organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator_organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator_organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator_organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator_organisation", StringSliceToInterface(filter.NotIn.Values))
 			}
 		default:
 			// Unsupported filter type
@@ -366,7 +426,7 @@ func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttes
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "hour_start_date_time", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
+		validFields := []string{"updated_date_time", "hour_start_date_time", "organisation", "operator_organisation", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -374,11 +434,11 @@ func BuildListFctAttestationVoteCorrectnessByEntityHourlyQuery(req *ListFctAttes
 		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
-		orderByClause = " ORDER BY hour_start_date_time" + ", entity"
+		orderByClause = " ORDER BY hour_start_date_time" + ", organisation" + ", operator_organisation"
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
 
 	return BuildParameterizedQuery("fct_attestation_vote_correctness_by_entity_hourly", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -395,10 +455,10 @@ func BuildGetFctAttestationVoteCorrectnessByEntityHourlyQuery(req *GetFctAttesta
 	qb.AddCondition("hour_start_date_time", "=", req.HourStartDateTime)
 
 	// Build ORDER BY clause
-	orderByClause := " ORDER BY hour_start_date_time, entity"
+	orderByClause := " ORDER BY hour_start_date_time, organisation, operator_organisation"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toUnixTimestamp(`hour_start_date_time`) AS `hour_start_date_time`", "organisation", "operator_organisation", "entity", "validator_count", "total_duties", "attested_count", "missed_count", "head_correct_count", "target_correct_count", "source_correct_count", "avg_inclusion_distance"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_attestation_vote_correctness_by_entity_hourly", columns, qb, orderByClause, 1, 0, options...)

@@ -1,5 +1,8 @@
 model: fct_attestation_vote_correctness_by_entity_hourly
 network: mainnet
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
 dataset: clients_blocks
 external_data:
     ethseer_validator_entity:
@@ -33,29 +36,40 @@ assertions:
         - type: equals
           column: bad_rows
           value: 0
-    # dim_node names 429 validators in this fixture (its ethseer_validator_entity table), 372 of which have committee
-    # duties in the fixture's hour. No hour and entity may count more validators than the per-validator table maps to it.
-    - name: Validators map to their dim_node entity
+    # No hour, organisation and operator organisation may count more validators than the per-validator table maps to
+    # them through dim_validator_attribution as of the hour's epoch.
+    - name: Validators map to their dim_validator_attribution organisation
       sql: |
         SELECT
-          (SELECT sumIf(validator_count, entity != 'unknown') FROM fct_attestation_vote_correctness_by_entity_hourly FINAL) AS named_validators,
-          (SELECT countIf(entity = '') FROM fct_attestation_vote_correctness_by_entity_hourly FINAL) AS empty_entity,
+          (SELECT sumIf(validator_count, organisation != 'unknown') FROM fct_attestation_vote_correctness_by_entity_hourly FINAL) AS named_validators,
+          (SELECT countIf(organisation = '' OR operator_organisation = '') FROM fct_attestation_vote_correctness_by_entity_hourly FINAL) AS empty_organisation,
           (
             SELECT countIf(e.validator_count > s.validators)
             FROM fct_attestation_vote_correctness_by_entity_hourly AS e FINAL
             GLOBAL LEFT JOIN (
-              SELECT v.hour_start_date_time AS hour_start_date_time, if(dn.source = '', 'unknown', dn.source) AS entity, uniqExact(v.validator_index) AS validators
-              FROM fct_attestation_vote_correctness_by_validator_hourly AS v FINAL
-              GLOBAL LEFT JOIN dim_node AS dn FINAL ON v.validator_index = dn.validator_index
-              GROUP BY hour_start_date_time, entity
-            ) AS s ON e.hour_start_date_time = s.hour_start_date_time AND e.entity = s.entity
+              SELECT
+                v.hour_start_date_time AS hour_start_date_time,
+                ifNull(va.organisation, 'unknown') AS organisation,
+                ifNull(va.operator_organisation, 'unknown') AS operator_organisation,
+                uniqExact(v.validator_index) AS validators
+              FROM (
+                SELECT hour_start_date_time, toUInt32(intDiv(toInt64(toUnixTimestamp(hour_start_date_time)) - 1606824023, 384)) AS epoch, validator_index
+                FROM fct_attestation_vote_correctness_by_validator_hourly FINAL
+              ) AS v
+              GLOBAL ASOF LEFT JOIN (
+                SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(operator_organisation, '') AS operator_organisation
+                FROM dim_validator_attribution FINAL
+              ) AS va ON v.validator_index = va.validator_index AND v.epoch >= va.from_epoch
+              GROUP BY hour_start_date_time, organisation, operator_organisation
+            ) AS s ON e.hour_start_date_time = s.hour_start_date_time AND e.organisation = s.organisation AND e.operator_organisation = s.operator_organisation
           ) AS overcounted_rows
+        SETTINGS join_use_nulls = 1
       assertions:
         - type: greater_than
           column: named_validators
           value: 200
         - type: equals
-          column: empty_entity
+          column: empty_organisation
           value: 0
         - type: equals
           column: overcounted_rows

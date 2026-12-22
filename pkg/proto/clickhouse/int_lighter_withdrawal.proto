@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Every withdrawal the Lighter rollup contract paid out on L1
+message IntLighterWithdrawal {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Chain the withdrawal comes from: lighter
+  string chain = 12;
+  // Block of the WithdrawPending event
+  uint32 block_number = 13;
+  // Timestamp of the block
+  uint32 block_date_time = 14;
+  // Position of its transaction in the block
+  uint32 transaction_index = 15;
+  // Transaction that paid out the withdrawal
+  string transaction_hash = 16;
+  // Position of the WithdrawPending event in the block
+  uint32 log_index = 17;
+  // Lighter rollup contract that paid it, lowercase 0x-prefixed
+  string rollup = 18;
+  // L1 address of the Lighter account withdrawn from
+  string from_address = 19;
+  // Address paid, which is always the account's L1 address
+  string to_address = 20;
+  // Lighter asset index: 1 is ETH, 3 is USDC
+  uint32 asset_index = 21;
+  // Amount as emitted, in ticks of the asset
+  string base_amount = 22;
+  // ERC-20 token paid, null for ETH
+  google.protobuf.StringValue token_address = 23;
+  // Amount in the token's smallest unit, or wei for ETH
+  google.protobuf.StringValue amount = 24;
+}
+
+// Request for listing int_lighter_withdrawal records
+message ListIntLighterWithdrawalRequest {
+  // Filter by chain - Chain the withdrawal comes from: lighter (PRIMARY KEY - required)
+  StringFilter chain = 1;
+
+  // Filter by block_number - Block of the WithdrawPending event (ORDER BY column 2 - optional)
+  UInt32Filter block_number = 2;
+
+  // Filter by transaction_hash - Transaction that paid out the withdrawal (ORDER BY column 3 - optional)
+  StringFilter transaction_hash = 3;
+
+  // Filter by log_index - Position of the WithdrawPending event in the block (ORDER BY column 4 - optional)
+  UInt32Filter log_index = 4;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 5;
+  // Filter by block_date_time - Timestamp of the block (optional)
+  UInt32Filter block_date_time = 6;
+  // Filter by transaction_index - Position of its transaction in the block (optional)
+  UInt32Filter transaction_index = 7;
+  // Filter by rollup - Lighter rollup contract that paid it, lowercase 0x-prefixed (optional)
+  StringFilter rollup = 8;
+  // Filter by from_address - L1 address of the Lighter account withdrawn from (optional)
+  StringFilter from_address = 9;
+  // Filter by to_address - Address paid, which is always the account's L1 address (optional)
+  StringFilter to_address = 10;
+  // Filter by asset_index - Lighter asset index: 1 is ETH, 3 is USDC (optional)
+  UInt32Filter asset_index = 11;
+  // Filter by base_amount - Amount as emitted, in ticks of the asset (optional)
+  StringFilter base_amount = 12;
+  // Filter by token_address - ERC-20 token paid, null for ETH (optional)
+  NullableStringFilter token_address = 13;
+  // Filter by amount - Amount in the token's smallest unit, or wei for ETH (optional)
+  NullableStringFilter amount = 14;
+
+  // The maximum number of int_lighter_withdrawal to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001;
+  // A page token, received from a previous `ListIntLighterWithdrawal` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003;
+}
+
+// Response for listing int_lighter_withdrawal records
+message ListIntLighterWithdrawalResponse {
+  // The list of int_lighter_withdrawal.
+  repeated IntLighterWithdrawal int_lighter_withdrawal = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_lighter_withdrawal record by primary key
+message GetIntLighterWithdrawalRequest {
+  // Chain the withdrawal comes from: lighter
+  string chain = 1; // Primary key (required)
+}
+
+// Response for getting a single int_lighter_withdrawal record
+message GetIntLighterWithdrawalResponse {
+  IntLighterWithdrawal item = 1;
+}
+
+// Query int_lighter_withdrawal data
+service IntLighterWithdrawalService {
+  // List records | Every withdrawal the Lighter rollup contract paid out on L1
+  rpc List(ListIntLighterWithdrawalRequest) returns (ListIntLighterWithdrawalResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntLighterWithdrawalRequest) returns (GetIntLighterWithdrawalResponse);
+}

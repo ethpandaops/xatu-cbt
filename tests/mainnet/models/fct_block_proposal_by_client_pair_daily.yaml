@@ -1,5 +1,8 @@
 model: fct_block_proposal_by_client_pair_daily
 network: mainnet
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
 dataset: clients_blocks
 external_data:
     ethseer_validator_entity:

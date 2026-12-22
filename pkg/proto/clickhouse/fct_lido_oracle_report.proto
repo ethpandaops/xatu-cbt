@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Lido accounting oracle reports: stETH supply and backing before and after each rebase, rewards moved, the share rate and APR. From the TokenRebased and ETHDistributed events of the Lido contract, emitted since the Lido V2 upgrade in May 2023
+
+message FctLidoOracleReport {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Reference time of the accounting oracle report
+  uint32 report_date_time = 12;
+  // Seconds since the previous report
+  uint64 time_elapsed_seconds = 13;
+  // ETH backing stETH before the report, in wei
+  string pre_total_pooled_ether_wei = 14;
+  // stETH shares before the report
+  string pre_total_shares = 15;
+  // ETH backing stETH after the report, in wei
+  string post_total_pooled_ether_wei = 16;
+  // stETH shares after the report
+  string post_total_shares = 17;
+  // Shares minted to the treasury and node operators as fees
+  string shares_minted_as_fees = 18;
+  // Principal consensus layer balance: the balance and pending balance at the previous report plus deposits since, in wei
+  string pre_cl_balance_wei = 19;
+  // Consensus layer balance and pending balance of Lido validators at this report, in wei
+  string post_cl_balance_wei = 20;
+  // ETH moved from the withdrawal vault, in wei
+  string withdrawals_withdrawn_wei = 21;
+  // Execution layer rewards moved from the rewards vault, in wei
+  string el_rewards_withdrawn_wei = 22;
+  // ETH buffered in the Lido contract after the report, in wei
+  string post_buffered_ether_wei = 23;
+  // ETH per stETH share after the report
+  double share_rate = 24;
+  // Annualised growth of the share rate over the report period, the APR stETH holders earned net of fees. 0.03 is 3%
+  double apr = 25;
+  // Execution block number of the report
+  uint64 event_block_number = 26;
+  // Wall clock time of the block of the report
+  uint32 event_date_time = 27;
+  // Execution transaction hash of the report
+  string transaction_hash = 28;
+  // Log index of the TokenRebased event within the block
+  uint32 log_index = 29;
+}
+
+// Request for listing fct_lido_oracle_report records
+message ListFctLidoOracleReportRequest {
+  // Filter by report_date_time - Reference time of the accounting oracle report (PRIMARY KEY - required)
+  UInt32Filter report_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by time_elapsed_seconds - Seconds since the previous report (optional)
+  UInt64Filter time_elapsed_seconds = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by pre_total_pooled_ether_wei - ETH backing stETH before the report, in wei (optional)
+  StringFilter pre_total_pooled_ether_wei = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by pre_total_shares - stETH shares before the report (optional)
+  StringFilter pre_total_shares = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by post_total_pooled_ether_wei - ETH backing stETH after the report, in wei (optional)
+  StringFilter post_total_pooled_ether_wei = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by post_total_shares - stETH shares after the report (optional)
+  StringFilter post_total_shares = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by shares_minted_as_fees - Shares minted to the treasury and node operators as fees (optional)
+  StringFilter shares_minted_as_fees = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by pre_cl_balance_wei - Principal consensus layer balance: the balance and pending balance at the previous report plus deposits since, in wei (optional)
+  StringFilter pre_cl_balance_wei = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by post_cl_balance_wei - Consensus layer balance and pending balance of Lido validators at this report, in wei (optional)
+  StringFilter post_cl_balance_wei = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by withdrawals_withdrawn_wei - ETH moved from the withdrawal vault, in wei (optional)
+  StringFilter withdrawals_withdrawn_wei = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by el_rewards_withdrawn_wei - Execution layer rewards moved from the rewards vault, in wei (optional)
+  StringFilter el_rewards_withdrawn_wei = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by post_buffered_ether_wei - ETH buffered in the Lido contract after the report, in wei (optional)
+  StringFilter post_buffered_ether_wei = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by share_rate - ETH per stETH share after the report (optional)
+  google.protobuf.DoubleValue share_rate = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by apr - Annualised growth of the share rate over the report period, the APR stETH holders earned net of fees. 0.03 is 3% (optional)
+  google.protobuf.DoubleValue apr = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by event_block_number - Execution block number of the report (optional)
+  UInt64Filter event_block_number = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by event_date_time - Wall clock time of the block of the report (optional)
+  UInt32Filter event_date_time = 17 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transaction_hash - Execution transaction hash of the report (optional)
+  StringFilter transaction_hash = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by log_index - Log index of the TokenRebased event within the block (optional)
+  UInt32Filter log_index = 19 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_lido_oracle_report to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 20 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctLidoOracleReport` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 21 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 22 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_lido_oracle_report records
+message ListFctLidoOracleReportResponse {
+  // The list of fct_lido_oracle_report.
+  repeated FctLidoOracleReport fct_lido_oracle_report = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_lido_oracle_report record by primary key
+message GetFctLidoOracleReportRequest {
+  // Reference time of the accounting oracle report
+  uint32 report_date_time = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_lido_oracle_report record
+message GetFctLidoOracleReportResponse {
+  FctLidoOracleReport item = 1;
+}
+
+// Query fct_lido_oracle_report data
+service FctLidoOracleReportService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListFctLidoOracleReportRequest) returns (ListFctLidoOracleReportResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_lido_oracle_report"
+    };
+  }
+  // Get record | Retrieve a single record by report_date_time
+  rpc Get(GetFctLidoOracleReportRequest) returns (GetFctLidoOracleReportResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_lido_oracle_report/{report_date_time}"
+    };
+  }
+}

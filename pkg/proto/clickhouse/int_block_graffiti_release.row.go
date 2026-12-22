@@ -17,6 +17,10 @@ type IntBlockGraffitiReleaseRow struct {
 	EpochStartDateTime uint32 `ch:"epoch_start_date_time" json:"epoch_start_date_time"`
 	BlockRoot string `ch:"block_root" json:"block_root"`
 	ProposerIndex uint32 `ch:"proposer_index" json:"proposer_index"`
+	Organisation string `ch:"organisation" json:"organisation"`
+	Allocator string `ch:"allocator" json:"allocator"`
+	OperatorOrganisation string `ch:"operator_organisation" json:"operator_organisation"`
+	Operator string `ch:"operator" json:"operator"`
 	Entity string `ch:"entity" json:"entity"`
 	GraffitiFormat string `ch:"graffiti_format" json:"graffiti_format"`
 	ConsensusClient string `ch:"consensus_client" json:"consensus_client"`
@@ -45,6 +49,10 @@ func (r *IntBlockGraffitiReleaseRow) ToProto() *IntBlockGraffitiRelease {
 	p.EpochStartDateTime = r.EpochStartDateTime
 	p.BlockRoot = r.BlockRoot
 	p.ProposerIndex = r.ProposerIndex
+	p.Organisation = r.Organisation
+	p.Allocator = r.Allocator
+	p.OperatorOrganisation = r.OperatorOrganisation
+	p.Operator = r.Operator
 	p.Entity = r.Entity
 	p.GraffitiFormat = r.GraffitiFormat
 	p.ConsensusClient = r.ConsensusClient

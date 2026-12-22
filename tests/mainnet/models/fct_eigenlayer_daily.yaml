@@ -1,0 +1,42 @@
+model: fct_eigenlayer_daily
+network: mainnet
+dataset: eigenlayer_index_era
+assertions:
+    - name: One row per day from the first pod deployment to the last day of the fixture
+      sql: |
+        SELECT count() AS c, countIf(day_start_date = '2024-03-20') AS first_day
+        FROM fct_eigenlayer_daily FINAL
+      assertions:
+        - {type: equals, column: first_day, value: 1}
+    # The fixture's last pod event is on 2024-09-12 and its last delegation log on 2024-09-14, so the days
+    # stop at 2024-09-12 instead of running to today.
+    - name: Row count matches the day range
+      sql: SELECT count() = dateDiff('day', toDate('2024-03-20'), toDate('2024-09-12')) + 1 AS ok, max(day_start_date) = '2024-09-12' AS last FROM fct_eigenlayer_daily FINAL
+      assertions:
+        - {type: equals, column: ok, value: 1}
+        - {type: equals, column: last, value: 1}
+    # Counted from the fixture logs: by 2024-09-10, 29 PodDeployed, 3 operators registered
+    # and 147 stakers delegated to an operator other than themselves.
+    - name: Totals at the end of 2024-09-10
+      sql: |
+        SELECT pod_count, operator_count, delegated_staker_count, restaked_validator_count
+        FROM fct_eigenlayer_daily FINAL WHERE day_start_date = '2024-09-10'
+      assertions:
+        - {type: equals, column: pod_count, value: 29}
+        - {type: equals, column: operator_count, value: 3}
+        - {type: equals, column: delegated_staker_count, value: 147}
+        - {type: equals, column: restaked_validator_count, value: 0}
+    # Validator 1574164 is proved with 32 ETH on 2024-09-12. The four other validators are proved
+    # withdrawn, with no earlier proof in the fixture, so they never count. Counted from the fixture logs:
+    # by 2024-09-12, 43 PodDeployed, 6 operators registered and 212 stakers delegated to an operator
+    # other than themselves.
+    - name: Totals on the last day
+      sql: |
+        SELECT restaked_validator_count, restaked_balance_gwei, pod_count, operator_count, delegated_staker_count
+        FROM fct_eigenlayer_daily FINAL WHERE day_start_date = '2024-09-12'
+      assertions:
+        - {type: equals, column: restaked_validator_count, value: 1}
+        - {type: equals, column: restaked_balance_gwei, value: 32000000000}
+        - {type: equals, column: pod_count, value: 43}
+        - {type: equals, column: operator_count, value: 6}
+        - {type: equals, column: delegated_staker_count, value: 212}
