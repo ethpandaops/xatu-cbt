@@ -64,14 +64,19 @@ dependencies:
 -- Access (writing an authority, loading delegated code), or Compute for a creation (hashing its code) and
 -- for a transaction sent straight to a precompile.
 --
+-- A transaction without a trace has its receipt's gas as intrinsic gas and no state gas. From Glamsterdam that can be
+-- less than the 21,000 taken off it, so what is left stops at 0 instead of wrapping.
+--
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
 
 -- Gas in the root frame that neither its opcodes nor a precompile they called used
-toUInt64(i.gas_cumulative - coalesce(o.total_opcode_gas, toUInt64(0)) - coalesce(p.gas, toUInt64(0))) AS outside_gas,
+toUInt64(greatest(toInt64(i.gas_cumulative) - toInt64(coalesce(o.total_opcode_gas, toUInt64(0)))
+    - toInt64(coalesce(p.gas, toUInt64(0))), 0)) AS outside_gas,
 -- ...and the part of it that is not state gas, from Glamsterdam
 if(i.is_glamsterdam,
-    toUInt64(outside_gas + coalesce(o.gas_state_growth, toUInt64(0)) - coalesce(s.gas, toUInt64(0))),
+    toUInt64(greatest(toInt64(outside_gas) + toInt64(coalesce(o.gas_state_growth, toUInt64(0)))
+        - toInt64(coalesce(s.gas, toUInt64(0))), 0)),
     toUInt64(0)) AS outside_execution_gas,
 
 -- =============================================================================
@@ -202,7 +207,8 @@ SELECT
     coalesce(o.gas_address_access, toUInt64(0))
         + multiIf(i.is_glamsterdam, toUInt64(172), i.is_create, toUInt64(2800), toUInt64(300))
         + if(i.is_create OR i.is_precompile_call, toUInt64(0), outside_execution_gas)
-        + toUInt64(i.intrinsic_gas - i.base_cost - i.input_data_cost - i.initcode_word_cost)
+        + toUInt64(greatest(toInt64(i.intrinsic_gas) - toInt64(i.base_cost) - toInt64(i.input_data_cost)
+            - toInt64(i.initcode_word_cost), 0))
         AS gas_address_access,
 
     -- gas_state_growth: opcode state + intrinsic state (CREATE only) + code deposit

@@ -44,8 +44,8 @@ print(f"CREATE TABLE {SOURCE} (updated_date_time DateTime, block_number UInt64, 
       + ", ".join(f"{column} UInt64 DEFAULT 0" for column in COLUMNS)
       + ") ENGINE=MergeTree ORDER BY block_number;")
 print(f"CREATE TABLE {NAME} ENGINE=Memory AS SELECT updated_date_time, block_number, transaction_hash, "
-      "transaction_index, call_frame_id, operation AS opcode, opcode_count AS count, gas, gas_cumulative, state_gas, "
-      + ", ".join(COLUMNS) + f", meta_network_name FROM {SOURCE};")
+      "transaction_index, call_frame_id, operation AS opcode, opcode_count AS count, gas, gas_cumulative, "
+      + ", ".join(COLUMNS) + f", meta_network_name, state_gas FROM {SOURCE};")
 
 # 0xa was written twice: the first write has a wrapped gas value, and a frame the second one does not have.
 rows = [

@@ -23,7 +23,6 @@ type IntTransactionCallFrameOpcodeGasRow struct {
 	Count uint64 `ch:"count" json:"count"`
 	Gas uint64 `ch:"gas" json:"gas"`
 	GasCumulative uint64 `ch:"gas_cumulative" json:"gas_cumulative"`
-	StateGas *uint64 `ch:"state_gas" json:"state_gas"`
 	MemoryWordsSumBefore uint64 `ch:"memory_words_sum_before" json:"memory_words_sum_before"`
 	MemoryWordsSumAfter uint64 `ch:"memory_words_sum_after" json:"memory_words_sum_after"`
 	MemoryWordsSqSumBefore uint64 `ch:"memory_words_sq_sum_before" json:"memory_words_sq_sum_before"`
@@ -32,6 +31,7 @@ type IntTransactionCallFrameOpcodeGasRow struct {
 	ColdAccessCount uint64 `ch:"cold_access_count" json:"cold_access_count"`
 	ErrorCount uint64 `ch:"error_count" json:"error_count"`
 	MetaNetworkName string `ch:"meta_network_name" json:"meta_network_name"`
+	StateGas *uint64 `ch:"state_gas" json:"state_gas"`
 }
 
 // TableName returns the ClickHouse table this row maps to.
@@ -54,9 +54,6 @@ func (r *IntTransactionCallFrameOpcodeGasRow) ToProto() *IntTransactionCallFrame
 	p.Count = r.Count
 	p.Gas = r.Gas
 	p.GasCumulative = r.GasCumulative
-	if r.StateGas != nil {
-		p.StateGas = wrapperspb.UInt64(*r.StateGas)
-	}
 	p.MemoryWordsSumBefore = r.MemoryWordsSumBefore
 	p.MemoryWordsSumAfter = r.MemoryWordsSumAfter
 	p.MemoryWordsSqSumBefore = r.MemoryWordsSqSumBefore
@@ -65,5 +62,8 @@ func (r *IntTransactionCallFrameOpcodeGasRow) ToProto() *IntTransactionCallFrame
 	p.ColdAccessCount = r.ColdAccessCount
 	p.ErrorCount = r.ErrorCount
 	p.MetaNetworkName = r.MetaNetworkName
+	if r.StateGas != nil {
+		p.StateGas = wrapperspb.UInt64(*r.StateGas)
+	}
 	return p
 }

@@ -177,6 +177,25 @@ transaction(AFTER, "selfdestruct to a new account", used=215603, intrinsic=15000
             opcodes=(("SELFDESTRUCT", 200600, 183600, 1, 0), ("PUSH1", 3, 0, 0, 0)),
             resources=(9860, 0, 15172, 183600, 3714, 0, 3257))
 
+# State gas in a call the transaction makes: the root's gas excludes it and its cumulative gas does not.
+insert("canonical_execution_transaction", "block_number, transaction_hash, from_address, to_address, value, gas_used, "
+       "n_input_bytes, n_input_zero_bytes, n_input_nonzero_bytes",
+       [values(AFTER, name, SENDER, ACCOUNT, 0, used, 0, 0, 0) for name, used in
+        (("slot created by a call", 128123), ("transfer without a trace", 15000))])
+insert(AGG, "block_number, transaction_hash, call_frame_id, operation, opcode_count, gas, gas_cumulative, "
+       "intrinsic_gas, state_gas, cold_access_count",
+       [values(AFTER, "slot created by a call", *row) for row in (
+           (0, "", 2, 3103, 113123, 15000, 0, 0), (0, "PUSH1", 1, 103, 103, None, 0, 0),
+           (0, "CALL", 1, 3000, 113020, None, 0, 1), (1, "", 1, 110020, 110020, None, 97920, 0),
+           (1, "SSTORE", 1, 110020, 110020, None, 97920, 1))])
+# The row the model writes for a transaction without a trace: the receipt's gas is its intrinsic gas.
+insert(FRAME, "block_number, transaction_hash, call_frame_id, opcode_count, gas, gas_cumulative, intrinsic_gas, state_gas",
+       [values(AFTER, "transfer without a trace", 0, 0, 0, 0, 15000, None)])
+for name, resources in (("slot created by a call", (4857 + 103 + 200, 0, 3172 + 2900 + 12000, 97920, 3714, 0, 3257)),
+                        ("transfer without a trace", (8500, 0, 300, 0, 6500, 0, 5700))):
+    CHECKS.append((f"SELECT ({', '.join('gas_' + resource for resource in RESOURCES)}) FROM {RESOURCE} "
+                   f"WHERE transaction_hash = '{name}'", values(*resources), f"{name}: wrong resource split"))
+
 
 def opcode_rows(block, rows):
     """Check single-execution rows: opcode, gas, state gas, cold accesses, memory words, then the expected split."""
