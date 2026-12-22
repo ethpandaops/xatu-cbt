@@ -52,7 +52,7 @@ def target(name):
     migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker in text)
     ddl = re.split(rf"CREATE TABLE {name}_local ON CLUSTER '\{{cluster\}}'\s*\(", migration)[1]
     columns = re.split(r"\)\s*ENGINE", ddl)[0]
-    key = ddl.split('ORDER BY ')[1].splitlines()[0]
+    key = re.search(r"ORDER BY (\([^()]*\)|.+)", ddl)[1]
     print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
 
 
@@ -99,6 +99,9 @@ expected = {
     "fct_slot_payload_outcome_by_client_daily": {"fct_slot_payload_outcome", "int_slot_proposer_client"},
     "fct_slot_payload_outcome_by_client_entity_daily": {
         "fct_slot_payload_outcome", "int_slot_proposer_client", "fct_block_proposer_by_entity"},
+    # Probes are written as they arrive, so canonical blocks only extend the range.
+    "int_custody_probe": {
+        "libp2p_rpc_data_column_custody_probe", "libp2p_synthetic_heartbeat", "dim_block_blob_submitter"},
 }
 for name, inputs in expected.items():
     required = dependencies(name)
@@ -470,6 +473,52 @@ SELECT throwIf(count() != 5
     OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'unknown' AND operator_organisation = 'unknown' AND slot_count = 2) != 1,
     'Wrong per-client and operator counts')
 FROM fct_slot_payload_outcome_by_client_entity_daily FINAL;
+""")
+
+# A probe carries the submitters of the payload its slot landed with. Slot 280 is the last Fulu block. From Gloas on,
+# slot 281 landed with its payload, 282 landed without one, and 283's block was reorged out, so it has no canonical
+# block. Slot 284 is the next payload, at the height 282 and 283 would have had. The sepolia row must not match.
+target("int_custody_probe")
+target("dim_block_blob_submitter")
+source("canonical_beacon_block", """
+    slot UInt32, slot_start_date_time DateTime, block_version String,
+    execution_payload_block_number Nullable(UInt32), meta_network_name String""")
+source("libp2p_rpc_data_column_custody_probe", """
+    event_date_time DateTime64(3), slot UInt32, slot_start_date_time DateTime, column_index UInt64,
+    peer_id_unique_key Int64, result String, response_time_ms Int32, error Nullable(String), meta_client_name String,
+    meta_client_version String, meta_client_implementation String, meta_client_os String, meta_client_geo_city String,
+    meta_client_geo_country String, meta_client_geo_country_code String, meta_client_geo_continent_code String,
+    meta_client_geo_longitude Nullable(Float64), meta_client_geo_latitude Nullable(Float64),
+    meta_client_geo_autonomous_system_number Nullable(UInt32),
+    meta_client_geo_autonomous_system_organization Nullable(String), meta_network_name String""")
+source("libp2p_synthetic_heartbeat", """
+    event_date_time DateTime64(3), remote_peer_id_unique_key Int64, meta_network_name String,
+    remote_agent_implementation String, remote_agent_version String, remote_agent_platform String,
+    remote_geo_city String, remote_geo_country String, remote_geo_country_code String,
+    remote_geo_continent_code String, remote_geo_longitude Nullable(Float64), remote_geo_latitude Nullable(Float64),
+    remote_geo_autonomous_system_number Nullable(UInt32),
+    remote_geo_autonomous_system_organization Nullable(String)""")
+print("""
+INSERT INTO canonical_beacon_block VALUES
+    (280,3360,'fulu',500,'hoodi'), (281,3372,'gloas',501,'hoodi'), (282,3384,'gloas',NULL,'hoodi'),
+    (284,3408,'gloas',502,'hoodi'), (282,3384,'gloas',500,'sepolia'), (283,3396,'gloas',500,'sepolia');
+INSERT INTO dim_block_blob_submitter VALUES
+    (3600,500,'0x50',0,'0xa',['h1'],'Base'),
+    (3600,501,'0x52',7,'0xb',['h4'],'Taiko'), (3600,501,'0x51',3,'0xa',['h2','h3'],'Base'),
+    (3600,502,'0x53',0,'0xc',['h5'],'Scroll');
+INSERT INTO libp2p_rpc_data_column_custody_probe
+    (event_date_time, slot, slot_start_date_time, column_index, peer_id_unique_key, result, meta_network_name)
+SELECT toDateTime64(3650,3), number + 280, number * 12 + 3360, 5, 1, 'success', 'hoodi' FROM numbers(5);
+""")
+model("int_custody_probe")
+print("""
+SELECT throwIf(count() != 5
+    OR countIf(slot = 280 AND blob_submitters = ['Base']) != 1
+    OR countIf(slot = 281 AND blob_submitters = ['Base', 'Base', 'Taiko']) != 1
+    OR countIf(slot IN (282, 283) AND empty(blob_submitters)) != 2
+    OR countIf(slot = 284 AND blob_submitters = ['Scroll']) != 1,
+    'A probe must name one submitter per blob of the payload its slot landed with, and none without a payload')
+FROM int_custody_probe FINAL;
 """)
 
 target("fct_gossipsub_message_by_node_by_topic_hourly")
