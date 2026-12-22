@@ -51,8 +51,8 @@ def target(name):
     marker = re.compile(rf"CREATE TABLE {name}_local ON CLUSTER '\{{cluster\}}'\s*\(", re.I)
     migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker.search(text))
     ddl = marker.split(migration)[1]
-    columns = re.split(r"\)\s*ENGINE", ddl)[0]
-    key = ddl.split('ORDER BY ')[1].splitlines()[0]
+    columns, engine = re.split(r"\)\s*ENGINE", ddl, maxsplit=1)
+    key = re.search(r"ORDER BY\s+(\(.*?\))", engine)[1]
     print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
 
 
