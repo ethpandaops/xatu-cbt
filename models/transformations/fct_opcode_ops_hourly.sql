@@ -16,6 +16,8 @@ tags:
   - gas
 dependencies:
   - "{{external}}.canonical_execution_block"
+  - "{{external}}.canonical_execution_transaction"
+  - "{{external}}.canonical_execution_transaction_structlog_agg"
   - "{{transformation}}.int_block_opcode_gas"
   - "{{transformation}}.int_execution_block_by_date"
 ---
@@ -97,10 +99,51 @@ WITH
                   AND gas_used = 0
           )
     ),
+    -- Blocks that used gas but have no rows in int_block_opcode_gas, in an hour that has opcode data
+    blocks_without_opcodes AS (
+        SELECT b.block_number
+        FROM blocks_in_hours b
+        GLOBAL INNER JOIN hour_coverage c ON toStartOfHour(b.block_date_time) = c.hour
+        WHERE b.block_number <= {{ .bounds.end }}
+          AND b.block_number GLOBAL NOT IN (SELECT block_number FROM opcode_per_block)
+          AND b.block_number GLOBAL IN (
+                SELECT block_number
+                FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
+                WHERE block_number GLOBAL IN (SELECT block_number FROM blocks_in_hours)
+                  AND meta_network_name = '{{ .env.NETWORK }}'
+                  AND gas_used > 0
+          )
+    ),
+    -- Of those, the blocks known to have run no opcodes, such as a block of plain transfers. The tracer writes a
+    -- summary row for every transaction it traced, so each transaction needs one and none may count an opcode.
+    traced_zero_opcode_blocks AS (
+        SELECT traced.block_number AS block_number
+        FROM (
+            SELECT
+                block_number,
+                uniqExact(transaction_hash) AS transaction_count,
+                sum(opcode_count) AS opcode_count
+            FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
+            WHERE block_number GLOBAL IN (SELECT block_number FROM blocks_without_opcodes)
+              AND meta_network_name = '{{ .env.NETWORK }}'
+            GROUP BY block_number
+        ) AS traced
+        GLOBAL INNER JOIN (
+            SELECT
+                block_number,
+                uniqExact(transaction_hash) AS transaction_count
+            FROM {{ index .dep "{{external}}" "canonical_execution_transaction" "helpers" "from" }}
+            WHERE block_number GLOBAL IN (SELECT block_number FROM blocks_without_opcodes)
+              AND meta_network_name = '{{ .env.NETWORK }}'
+            GROUP BY block_number
+        ) AS included ON traced.block_number = included.block_number
+        WHERE traced.opcode_count = 0
+          AND traced.transaction_count = included.transaction_count
+    ),
     -- Join blocks with opcode counts and calculate per-block ops/sec. A block missing
     -- from int_block_opcode_gas is a source gap (e.g. before opcode indexing started),
-    -- not a zero, so it is skipped unless it is an empty block within its hour's
-    -- opcode data. Hours without opcode data produce no row.
+    -- not a zero, so it is skipped along with its time unless it is an empty block within
+    -- its hour's opcode data or its trace shows that it ran no opcodes. Hours without opcode data produce no row.
     blocks_with_ops AS (
         SELECT
             b.block_number,
@@ -118,7 +161,8 @@ WITH
         WHERE b.block_time_seconds IS NOT NULL  -- Skip first block (no previous to calculate gap)
           AND b.block_time_seconds > 0          -- Skip zero-time blocks
           AND (o.opcode_count > 0
-               OR b.block_number GLOBAL IN (SELECT block_number FROM empty_blocks))
+               OR b.block_number GLOBAL IN (SELECT block_number FROM empty_blocks)
+               OR b.block_number GLOBAL IN (SELECT block_number FROM traced_zero_opcode_blocks))
     ),
     -- Calculate 6-hour moving average for each block
     blocks_with_ma AS (
@@ -130,8 +174,10 @@ WITH
             total_gas,
             ops,
             -- 6-hour (21600 seconds) moving average of ops/sec
-            avg(ops) OVER (ORDER BY block_timestamp RANGE BETWEEN 21600 PRECEDING AND CURRENT ROW) AS ma_ops
+            -- Opcodes over seconds in the window, so short block gaps don't inflate it
+            sum(opcode_count) OVER w / sum(block_time_seconds) OVER w AS ma_ops
         FROM blocks_with_ops
+        WINDOW w AS (ORDER BY block_timestamp RANGE BETWEEN 21600 PRECEDING AND CURRENT ROW)
     )
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
