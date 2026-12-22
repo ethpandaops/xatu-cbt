@@ -42,8 +42,8 @@ message FctBlock {
   string eth1_data_deposit_root = 24;
   // The block hash of the execution payload
   string execution_payload_block_hash = 25;
-  // The block number of the execution payload
-  uint32 execution_payload_block_number = 26;
+  // The block number of the execution payload, NULL for a block without one
+  google.protobuf.UInt32Value execution_payload_block_number = 26;
   // The recipient of the fee for this execution payload
   string execution_payload_fee_recipient = 27;
   // Base fee per gas for execution payload
@@ -104,8 +104,8 @@ message ListFctBlockRequest {
   StringFilter eth1_data_deposit_root = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by execution_payload_block_hash - The block hash of the execution payload (optional)
   StringFilter execution_payload_block_hash = 15 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by execution_payload_block_number - The block number of the execution payload (optional)
-  UInt32Filter execution_payload_block_number = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by execution_payload_block_number - The block number of the execution payload, NULL for a block without one (optional)
+  NullableUInt32Filter execution_payload_block_number = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by execution_payload_fee_recipient - The recipient of the fee for this execution payload (optional)
   StringFilter execution_payload_fee_recipient = 17 [(google.api.field_behavior) = OPTIONAL];
   // Filter by execution_payload_base_fee_per_gas - Base fee per gas for execution payload (optional)

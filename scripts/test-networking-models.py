@@ -56,6 +56,12 @@ def target(name):
     print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
 
 
+def alter(name, migration):
+    """Apply a later migration's change to a table that target() created."""
+    text = next(Path("migrations").glob(f"*_{migration}.up.sql")).read_text()
+    print(re.search(rf"ALTER TABLE {name}_local .*?;", text, re.S)[0].replace("_local ON CLUSTER '{cluster}'", ""))
+
+
 def seconds(path, key):
     match = re.search(rf"^\s*{key}: (\d+)", Path(f"models/{path}.sql").read_text(), re.M)
     return int(match[1])
@@ -593,8 +599,7 @@ FROM fct_block_arrival_by_node FINAL;
 # fct_block_head across the fork: slot 100 is the last Fulu block, and Gloas blocks only name their payload once it is
 # revealed. Slot 102's payload was run, but slot 103 built on its parent. Slot 104's was withheld, 107's was never run.
 target("fct_block_head")
-migration = next(Path("migrations").glob("*_block_head_nullable_block_number.up.sql")).read_text()
-print(re.search(r"ALTER TABLE fct_block_head_local .*?;", migration, re.S)[0].replace("_local ON CLUSTER '{cluster}'", ""))
+alter("fct_block_head", "block_head_nullable_block_number")
 payload_columns = """
     execution_payload_block_hash Nullable(String), execution_payload_block_number Nullable(UInt32),
     execution_payload_fee_recipient Nullable(String), execution_payload_base_fee_per_gas Nullable(UInt128),
@@ -694,4 +699,79 @@ FROM fct_block_head FINAL;
 SELECT throwIf(countIf(slot = 100 AND updated_date_time = fromUnixTimestamp(9000)) != 1,
     'A block that carries its payload has nothing to write again')
 FROM fct_block_head FINAL;
+""")
+
+# The tables below fct_block_head, on the same slots. Slot 104 is canonical without a payload, and slot 102 is orphaned
+# with a payload the chain dropped. Builder 9 won slots 101, 102 and 104.
+for name in ("int_block_canonical", "fct_block", "int_block_mev_canonical", "fct_block_mev", "fct_block_mev_head"):
+    print(f"DROP TABLE IF EXISTS {name};")
+    target(name)
+    alter(name, "payloadless_block_numbers")
+print(f"""
+DROP TABLE canonical_beacon_block;
+DROP TABLE canonical_beacon_block_execution_payload_bid;
+DROP TABLE beacon_api_eth_v1_events_execution_payload;
+DROP TABLE beacon_api_eth_v2_beacon_block;
+CREATE TABLE canonical_beacon_block ({slot}, block_root String, block_version String,
+    block_total_bytes Nullable(UInt32), block_total_bytes_compressed Nullable(UInt32), parent_root String,
+    state_root String, proposer_index UInt32, eth1_data_block_hash String, eth1_data_deposit_root String,
+    {payload_columns}, meta_network_name String)
+ENGINE=ReplacingMergeTree ORDER BY (meta_network_name, slot_start_date_time);
+""")
+source("canonical_beacon_block_execution_payload_bid", """
+    slot_start_date_time DateTime, block_root String, builder_index Nullable(UInt64), block_hash String,
+    parent_block_hash String, fee_recipient String, gas_limit UInt64, value UInt64, execution_payment UInt64,
+    meta_network_name String""")
+source("beacon_api_eth_v1_events_execution_payload_bid", """
+    slot_start_date_time DateTime, event_date_time DateTime64(3), block_hash String, parent_block_hash String,
+    fee_recipient String, gas_limit UInt64, value UInt64, execution_payment UInt64, meta_network_name String""")
+source("beacon_api_eth_v1_events_execution_payload", """
+    slot_start_date_time DateTime, block_root String, block_hash String, builder_index Nullable(UInt64),
+    meta_network_name String""")
+source("beacon_api_eth_v2_beacon_block", """
+    slot_start_date_time DateTime, block_root String, bid_value Nullable(UInt64), execution_payment Nullable(UInt64),
+    meta_network_name String""")
+source("canonical_beacon_state_builder", """
+    epoch UInt32, epoch_start_date_time DateTime, builder_index UInt64, pubkey String, meta_network_name String""")
+source("mev_relay_proposer_payload_delivered", """
+    slot_start_date_time DateTime, block_hash String, builder_pubkey String, proposer_pubkey String,
+    proposer_fee_recipient String, gas_limit UInt64, gas_used UInt64, value UInt256, num_tx UInt32, relay_name String,
+    meta_network_name String""")
+source("mev_relay_bid_trace", """
+    slot_start_date_time DateTime, block_hash String, timestamp_ms Int64, meta_network_name String""")
+no_payload = "NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'','',NULL,NULL,NULL"
+for number, payload in {
+    100: "'h100',1000,'fee',8,262144,5,60000000,30000000,'st','h99',210,4000,3000",
+    101: "'h101',1001,'fee',8,393216,5,60000000,21000000,'st','h100',150,3000,2000",
+    103: "'h103',1003,'fee',8,0,5,60000000,0,'st','h101',0,0,0",
+    104: no_payload,
+}.items():
+    print(f"INSERT INTO canonical_beacon_block VALUES ({number},{1200 + number * 12},3,2352,'r{number}',"
+          f"'{'fulu' if number == 100 else 'gloas'}',900,500,'p','s',7,'e','d',{payload},'hoodi');")
+for number, parent in {101: "h100", 102: "h101", 104: "h103"}.items():
+    at = 1200 + number * 12
+    if number != 102:
+        print(f"INSERT INTO canonical_beacon_block_execution_payload_bid VALUES "
+              f"({at},'r{number}',9,'h{number}','{parent}','fee',60000000,5,0,'hoodi');")
+    if number != 104:
+        print(f"INSERT INTO beacon_api_eth_v1_events_execution_payload VALUES ({at},'r{number}','h{number}',9,'hoodi');")
+for name in ("int_block_canonical", "fct_block", "int_block_mev_canonical", "fct_block_mev_head", "fct_block_mev"):
+    model(name, task=9200, bounds=(2400, 2448))
+print("""
+SELECT throwIf(count() != 5
+    OR countIf(slot = 101 AND status = 'canonical' AND execution_payload_block_number = 1001) != 1
+    OR countIf(slot = 103 AND execution_payload_block_number = 1003 AND execution_payload_gas_used = 0) != 1
+    OR countIf(slot = 104 AND status = 'canonical' AND isNull(execution_payload_block_number)) != 1
+    OR countIf(slot = 102 AND status = 'orphaned' AND isNull(execution_payload_block_number)) != 1,
+    'A block without a payload should have no block number, canonical or orphaned')
+FROM fct_block FINAL;
+SELECT throwIf(count() != 3
+    OR countIf(slot = 101 AND status = 'canonical' AND block_number = 1001 AND gas_used = 21000000
+        AND transaction_count = 150) != 1
+    OR countIf(slot = 104 AND status = 'canonical' AND isNull(block_number) AND isNull(gas_used)
+        AND isNull(transaction_count)) != 1
+    OR countIf(slot = 102 AND status = 'orphaned' AND isNull(block_number) AND isNull(gas_used)
+        AND isNull(transaction_count)) != 1,
+    'A builder block without a payload should have no block number, gas or transactions, not zeros')
+FROM fct_block_mev FINAL;
 """)

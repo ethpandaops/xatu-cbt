@@ -192,9 +192,9 @@ builder_blocks AS (
     '' AS proposer_pubkey,
     wb.fee_recipient AS proposer_fee_recipient,
     wb.gas_limit AS gas_limit,
-    ifNull(b.execution_gas_used, 0) AS gas_used,
+    b.execution_gas_used AS gas_used,
     if(wb.`value` != 0, toNullable(wb.`value`), NULL) AS `value`,
-    ifNull(b.execution_transaction_count, 0) AS transaction_count
+    b.execution_transaction_count AS transaction_count
   FROM blocks b
   GLOBAL INNER JOIN winning_bids wb ON b.block_root = wb.block_root
   GLOBAL LEFT JOIN gossip_bids_first_seen fs ON wb.block_hash = fs.block_hash
