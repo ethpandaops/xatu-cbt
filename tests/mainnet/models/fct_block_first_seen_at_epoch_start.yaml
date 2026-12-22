@@ -1,0 +1,43 @@
+model: fct_block_first_seen_at_epoch_start
+network: mainnet
+skip_wait:
+    # The validator snapshot needs validator fixtures this test does not load.
+    - dim_validator
+dataset: clients_blocks
+external_data:
+    ethseer_validator_entity:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_graffiti_ethseer_validator_entity.parquet
+        network_column: meta_network_name
+assertions:
+    - name: One row per proposed epoch-start block a beacon node first saw through block_gossip
+      sql: |
+        SELECT
+          (SELECT count() FROM fct_block_first_seen_at_epoch_start FINAL) AS blocks,
+          (SELECT countIf(slot % 32 != 0 OR node_count = 0) FROM fct_block_first_seen_at_epoch_start FINAL) AS bad_rows,
+          (
+            SELECT count() FROM (
+              SELECT block_root, proposal_status, first_seen_p50_ms FROM fct_block_first_seen_at_epoch_start FINAL
+            ) AS d
+            GLOBAL FULL OUTER JOIN (
+              SELECT p.block_root AS block_root, p.`status` AS proposal_status,
+                     toUInt32(round(quantile(0.5)(f.seen_slot_start_diff))) AS first_seen_p50_ms
+              FROM fct_block_proposer AS p FINAL
+              GLOBAL INNER JOIN (
+                SELECT block_root, seen_slot_start_diff FROM fct_block_first_seen_by_node FINAL
+                WHERE source = 'beacon_api_eth_v1_events_block_gossip'
+              ) AS f ON p.block_root = f.block_root
+              WHERE p.`status` IN ('canonical', 'orphaned') AND p.slot % 32 = 0
+              GROUP BY block_root, proposal_status
+            ) AS s ON d.block_root = s.block_root
+            WHERE d.first_seen_p50_ms != s.first_seen_p50_ms OR d.proposal_status != s.proposal_status
+          ) AS mismatches
+      assertions:
+        - type: greater_than
+          column: blocks
+          value: 1
+        - type: equals
+          column: bad_rows
+          value: 0
+        - type: equals
+          column: mismatches
+          value: 0

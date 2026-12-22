@@ -16,6 +16,7 @@ on:
       - 'migrations/*_epoch_boundary_rollups.up.sql'
       - 'migrations/*_epoch_boundary_timing.up.sql'
       - 'migrations/*_epoch_boundary_by_client.up.sql'
+      - 'migrations/*_slot_zero_and_builder_arrivals.up.sql'
       - 'migrations/*_finalized_checkpoint_agreement.up.sql'
       - 'scripts/test-arbitrum-models.py'
       - 'tests/mainnet/fixtures/arbitrum/**'
