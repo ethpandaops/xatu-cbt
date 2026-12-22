@@ -7,6 +7,10 @@
 # glamsterdam-devnet-8 and pk-devnets/kubernetes/pk-devnet-0 is pk-devnet-0.
 # template-devnets and archived repositories are skipped.
 #
+# <org>/ethereum-devnets holds every family in one repository instead:
+# networks/<family>/<name>/network.yaml there is the network <family>-<name>.
+# Its pilot family tests that repository's own tooling and gets no branches.
+#
 # Each missing branch is created at the current tip of BASE_BRANCH through the
 # REST API. Creating a ref fails when it already exists, so an existing branch
 # is never moved, rewritten or deleted. The script then dispatches
@@ -43,7 +47,7 @@ error() {
 }
 # Discover networks.
 repos=$(gh api --paginate "orgs/${ORG}/repos?type=all&per_page=100" \
-  --jq '.[] | select(.archived | not) | select(.name | endswith("-devnets")) | select(.name != "template-devnets") | .name' | sort)
+  --jq '.[] | select(.archived | not) | select(.name | endswith("-devnets")) | select(.name != "template-devnets" and .name != "ethereum-devnets") | .name' | sort)
 
 networks=()
 for repo in $repos; do
@@ -66,6 +70,21 @@ for repo in $repos; do
     networks+=("$network")
   done
 done
+
+if ! tree=$(gh api "repos/${ORG}/ethereum-devnets/git/trees/HEAD?recursive=1" \
+  --jq 'if .truncated then error("tree truncated") else .tree[].path end' 2>&1); then
+  error "reading ${ORG}/ethereum-devnets: ${tree}"
+  tree=""
+fi
+while IFS=/ read -r _ family name _; do
+  if [ "$family" = "pilot" ]; then continue; fi
+  network="${family}-${name}"
+  if ! [[ $network =~ ^[a-z0-9][a-z0-9._-]{0,99}$ ]]; then
+    warn "skipping ${ORG}/ethereum-devnets networks/${family}/${name}: ${network} is not a valid network name"
+    continue
+  fi
+  networks+=("$network")
+done < <(grep -E '^networks/[^/]+/[^/]+/network\.yaml$' <<<"$tree" || true)
 
 # Find the networks without a release branch.
 existing=$(gh api --paginate "repos/${TARGET_REPO}/git/matching-refs/heads/release/" --jq '.[].ref')
