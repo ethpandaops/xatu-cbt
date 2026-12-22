@@ -25,6 +25,8 @@ dependencies:
 --
 -- From Glamsterdam the root frame of a call also holds what the transaction pays outside its opcodes, such as an
 -- authorization or the account a transfer creates. No contract used that, so only the root's opcodes count.
+-- A direct call to a precompile runs no opcodes and is left out, as it is before the fork. A creation keeps all of
+-- its root gas: the state gas for its account and code is what the new contract cost.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
@@ -42,12 +44,7 @@ FROM (
         call_frame_id,
         assumeNotNull(target_address) AS target,
         if(call_type = '' AND call_frame_id = 0, 'CALL', call_type) AS frame_call_type,
-        multiIf(
-            state_gas IS NULL OR call_frame_id != 0 OR call_type != '', gas,
-            -- 0x01 to 0x1ff covers every precompile (0x100 is P256VERIFY)
-            opcode_count = 0 AND lower(target) BETWEEN '0x0000000000000000000000000000000000000001'
-                AND '0x00000000000000000000000000000000000001ff', gas,
-            ifNull(root_opcode_gas, 0)) AS gas
+        if(state_gas IS NULL OR call_frame_id != 0 OR call_type != '', gas, ifNull(root_opcode_gas, 0)) AS gas
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} AS frames FINAL
     GLOBAL LEFT JOIN (
         SELECT block_number, transaction_hash, sum(gas) AS root_opcode_gas

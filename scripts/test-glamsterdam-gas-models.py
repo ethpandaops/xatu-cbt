@@ -18,7 +18,7 @@ ACCESS_LIST = "fct_transaction_access_list_daily"
 CONTRACT, BLOCK_CONTRACT = "int_block_transaction_contract_gas", "int_block_contract_gas"
 RESOURCES = ("compute", "memory", "address_access", "state_growth", "history", "bloom_topics", "block_size")
 BEFORE, AFTER = 100, 200
-SENDER, ACCOUNT, PRECOMPILE = "0x5b11", "0x10a2", f"0x{1:040x}"
+SENDER, ACCOUNT, CALLED, PRECOMPILE = "0x5b11", "0x10a2", "0xca11", f"0x{1:040x}"
 
 
 def target(name):
@@ -185,12 +185,13 @@ insert("canonical_execution_transaction", "block_number, transaction_hash, from_
        "n_input_bytes, n_input_zero_bytes, n_input_nonzero_bytes",
        [values(AFTER, name, SENDER, ACCOUNT, 0, used, 0, 0, 0) for name, used in
         (("slot created by a call", 128123), ("transfer without a trace", 15000))])
-insert(AGG, "block_number, transaction_hash, call_frame_id, operation, opcode_count, gas, gas_cumulative, "
-       "intrinsic_gas, state_gas, cold_access_count",
+insert(AGG, "block_number, transaction_hash, call_frame_id, target_address, call_type, operation, opcode_count, gas, "
+       "gas_cumulative, intrinsic_gas, state_gas, cold_access_count",
        [values(AFTER, "slot created by a call", *row) for row in (
-           (0, "", 2, 3103, 113123, 15000, 0, 0), (0, "PUSH1", 1, 103, 103, None, 0, 0),
-           (0, "CALL", 1, 3000, 113020, None, 0, 1), (1, "", 1, 110020, 110020, None, 97920, 0),
-           (1, "SSTORE", 1, 110020, 110020, None, 97920, 1))])
+           (0, ACCOUNT, "", "", 2, 3103, 113123, 15000, 0, 0), (0, ACCOUNT, "", "PUSH1", 1, 103, 103, None, 0, 0),
+           (0, ACCOUNT, "", "CALL", 1, 3000, 113020, None, 0, 1),
+           (1, CALLED, "CALL", "", 1, 110020, 110020, None, 97920, 0),
+           (1, CALLED, "CALL", "SSTORE", 1, 110020, 110020, None, 97920, 1))])
 # The row the model writes for a transaction without a trace: the receipt's gas is its intrinsic gas.
 insert(FRAME, "block_number, transaction_hash, call_frame_id, opcode_count, gas, gas_cumulative, intrinsic_gas, state_gas",
        [values(AFTER, "transfer without a trace", 0, 0, 0, 0, 15000, None)])
@@ -249,10 +250,11 @@ for item in CHECKS:
 # One day holds both sides of the fork: 1 address and 5 keys before it, 2 addresses and 6 keys after.
 check(f"SELECT (address_count, storage_key_count, eip2930_gas) FROM {ACCESS_LIST}",
       f"(3, 11, {2400 + 5 * 1900 + 2 * 2900 + 6 * 2000})", "The access list must cost what its fork charges")
-check(f"SELECT arraySort(groupArray((toStringCutToZero(transaction_hash), gas))) FROM {CONTRACT} "
+check(f"SELECT arraySort(groupArray((toStringCutToZero(transaction_hash), target_address, gas))) FROM {CONTRACT} "
       f"WHERE block_number = {AFTER}",
-      "[('authorization and code', 103), ('creation', 249432), ('precompile', 3000), "
-      "('selfdestruct to a new account', 200603)]", "Only contracts and precompiles use contract gas")
+      f"[('authorization and code', '{ACCOUNT}', 103), ('creation', '{ACCOUNT}', 249432), "
+      f"('selfdestruct to a new account', '{ACCOUNT}', 200603), ('slot created by a call', '{ACCOUNT}', 3103), "
+      f"('slot created by a call', '{CALLED}', 110020)]", "Only the code that contracts ran is their gas")
 check(f"SELECT arraySort(groupArray((target_address, gas))) FROM {BLOCK_CONTRACT} WHERE block_number = {AFTER}",
-      f"[('{PRECOMPILE}', 3000), ('{ACCOUNT}', {103 + 249432 + 200603})]", "The contracts of a block must add up")
+      f"[('{ACCOUNT}', {103 + 249432 + 200603 + 3103}), ('{CALLED}', 110020)]", "The contracts of a block must add up")
 print("SELECT 'glamsterdam gas fixtures passed';")
