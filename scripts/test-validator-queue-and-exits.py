@@ -144,6 +144,13 @@ insert(
     [(EPOCH + 1, NOON + 384, i, f"0xkey{i}", a and address(a), "active_ongoing", e * ETH) for i, (a, _, e, _) in validators.items()],
 )
 render(QUEUE, 3000)
+expect(f"SELECT (sum(exit_count), max(epoch)) FROM {QUEUE} FINAL", f"(3, {EPOCH})",
+       "Nothing must be written while the queues may lag the validators")
+insert(
+    "canonical_beacon_validators", "meta_network_name, epoch_start_date_time, `index`, effective_balance",
+    [("mainnet", NOON + 384 + 3600, 0, 32 * ETH)],
+)
+render(QUEUE, 3000)
 expect(f"SELECT (count(), sum(exit_count), sum(consolidation_target_count), sum(deposit_amount), min(epoch)) FROM {QUEUE} FINAL",
        f"(5, 0, 0, 0, {EPOCH + 1})", "Groups that left the queues must keep rows of zeros")
 
