@@ -207,9 +207,9 @@ builder_blocks AS (
     '' AS proposer_pubkey,
     gb.bid_fee_recipient AS proposer_fee_recipient,
     gb.bid_gas_limit AS gas_limit,
-    ifNull(b.execution_gas_used, 0) AS gas_used,
+    b.execution_gas_used AS gas_used,
     nullIf(coalesce(bbid.block_bid_value, gb.bid_value), 0) AS `value`,
-    ifNull(b.execution_transaction_count, 0) AS transaction_count
+    b.execution_transaction_count AS transaction_count
   FROM blocks b
   GLOBAL INNER JOIN revealed_payloads rp ON b.block_root = rp.block_root
   GLOBAL LEFT JOIN gossip_bids gb ON rp.payload_block_hash = gb.block_hash

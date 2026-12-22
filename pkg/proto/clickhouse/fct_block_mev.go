@@ -334,28 +334,32 @@ func BuildListFctBlockMevQuery(req *ListFctBlockMevRequest, options ...QueryOpti
 	// Add filter for column: block_number
 	if req.BlockNumber != nil {
 		switch filter := req.BlockNumber.Filter.(type) {
-		case *UInt64Filter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("block_number", "=", filter.Eq)
-		case *UInt64Filter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("block_number", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
+		case *NullableUInt64Filter_Lt:
 			qb.AddCondition("block_number", "<", filter.Lt)
-		case *UInt64Filter_Lte:
+		case *NullableUInt64Filter_Lte:
 			qb.AddCondition("block_number", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
+		case *NullableUInt64Filter_Gt:
 			qb.AddCondition("block_number", ">", filter.Gt)
-		case *UInt64Filter_Gte:
+		case *NullableUInt64Filter_Gte:
 			qb.AddCondition("block_number", ">=", filter.Gte)
-		case *UInt64Filter_Between:
+		case *NullableUInt64Filter_Between:
 			qb.AddBetweenCondition("block_number", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("block_number", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt64Filter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("block_number", UInt64SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("block_number")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("block_number")
 		default:
 			// Unsupported filter type
 		}
@@ -514,28 +518,32 @@ func BuildListFctBlockMevQuery(req *ListFctBlockMevRequest, options ...QueryOpti
 	// Add filter for column: gas_used
 	if req.GasUsed != nil {
 		switch filter := req.GasUsed.Filter.(type) {
-		case *UInt64Filter_Eq:
+		case *NullableUInt64Filter_Eq:
 			qb.AddCondition("gas_used", "=", filter.Eq)
-		case *UInt64Filter_Ne:
+		case *NullableUInt64Filter_Ne:
 			qb.AddCondition("gas_used", "!=", filter.Ne)
-		case *UInt64Filter_Lt:
+		case *NullableUInt64Filter_Lt:
 			qb.AddCondition("gas_used", "<", filter.Lt)
-		case *UInt64Filter_Lte:
+		case *NullableUInt64Filter_Lte:
 			qb.AddCondition("gas_used", "<=", filter.Lte)
-		case *UInt64Filter_Gt:
+		case *NullableUInt64Filter_Gt:
 			qb.AddCondition("gas_used", ">", filter.Gt)
-		case *UInt64Filter_Gte:
+		case *NullableUInt64Filter_Gte:
 			qb.AddCondition("gas_used", ">=", filter.Gte)
-		case *UInt64Filter_Between:
+		case *NullableUInt64Filter_Between:
 			qb.AddBetweenCondition("gas_used", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt64Filter_In:
+		case *NullableUInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("gas_used", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *UInt64Filter_NotIn:
+		case *NullableUInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("gas_used", UInt64SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("gas_used")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("gas_used")
 		default:
 			// Unsupported filter type
 		}
@@ -578,28 +586,32 @@ func BuildListFctBlockMevQuery(req *ListFctBlockMevRequest, options ...QueryOpti
 	// Add filter for column: transaction_count
 	if req.TransactionCount != nil {
 		switch filter := req.TransactionCount.Filter.(type) {
-		case *UInt32Filter_Eq:
+		case *NullableUInt32Filter_Eq:
 			qb.AddCondition("transaction_count", "=", filter.Eq)
-		case *UInt32Filter_Ne:
+		case *NullableUInt32Filter_Ne:
 			qb.AddCondition("transaction_count", "!=", filter.Ne)
-		case *UInt32Filter_Lt:
+		case *NullableUInt32Filter_Lt:
 			qb.AddCondition("transaction_count", "<", filter.Lt)
-		case *UInt32Filter_Lte:
+		case *NullableUInt32Filter_Lte:
 			qb.AddCondition("transaction_count", "<=", filter.Lte)
-		case *UInt32Filter_Gt:
+		case *NullableUInt32Filter_Gt:
 			qb.AddCondition("transaction_count", ">", filter.Gt)
-		case *UInt32Filter_Gte:
+		case *NullableUInt32Filter_Gte:
 			qb.AddCondition("transaction_count", ">=", filter.Gte)
-		case *UInt32Filter_Between:
+		case *NullableUInt32Filter_Between:
 			qb.AddBetweenCondition("transaction_count", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt32Filter_In:
+		case *NullableUInt32Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("transaction_count", UInt32SliceToInterface(filter.In.Values))
 			}
-		case *UInt32Filter_NotIn:
+		case *NullableUInt32Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("transaction_count", UInt32SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("transaction_count")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("transaction_count")
 		default:
 			// Unsupported filter type
 		}

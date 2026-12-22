@@ -23,15 +23,15 @@ type FctBlockMevRow struct {
 	EarliestBidDateTime *int64 `ch:"earliest_bid_date_time" json:"earliest_bid_date_time"`
 	RelayNames []string `ch:"relay_names" json:"relay_names"`
 	ParentHash *string `ch:"parent_hash" json:"parent_hash"`
-	BlockNumber uint64 `ch:"block_number" json:"block_number"`
+	BlockNumber *uint64 `ch:"block_number" json:"block_number"`
 	BlockHash *string `ch:"block_hash" json:"block_hash"`
 	BuilderPubkey string `ch:"builder_pubkey" json:"builder_pubkey"`
 	ProposerPubkey string `ch:"proposer_pubkey" json:"proposer_pubkey"`
 	ProposerFeeRecipient *string `ch:"proposer_fee_recipient" json:"proposer_fee_recipient"`
 	GasLimit uint64 `ch:"gas_limit" json:"gas_limit"`
-	GasUsed uint64 `ch:"gas_used" json:"gas_used"`
+	GasUsed *uint64 `ch:"gas_used" json:"gas_used"`
 	Value *string `ch:"value" json:"value"`
-	TransactionCount uint32 `ch:"transaction_count" json:"transaction_count"`
+	TransactionCount *uint32 `ch:"transaction_count" json:"transaction_count"`
 	Status string `ch:"status" json:"status"`
 }
 
@@ -57,7 +57,9 @@ func (r *FctBlockMevRow) ToProto() *FctBlockMev {
 	if r.ParentHash != nil {
 		p.ParentHash = *r.ParentHash
 	}
-	p.BlockNumber = r.BlockNumber
+	if r.BlockNumber != nil {
+		p.BlockNumber = wrapperspb.UInt64(*r.BlockNumber)
+	}
 	if r.BlockHash != nil {
 		p.BlockHash = *r.BlockHash
 	}
@@ -67,11 +69,15 @@ func (r *FctBlockMevRow) ToProto() *FctBlockMev {
 		p.ProposerFeeRecipient = *r.ProposerFeeRecipient
 	}
 	p.GasLimit = r.GasLimit
-	p.GasUsed = r.GasUsed
+	if r.GasUsed != nil {
+		p.GasUsed = wrapperspb.UInt64(*r.GasUsed)
+	}
 	if r.Value != nil {
 		p.Value = wrapperspb.String(*r.Value)
 	}
-	p.TransactionCount = r.TransactionCount
+	if r.TransactionCount != nil {
+		p.TransactionCount = wrapperspb.UInt32(*r.TransactionCount)
+	}
 	p.Status = r.Status
 	return p
 }
