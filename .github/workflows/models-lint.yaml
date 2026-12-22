@@ -14,6 +14,7 @@ on:
       - 'models/external/canonical_beacon_block*.sql'
       - 'migrations/225_gloas_networking.up.sql'
       - 'migrations/*_block_head_nullable_block_number.up.sql'
+      - 'migrations/*_payloadless_block_numbers.up.sql'
       - 'migrations/*_epoch_boundary_rollups.up.sql'
       - 'migrations/*_epoch_boundary_timing.up.sql'
       - 'migrations/*_epoch_boundary_by_client.up.sql'
@@ -39,6 +40,8 @@ on:
       - 'scripts/test-attribution-loads.py'
       - 'scripts/test-stakalytics-loads.py'
       - 'migrations/*_validator_attribution.up.sql'
+      - 'scripts/test-validator-queue-and-exits.py'
+      - 'migrations/*_validator_queue_and_exits.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -117,6 +120,19 @@ jobs:
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
           timeout 60 sh -c 'until curl -sf http://localhost:8123/ping; do sleep 1; done'
           CLICKHOUSE_URL=http://localhost:8123 python3 scripts/test-stakalytics-loads.py
+
+  validator_queue_and_exits:
+    name: validator queue and exit fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test who the queue and exit tables count
+        run: |
+          python3 scripts/test-validator-queue-and-exits.py > "$RUNNER_TEMP/validator-queue-and-exits.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/validator-queue-and-exits.sql"
 
   finality:
     name: finality model fixtures

@@ -501,28 +501,32 @@ func BuildListIntBlockCanonicalQuery(req *ListIntBlockCanonicalRequest, options 
 	// Add filter for column: execution_payload_block_number
 	if req.ExecutionPayloadBlockNumber != nil {
 		switch filter := req.ExecutionPayloadBlockNumber.Filter.(type) {
-		case *UInt32Filter_Eq:
+		case *NullableUInt32Filter_Eq:
 			qb.AddCondition("execution_payload_block_number", "=", filter.Eq)
-		case *UInt32Filter_Ne:
+		case *NullableUInt32Filter_Ne:
 			qb.AddCondition("execution_payload_block_number", "!=", filter.Ne)
-		case *UInt32Filter_Lt:
+		case *NullableUInt32Filter_Lt:
 			qb.AddCondition("execution_payload_block_number", "<", filter.Lt)
-		case *UInt32Filter_Lte:
+		case *NullableUInt32Filter_Lte:
 			qb.AddCondition("execution_payload_block_number", "<=", filter.Lte)
-		case *UInt32Filter_Gt:
+		case *NullableUInt32Filter_Gt:
 			qb.AddCondition("execution_payload_block_number", ">", filter.Gt)
-		case *UInt32Filter_Gte:
+		case *NullableUInt32Filter_Gte:
 			qb.AddCondition("execution_payload_block_number", ">=", filter.Gte)
-		case *UInt32Filter_Between:
+		case *NullableUInt32Filter_Between:
 			qb.AddBetweenCondition("execution_payload_block_number", filter.Between.Min, filter.Between.Max.GetValue())
-		case *UInt32Filter_In:
+		case *NullableUInt32Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("execution_payload_block_number", UInt32SliceToInterface(filter.In.Values))
 			}
-		case *UInt32Filter_NotIn:
+		case *NullableUInt32Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("execution_payload_block_number", UInt32SliceToInterface(filter.NotIn.Values))
 			}
+		case *NullableUInt32Filter_IsNull:
+			qb.AddIsNullCondition("execution_payload_block_number")
+		case *NullableUInt32Filter_IsNotNull:
+			qb.AddIsNotNullCondition("execution_payload_block_number")
 		default:
 			// Unsupported filter type
 		}

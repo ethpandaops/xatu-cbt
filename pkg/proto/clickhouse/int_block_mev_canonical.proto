@@ -27,8 +27,8 @@ message IntBlockMevCanonical {
   repeated string relay_names = 18;
   // The parent hash of the proposer payload
   string parent_hash = 19;
-  // The block number of the proposer payload
-  uint64 block_number = 20;
+  // The block number of the proposer payload, NULL for a block without one
+  google.protobuf.UInt64Value block_number = 20;
   // The block hash of the proposer payload
   string block_hash = 21;
   // The builder pubkey of the proposer payload
@@ -39,12 +39,12 @@ message IntBlockMevCanonical {
   string proposer_fee_recipient = 24;
   // The gas limit of the proposer payload
   uint64 gas_limit = 25;
-  // The gas used of the proposer payload
-  uint64 gas_used = 26;
+  // The gas used of the proposer payload, NULL for a block without one
+  google.protobuf.UInt64Value gas_used = 26;
   // The transaction value in wei
   google.protobuf.StringValue value = 27;
-  // The number of transactions in the proposer payload
-  uint32 transaction_count = 28;
+  // The number of transactions in the proposer payload, NULL for a block without one
+  google.protobuf.UInt32Value transaction_count = 28;
 }
 
 // Request for listing int_block_mev_canonical records
@@ -69,8 +69,8 @@ message ListIntBlockMevCanonicalRequest {
   ArrayStringFilter relay_names = 8;
   // Filter by parent_hash - The parent hash of the proposer payload (optional)
   StringFilter parent_hash = 9;
-  // Filter by block_number - The block number of the proposer payload (optional)
-  UInt64Filter block_number = 10;
+  // Filter by block_number - The block number of the proposer payload, NULL for a block without one (optional)
+  NullableUInt64Filter block_number = 10;
   // Filter by block_hash - The block hash of the proposer payload (optional)
   StringFilter block_hash = 11;
   // Filter by builder_pubkey - The builder pubkey of the proposer payload (optional)
@@ -81,12 +81,12 @@ message ListIntBlockMevCanonicalRequest {
   StringFilter proposer_fee_recipient = 14;
   // Filter by gas_limit - The gas limit of the proposer payload (optional)
   UInt64Filter gas_limit = 15;
-  // Filter by gas_used - The gas used of the proposer payload (optional)
-  UInt64Filter gas_used = 16;
+  // Filter by gas_used - The gas used of the proposer payload, NULL for a block without one (optional)
+  NullableUInt64Filter gas_used = 16;
   // Filter by value - The transaction value in wei (optional)
   NullableStringFilter value = 17;
-  // Filter by transaction_count - The number of transactions in the proposer payload (optional)
-  UInt32Filter transaction_count = 18;
+  // Filter by transaction_count - The number of transactions in the proposer payload, NULL for a block without one (optional)
+  NullableUInt32Filter transaction_count = 18;
 
   // The maximum number of int_block_mev_canonical to return.
   // If unspecified, at most 100 items will be returned.

@@ -29,7 +29,7 @@ type IntBlockCanonicalRow struct {
 	Eth1DataBlockHash *string `ch:"eth1_data_block_hash" json:"eth1_data_block_hash"`
 	Eth1DataDepositRoot *string `ch:"eth1_data_deposit_root" json:"eth1_data_deposit_root"`
 	ExecutionPayloadBlockHash *string `ch:"execution_payload_block_hash" json:"execution_payload_block_hash"`
-	ExecutionPayloadBlockNumber uint32 `ch:"execution_payload_block_number" json:"execution_payload_block_number"`
+	ExecutionPayloadBlockNumber *uint32 `ch:"execution_payload_block_number" json:"execution_payload_block_number"`
 	ExecutionPayloadFeeRecipient string `ch:"execution_payload_fee_recipient" json:"execution_payload_fee_recipient"`
 	ExecutionPayloadBaseFeePerGas *string `ch:"execution_payload_base_fee_per_gas" json:"execution_payload_base_fee_per_gas"`
 	ExecutionPayloadBlobGasUsed *uint64 `ch:"execution_payload_blob_gas_used" json:"execution_payload_blob_gas_used"`
@@ -83,7 +83,9 @@ func (r *IntBlockCanonicalRow) ToProto() *IntBlockCanonical {
 	if r.ExecutionPayloadBlockHash != nil {
 		p.ExecutionPayloadBlockHash = *r.ExecutionPayloadBlockHash
 	}
-	p.ExecutionPayloadBlockNumber = r.ExecutionPayloadBlockNumber
+	if r.ExecutionPayloadBlockNumber != nil {
+		p.ExecutionPayloadBlockNumber = wrapperspb.UInt32(*r.ExecutionPayloadBlockNumber)
+	}
 	p.ExecutionPayloadFeeRecipient = r.ExecutionPayloadFeeRecipient
 	if r.ExecutionPayloadBaseFeePerGas != nil {
 		p.ExecutionPayloadBaseFeePerGas = wrapperspb.String(*r.ExecutionPayloadBaseFeePerGas)

@@ -30,8 +30,8 @@ message FctBlockMevHead {
   repeated string relay_names = 18;
   // The parent hash of the proposer payload
   string parent_hash = 19;
-  // The block number of the proposer payload
-  uint64 block_number = 20;
+  // The block number of the proposer payload, NULL for a block without one
+  google.protobuf.UInt64Value block_number = 20;
   // The block hash of the proposer payload
   string block_hash = 21;
   // The builder pubkey of the proposer payload
@@ -42,12 +42,12 @@ message FctBlockMevHead {
   string proposer_fee_recipient = 24;
   // The gas limit of the proposer payload
   uint64 gas_limit = 25;
-  // The gas used of the proposer payload
-  uint64 gas_used = 26;
+  // The gas used of the proposer payload, NULL for a block without one
+  google.protobuf.UInt64Value gas_used = 26;
   // The transaction value in wei
   google.protobuf.StringValue value = 27;
-  // The number of transactions in the proposer payload
-  uint32 transaction_count = 28;
+  // The number of transactions in the proposer payload, NULL for a block without one
+  google.protobuf.UInt32Value transaction_count = 28;
 }
 
 // Request for listing fct_block_mev_head records
@@ -72,8 +72,8 @@ message ListFctBlockMevHeadRequest {
   ArrayStringFilter relay_names = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by parent_hash - The parent hash of the proposer payload (optional)
   StringFilter parent_hash = 9 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by block_number - The block number of the proposer payload (optional)
-  UInt64Filter block_number = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_number - The block number of the proposer payload, NULL for a block without one (optional)
+  NullableUInt64Filter block_number = 10 [(google.api.field_behavior) = OPTIONAL];
   // Filter by block_hash - The block hash of the proposer payload (optional)
   StringFilter block_hash = 11 [(google.api.field_behavior) = OPTIONAL];
   // Filter by builder_pubkey - The builder pubkey of the proposer payload (optional)
@@ -84,12 +84,12 @@ message ListFctBlockMevHeadRequest {
   StringFilter proposer_fee_recipient = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by gas_limit - The gas limit of the proposer payload (optional)
   UInt64Filter gas_limit = 15 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by gas_used - The gas used of the proposer payload (optional)
-  UInt64Filter gas_used = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by gas_used - The gas used of the proposer payload, NULL for a block without one (optional)
+  NullableUInt64Filter gas_used = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by value - The transaction value in wei (optional)
   NullableStringFilter value = 17 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by transaction_count - The number of transactions in the proposer payload (optional)
-  UInt32Filter transaction_count = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by transaction_count - The number of transactions in the proposer payload, NULL for a block without one (optional)
+  NullableUInt32Filter transaction_count = 18 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_block_mev_head to return.
   // If unspecified, at most 100 items will be returned.
