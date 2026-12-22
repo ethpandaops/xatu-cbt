@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day
+// When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctBlockFirstSeenAtEpochStart {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -97,7 +97,7 @@ message GetFctBlockFirstSeenAtEpochStartResponse {
 
 // Query fct_block_first_seen_at_epoch_start data
 service FctBlockFirstSeenAtEpochStartService {
-  // List records | When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day
+  // List records | When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctBlockFirstSeenAtEpochStartRequest) returns (ListFctBlockFirstSeenAtEpochStartResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_block_first_seen_at_epoch_start"

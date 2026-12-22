@@ -16,7 +16,7 @@ ENGINE = ReplicatedReplacingMergeTree('/clickhouse/{installation}/{cluster}/tabl
 PARTITION BY toStartOfMonth(slot_start_date_time)
 ORDER BY (slot_start_date_time, block_root)
 SETTINGS deduplicate_merge_projection_mode = 'rebuild'
-COMMENT 'When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day';
+COMMENT 'When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)';
 
 CREATE TABLE fct_block_first_seen_at_epoch_start ON CLUSTER '{cluster}' AS fct_block_first_seen_at_epoch_start_local ENGINE = Distributed(
     '{cluster}',
@@ -24,7 +24,7 @@ CREATE TABLE fct_block_first_seen_at_epoch_start ON CLUSTER '{cluster}' AS fct_b
     fct_block_first_seen_at_epoch_start_local,
     cityHash64(slot_start_date_time, block_root)
 )
-COMMENT 'When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day';
+COMMENT 'When the block at the first slot of each epoch reached beacon nodes, for canonical and orphaned blocks that at least one node first saw through block_gossip, with who proposed it. fct_block_first_seen_histogram_by_slot_in_epoch_daily counts the same times by day. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)';
 
 CREATE TABLE fct_block_first_seen_histogram_by_slot_in_epoch_daily_local ON CLUSTER '{cluster}'
 (
