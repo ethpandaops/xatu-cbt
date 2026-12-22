@@ -76,18 +76,18 @@ SELECT
     cold_access_count,
     error_count,
     meta_network_name
-FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
+FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }} AS agg
 WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
     AND meta_network_name = '{{ .env.NETWORK }}'
     AND operation != ''  -- Per-opcode rows only (exclude frame summary rows)
     -- A reprocessed transaction keeps its old rows beside the new ones until ClickHouse merges
     -- them. Every row of one write shares its updated_date_time, so only the latest write is read.
-    AND (block_number, transaction_hash, updated_date_time) GLOBAL IN (
+    AND (agg.block_number, agg.transaction_hash, agg.updated_date_time) GLOBAL IN (
         SELECT block_number, transaction_hash, max(updated_date_time)
         FROM {{ index .dep "{{external}}" "canonical_execution_transaction_structlog_agg" "helpers" "from" }}
         WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
             AND meta_network_name = '{{ .env.NETWORK }}'
-            AND operation = ''
+            AND operation != ''
             AND call_frame_id = 0
         GROUP BY block_number, transaction_hash
     )
