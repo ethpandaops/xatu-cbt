@@ -16,7 +16,9 @@ dependencies:
 --
 -- A recount can lower a slot's blob_count, for example once its blob submitters are rebuilt. The blob indexes stored
 -- at or above the new count are then no longer written, so each chunk rewrites them with the new blob_count and zero
--- counts, as other recounted models do with keys that drop out. Rows with blob_index >= blob_count hold no probes.
+-- counts, as other recounted models do with keys that drop out. Rows with blob_index >= blob_count hold no probes. A
+-- slot and column with no fct_data_column_availability_by_slot row is left as it is, so a replica that has not
+-- received a new slot yet cannot zero it.
 {{- $days := atoi (default "19" .env.DATA_COLUMN_AVAILABILITY_LOOKBACK_DAYS) }}
 {{- $chunk := atoi (default "1" .env.DATA_COLUMN_AVAILABILITY_CHUNK_DAYS) }}
 {{- /* Windows over 400 days (tests run with 3650) default to 10 statements instead of one per day */ -}}
@@ -94,7 +96,7 @@ SELECT
     o.wallclock_request_epoch_start_date_time AS wallclock_request_epoch_start_date_time,
     o.blob_index AS blob_index,
     o.column_index AS column_index,
-    toUInt16(ifNull(s.blob_count, 0)) AS blob_count,
+    s.blob_count AS blob_count,
     0 AS availability_pct,
     0 AS success_count,
     0 AS failure_count,
@@ -125,11 +127,11 @@ FROM (
         AND slot_start_date_time < toStartOfDay(fromUnixTimestamp({{ $.task.start }})) + INTERVAL 1 DAY - INTERVAL {{ mul $i $chunk }} DAY
     GROUP BY slot_start_date_time, blob_index, column_index
 ) AS o
-GLOBAL LEFT JOIN (
+GLOBAL INNER JOIN (
     SELECT slot_start_date_time, column_index, blob_count
     FROM {{ index $.dep "{{transformation}}" "fct_data_column_availability_by_slot" "helpers" "from" }} FINAL
     WHERE slot_start_date_time >= toStartOfDay(fromUnixTimestamp({{ $.task.start }})) + INTERVAL 1 DAY - INTERVAL {{ mul (add $i 1) $chunk }} DAY
         AND slot_start_date_time < toStartOfDay(fromUnixTimestamp({{ $.task.start }})) + INTERVAL 1 DAY - INTERVAL {{ mul $i $chunk }} DAY
 ) AS s ON s.slot_start_date_time = o.slot_start_date_time AND s.column_index = o.column_index
-WHERE o.blob_index >= ifNull(s.blob_count, 0);
+WHERE o.blob_index >= s.blob_count;
 {{- end }}
