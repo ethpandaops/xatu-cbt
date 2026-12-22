@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+// Withdrawal credential addresses staking protocols control: the Lido vault, Rocket Pool minipools and megapools, EigenPods and ether.fi nodes. An address can appear under two protocols, and is_primary marks the one it counts under
+
+message DimStakingProtocolAddress {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Staking protocol: lido, rocketpool, etherfi or eigenlayer
+  string protocol = 12;
+  // Withdrawal credential address the protocol controls, lowercase 0x-prefixed
+  string address = 13;
+  // withdrawal_vault, minipool, megapool, eigenpod or etherfi_node
+  string address_type = 14;
+  // Node operator (minipool, megapool) or pod owner (eigenpod), lowercase 0x-prefixed, empty otherwise
+  string owner = 15;
+  // Whether this is the protocol the address counts under across protocols. An EigenPod owned by another protocol counts under the owner, not eigenlayer
+  bool is_primary = 16;
+  // Execution block number the address was created or first seen in. NULL for the Lido vault
+  google.protobuf.UInt64Value created_block_number = 17;
+  // Wall clock time the address was created or first seen. NULL for the Lido vault
+  google.protobuf.UInt32Value created_date_time = 18;
+}
+
+// Request for listing dim_staking_protocol_address records
+message ListDimStakingProtocolAddressRequest {
+  // Filter by protocol - Staking protocol: lido, rocketpool, etherfi or eigenlayer (PRIMARY KEY - required)
+  StringFilter protocol = 1;
+
+  // Filter by address - Withdrawal credential address the protocol controls, lowercase 0x-prefixed (ORDER BY column 2 - optional)
+  StringFilter address = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by address_type - withdrawal_vault, minipool, megapool, eigenpod or etherfi_node (optional)
+  StringFilter address_type = 4;
+  // Filter by owner - Node operator (minipool, megapool) or pod owner (eigenpod), lowercase 0x-prefixed, empty otherwise (optional)
+  StringFilter owner = 5;
+  // Filter by is_primary - Whether this is the protocol the address counts under across protocols. An EigenPod owned by another protocol counts under the owner, not eigenlayer (optional)
+  BoolFilter is_primary = 6;
+  // Filter by created_block_number - Execution block number the address was created or first seen in. NULL for the Lido vault (optional)
+  NullableUInt64Filter created_block_number = 7;
+  // Filter by created_date_time - Wall clock time the address was created or first seen. NULL for the Lido vault (optional)
+  NullableUInt32Filter created_date_time = 8;
+
+  // The maximum number of dim_staking_protocol_address to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 9;
+  // A page token, received from a previous `ListDimStakingProtocolAddress` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 10;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 11;
+}
+
+// Response for listing dim_staking_protocol_address records
+message ListDimStakingProtocolAddressResponse {
+  // The list of dim_staking_protocol_address.
+  repeated DimStakingProtocolAddress dim_staking_protocol_address = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single dim_staking_protocol_address record by primary key
+message GetDimStakingProtocolAddressRequest {
+  // Staking protocol: lido, rocketpool, etherfi or eigenlayer
+  string protocol = 1; // Primary key (required)
+}
+
+// Response for getting a single dim_staking_protocol_address record
+message GetDimStakingProtocolAddressResponse {
+  DimStakingProtocolAddress item = 1;
+}
+
+// Query dim_staking_protocol_address data
+service DimStakingProtocolAddressService {
+  // List records | Retrieve paginated results with optional filtering
+  rpc List(ListDimStakingProtocolAddressRequest) returns (ListDimStakingProtocolAddressResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetDimStakingProtocolAddressRequest) returns (GetDimStakingProtocolAddressResponse);
+}

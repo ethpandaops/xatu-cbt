@@ -1,0 +1,31 @@
+model: int_eigenlayer_pod_event
+network: mainnet
+dataset: eigenlayer_index_era
+assertions:
+    # The fixture holds 14,887 logs with pod event signatures, and only 22 come from pods
+    # whose PodDeployed log it also holds.
+    - name: Only events from known pods are kept
+      sql: SELECT count() AS c FROM int_eigenlayer_pod_event FINAL
+      assertions:
+        - {type: equals, column: c, value: 22}
+    - name: Index-named events decode per event
+      sql: |
+        SELECT
+            countIf(event_name = 'validator_restaked' AND validator_index = 1574164 AND pod_address = '0xfb6dfcc64ba1df1b9cce987c899512674bc07e58') AS restaked,
+            countIf(event_name = 'validator_balance_updated' AND validator_index IS NOT NULL AND amount_gwei IS NOT NULL) AS balances,
+            countIf(event_name = 'validator_checkpointed' AND validator_index IS NOT NULL AND proof_date_time IS NOT NULL) AS checkpointed,
+            countIf(event_name = 'validator_withdrawn' AND validator_index IS NOT NULL) AS withdrawn,
+            countIf(event_name = 'checkpoint_created' AND validator_count IS NOT NULL) AS created,
+            countIf(event_name = 'checkpoint_finalized' AND amount_wei IS NOT NULL) AS finalized,
+            countIf(event_name = 'non_beacon_chain_eth_received') AS received,
+            countIf(pubkey_hash != '') AS hashed
+        FROM int_eigenlayer_pod_event FINAL
+      assertions:
+        - {type: equals, column: restaked, value: 1}
+        - {type: equals, column: balances, value: 5}
+        - {type: equals, column: checkpointed, value: 4}
+        - {type: equals, column: withdrawn, value: 4}
+        - {type: equals, column: created, value: 3}
+        - {type: equals, column: finalized, value: 3}
+        - {type: equals, column: received, value: 2}
+        - {type: equals, column: hashed, value: 0}

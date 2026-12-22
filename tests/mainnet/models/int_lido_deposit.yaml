@@ -1,0 +1,15 @@
+model: int_lido_deposit
+network: mainnet
+dataset: lido
+assertions:
+  - name: Two deposits, decoded
+    sql: |
+      SELECT count() AS n, toString(sum(amount_wei)) AS staked,
+             countIf(account = '0x2fc77839aeeba0db9e39a228c9d3cf7429905e3f' AND amount_wei = 2300000000000000000
+                     AND referral = '0x11d00000000000000000000000000000000011d0'
+                     AND toString(event_date_time) = '2026-11-23 09:45:11') AS first
+      FROM int_lido_deposit FINAL
+    expected:
+      n: 2
+      staked: "5010320354079285818"
+      first: 1

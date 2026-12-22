@@ -1,0 +1,75 @@
+model: fct_block_first_seen_by_slot_in_epoch_daily
+network: mainnet
+dataset: clients_blocks
+assertions:
+    - name: Each group counts the proposed blocks a beacon node first saw through block_gossip
+      sql: |
+        SELECT
+          (SELECT sum(block_count) FROM fct_block_first_seen_by_slot_in_epoch_daily FINAL) AS blocks,
+          (
+            SELECT count() FROM (
+              SELECT day_start_date, slot_in_epoch_group, proposal_status, block_count
+              FROM fct_block_first_seen_by_slot_in_epoch_daily FINAL
+              WHERE block_count > 0
+            ) AS d
+            GLOBAL FULL OUTER JOIN (
+              SELECT toDate(p.slot_start_date_time) AS day_start_date,
+                     multiIf(p.slot % 32 = 0, '0', p.slot % 32 = 1, '1', '2-31') AS slot_in_epoch_group,
+                     p.`status` AS proposal_status,
+                     toUInt32(count()) AS block_count
+              FROM fct_block_proposer AS p FINAL
+              WHERE p.`status` IN ('canonical', 'orphaned')
+                AND p.block_root GLOBAL IN (
+                  SELECT block_root FROM fct_block_first_seen_by_node FINAL
+                  WHERE source = 'beacon_api_eth_v1_events_block_gossip'
+                )
+              GROUP BY day_start_date, slot_in_epoch_group, proposal_status
+            ) AS s USING (day_start_date, slot_in_epoch_group, proposal_status)
+            WHERE d.block_count != s.block_count
+          ) AS mismatches
+      assertions:
+        - type: greater_than
+          column: blocks
+          value: 40
+        - type: equals
+          column: mismatches
+          value: 0
+    - name: The median is the median of each block's median across block_gossip nodes, not of every node row
+      sql: |
+        SELECT count() AS mismatches
+        FROM (
+          SELECT day_start_date, slot_in_epoch_group, proposal_status, first_seen_p50_ms, after_3s_block_count, after_4s_block_count
+          FROM fct_block_first_seen_by_slot_in_epoch_daily FINAL
+          WHERE block_count > 0
+        ) AS d
+        GLOBAL INNER JOIN (
+          SELECT toDate(p.slot_start_date_time) AS day_start_date,
+                 multiIf(p.slot % 32 = 0, '0', p.slot % 32 = 1, '1', '2-31') AS slot_in_epoch_group,
+                 p.`status` AS proposal_status,
+                 toUInt32(round(quantile(0.5)(f.seen_ms))) AS p50,
+                 countIf(f.seen_ms > 3000) AS after_3s,
+                 countIf(f.seen_ms > 4000) AS after_4s
+          FROM fct_block_proposer AS p FINAL
+          GLOBAL INNER JOIN (
+            SELECT block_root, quantile(0.5)(seen_slot_start_diff) AS seen_ms
+            FROM fct_block_first_seen_by_node FINAL
+            WHERE source = 'beacon_api_eth_v1_events_block_gossip'
+            GROUP BY block_root
+          ) AS f ON p.block_root = f.block_root
+          WHERE p.`status` IN ('canonical', 'orphaned')
+          GROUP BY day_start_date, slot_in_epoch_group, proposal_status
+        ) AS s USING (day_start_date, slot_in_epoch_group, proposal_status)
+        WHERE d.first_seen_p50_ms != s.p50 OR d.after_3s_block_count != s.after_3s OR d.after_4s_block_count != s.after_4s
+      expected:
+        mismatches: 0
+    - name: Times are ordered and late counts nest
+      sql: |
+        SELECT countIf(
+          first_seen_p50_ms > first_seen_p90_ms
+          OR after_4s_block_count > after_3s_block_count
+          OR after_3s_block_count > block_count
+          OR (block_count > 0) != (first_seen_p50_ms IS NOT NULL)
+        ) AS bad_rows
+        FROM fct_block_first_seen_by_slot_in_epoch_daily FINAL
+      expected:
+        bad_rows: 0

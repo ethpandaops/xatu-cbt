@@ -1,0 +1,6 @@
+table: dim_stakalytics_entity
+type: scheduled
+schedule: "@every 6h"
+tags:
+  - entity
+exec: "python3 ${MODELS_SCRIPTS_PATH:-/models/scripts}/stakalytics.py"

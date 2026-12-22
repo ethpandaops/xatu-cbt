@@ -1,0 +1,18 @@
+model: fct_lido_oracle_report
+network: mainnet
+dataset: lido
+assertions:
+  - name: The 23 Nov report
+    sql: |
+      SELECT count() AS n, toString(any(report_date_time)) AS report, any(time_elapsed_seconds) AS elapsed,
+             toUInt8(abs(any(apr) - 0.0226591) < 0.0000005) AS apr_matches,
+             toString(any(post_total_pooled_ether_wei)) AS post_ether,
+             any(log_index) AS log_index
+      FROM fct_lido_oracle_report FINAL
+    expected:
+      n: 1
+      report: "2026-11-23 12:00:11"
+      elapsed: 86400
+      apr_matches: 1
+      post_ether: "9743432004503628523602892"
+      log_index: 173

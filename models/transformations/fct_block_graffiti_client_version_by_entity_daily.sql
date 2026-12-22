@@ -33,7 +33,8 @@ WITH
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     day_start_date,
-    entity,
+    organisation,
+    operator_organisation,
     layer,
     client,
     version,
@@ -43,7 +44,8 @@ SELECT
 FROM (
     SELECT
         toDate(slot_start_date_time) AS day_start_date,
-        entity,
+        if(organisation = '', 'unknown', organisation) AS organisation,
+        if(operator_organisation = '', 'unknown', operator_organisation) AS operator_organisation,
         layer_client.1 AS layer,
         layer_client.2 AS client,
         layer_client.3 AS version,
@@ -57,13 +59,14 @@ FROM (
     ] AS layer_client
     WHERE slot_start_date_time >= (SELECT min_period FROM period_bounds)
       AND slot_start_date_time < (SELECT max_period FROM period_bounds) + INTERVAL 1 DAY
-    GROUP BY day_start_date, entity, layer, client, version, commit_prefix, release_status
+    GROUP BY day_start_date, organisation, operator_organisation, layer, client, version, commit_prefix, release_status
 
     UNION ALL
 
     SELECT
         day_start_date,
-        entity,
+        organisation,
+        operator_organisation,
         layer,
         client,
         version,
@@ -75,6 +78,6 @@ FROM (
       AND day_start_date <= (SELECT max_period FROM period_bounds)
       AND block_count > 0
 )
-GROUP BY day_start_date, entity, layer, client, version, commit_prefix, release_status
+GROUP BY day_start_date, organisation, operator_organisation, layer, client, version, commit_prefix, release_status
 -- Merge counts across shards before inserting instead of each shard inserting its partial counts.
 SETTINGS parallel_distributed_insert_select = 0

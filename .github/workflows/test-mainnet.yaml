@@ -99,7 +99,7 @@ jobs:
         if: needs.detect.outputs.models != 'all' && needs.detect.outputs.models != 'schema'
         run: |
           echo "Running impacted models: ${{ needs.detect.outputs.models }}"
-          ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network mainnet --verbose --concurrency 10 --xatu-ref "$XATU_REF"
+          ./bin/xatu-cbt test models ${{ needs.detect.outputs.models }} --network mainnet --verbose --concurrency 5 --timeout 60m --xatu-ref "$XATU_REF"
       - name: Save schema snapshots
         # Not on cancel: a run cancelled between the xatu and CBT templates would
         # cache an incomplete set under the exact key, and no later run replaces it.

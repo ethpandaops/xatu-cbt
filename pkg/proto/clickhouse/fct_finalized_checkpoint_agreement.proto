@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// How many sentry beacon nodes reported each epoch finalized and how many agree on its checkpoint root
+message FctFinalizedCheckpointAgreement {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Finalized checkpoint epoch
+  uint32 epoch = 12;
+  // Start of the finalized checkpoint epoch in UTC
+  uint32 epoch_start_date_time = 13;
+  // Finalized checkpoint block root reported by the most sentries, the greatest root on a tie
+  string block_root = 14;
+  // Sentries whose beacon node reported any finalized checkpoint for the epoch
+  uint32 node_count = 15;
+  // Sentries whose beacon node reported block_root
+  uint32 block_root_node_count = 16;
+  // Distinct finalized checkpoint block roots reported for the epoch
+  uint32 block_root_count = 17;
+  // Sentries that reported the epoch per consensus client implementation
+  map<string, uint32> node_count_by_implementation = 18;
+  // When a sentry first received a finalized checkpoint event for the epoch
+  int64 first_event_date_time = 19;
+}
+
+// Request for listing fct_finalized_checkpoint_agreement records
+message ListFctFinalizedCheckpointAgreementRequest {
+  // Filter by epoch_start_date_time - Start of the finalized checkpoint epoch in UTC (PRIMARY KEY - required)
+  UInt32Filter epoch_start_date_time = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch - Finalized checkpoint epoch (optional)
+  UInt32Filter epoch = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_root - Finalized checkpoint block root reported by the most sentries, the greatest root on a tie (optional)
+  StringFilter block_root = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by node_count - Sentries whose beacon node reported any finalized checkpoint for the epoch (optional)
+  UInt32Filter node_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_root_node_count - Sentries whose beacon node reported block_root (optional)
+  UInt32Filter block_root_node_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_root_count - Distinct finalized checkpoint block roots reported for the epoch (optional)
+  UInt32Filter block_root_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by node_count_by_implementation - Sentries that reported the epoch per consensus client implementation (optional)
+  MapStringUInt32Filter node_count_by_implementation = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by first_event_date_time - When a sentry first received a finalized checkpoint event for the epoch (optional)
+  Int64Filter first_event_date_time = 9 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_finalized_checkpoint_agreement to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctFinalizedCheckpointAgreement` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_finalized_checkpoint_agreement records
+message ListFctFinalizedCheckpointAgreementResponse {
+  // The list of fct_finalized_checkpoint_agreement.
+  repeated FctFinalizedCheckpointAgreement fct_finalized_checkpoint_agreement = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_finalized_checkpoint_agreement record by primary key
+message GetFctFinalizedCheckpointAgreementRequest {
+  // Start of the finalized checkpoint epoch in UTC
+  uint32 epoch_start_date_time = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_finalized_checkpoint_agreement record
+message GetFctFinalizedCheckpointAgreementResponse {
+  FctFinalizedCheckpointAgreement item = 1;
+}
+
+// Query fct_finalized_checkpoint_agreement data
+service FctFinalizedCheckpointAgreementService {
+  // List records | How many sentry beacon nodes reported each epoch finalized and how many agree on its checkpoint root
+  rpc List(ListFctFinalizedCheckpointAgreementRequest) returns (ListFctFinalizedCheckpointAgreementResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_finalized_checkpoint_agreement"
+    };
+  }
+  // Get record | Retrieve a single record by epoch_start_date_time
+  rpc Get(GetFctFinalizedCheckpointAgreementRequest) returns (GetFctFinalizedCheckpointAgreementResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_finalized_checkpoint_agreement/{epoch_start_date_time}"
+    };
+  }
+}

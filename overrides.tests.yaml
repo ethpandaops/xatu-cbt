@@ -5,6 +5,50 @@
 # docs: https://github.com/ethpandaops/cbt?tab=readme-ov-file#model-overrides
 models:
   overrides:
+    # The EigenLayer fixtures join PodDeployed logs from earlier blocks to later events, so
+    # the block models read each fixture in one interval.
+    int_eigenlayer_pod:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_pod_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_staker_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_operator_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_eigenlayer_slashing_event:
+      config:
+        interval:
+          max: 10000000
+        schedules:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    # fct_validator_event reads dim_validator_pubkey, which it can't declare as a dependency,
+    # so it starts after that table's first run.
+    fct_validator_event:
+      config:
+        schedules:
+          forwardfill: "@every 20s"
+          backfill: "@every 20s"
     # Stagger transformation schedules to ensure deps initialize first
     # int_ models (intermediate) should run before fct_ models (final)
     int_attestation_first_seen:
@@ -17,35 +61,30 @@ models:
         schedules:
           forwardfill: "@every 10s"
           backfill: "@every 10s"
-    # Wait for the first dim_client_release and dim_client_commit runs (they fetch every client's tags and commits from GitHub).
-    int_block_graffiti_release:
+    # fct_attestation_vote_correctness_by_validator only checks that the head has a slot past the end of its range, so
+    # the head reads each fixture in one interval: split in two, the validator model could read the earlier half before
+    # the head backfills it. Outside tests the same order can happen while the head backfills:
+    # https://github.com/ethpandaops/xatu-cbt/issues/546
+    int_beacon_committee_head:
       config:
+        interval:
+          max: 3600
         schedules:
-          forwardfill: "@every 90s"
-          backfill: "@every 90s"
-    # These resolve versions through dim_client_release and dim_client_commit, so they wait for their first runs.
-    fct_peer_count_by_cl_client_daily:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    int_attestation_attested_head:
       config:
+        interval:
+          max: 3600
         schedules:
-          forwardfill: "@every 90s"
-          backfill: "@every 90s"
-    fct_peer_count_by_el_client_daily:
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"
+    # The daily block proposal tables count MEV blocks over whole days, so int_block_mev_canonical reads each fixture
+    # in one interval: split, a daily table could count the day before the earlier interval is in.
+    int_block_mev_canonical:
       config:
+        interval:
+          max: 3600
         schedules:
-          forwardfill: "@every 90s"
-          backfill: "@every 90s"
-    fct_peer_fork_readiness_by_cl_client_daily:
-      config:
-        schedules:
-          forwardfill: "@every 90s"
-          backfill: "@every 90s"
-    fct_peer_fork_readiness_by_el_client_daily:
-      config:
-        schedules:
-          forwardfill: "@every 90s"
-          backfill: "@every 90s"
-    fct_custody_probe_by_client_daily:
-      config:
-        schedules:
-          forwardfill: "@every 90s"
-          backfill: "@every 90s"
+          forwardfill: "@every 5s"
+          backfill: "@every 5s"

@@ -1,0 +1,19 @@
+# LayerZero v2 activity on mainnet in blocks 26,642,000 to 26,645,999: every log
+# of the EndpointV2, SendUln302 and ReceiveUln302, every OFTSent, OFTReceived and
+# PeerSet log, the ERC-20 transfers into, out of and by the OFT contracts that
+# emitted them, the lzReceive call frames to the endpoint with the errored frames
+# of their transactions, and the blocks those are in. Shared by the LayerZero
+# tests, so packets, verifications and deliveries line up across models.
+external_data:
+    canonical_execution_logs:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_canonical_execution_logs.parquet
+        network_column: meta_network_name
+    canonical_execution_erc20_transfers:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_canonical_execution_erc20_transfers.parquet
+        network_column: meta_network_name
+    canonical_execution_traces:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_canonical_execution_traces.parquet
+        network_column: meta_network_name
+    canonical_execution_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/layerzero_canonical_execution_block.parquet
+        network_column: meta_network_name

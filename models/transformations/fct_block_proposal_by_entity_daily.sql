@@ -29,7 +29,8 @@ WITH
     proposals AS (
         SELECT
             slot_start_date_time,
-            entity,
+            organisation,
+            operator_organisation,
             block_root,
             `status`
         FROM {{ index .dep "{{transformation}}" "fct_block_proposer_by_entity" "helpers" "from" }} FINAL
@@ -45,7 +46,8 @@ WITH
     joined AS (
         SELECT
             toDate(p.slot_start_date_time) AS day_start_date,
-            p.entity AS entity,
+            p.organisation AS organisation,
+            p.operator_organisation AS operator_organisation,
             p.`status` AS proposal_status,
             p.`status` = 'canonical' AND m.block_root IS NOT NULL AS is_mev,
             m.value AS mev_value
@@ -55,7 +57,8 @@ WITH
 SELECT
     fromUnixTimestamp({{ .task.start }}) AS updated_date_time,
     day_start_date,
-    entity,
+    organisation,
+    operator_organisation,
     toUInt32(sum(block_count)) AS block_count,
     toUInt32(sum(mev_block_count)) AS mev_block_count,
     max(avg_mev_value_eth) AS avg_mev_value_eth,
@@ -64,20 +67,22 @@ SELECT
 FROM (
     SELECT
         day_start_date,
-        entity,
+        organisation,
+        operator_organisation,
         countIf(proposal_status = 'canonical') AS block_count,
         countIf(is_mev) AS mev_block_count,
         if(isNaN(avgIf(toFloat64(mev_value) / 1e18, is_mev AND mev_value IS NOT NULL)), NULL, avgIf(toFloat64(mev_value) / 1e18, is_mev AND mev_value IS NOT NULL)) AS avg_mev_value_eth,
         countIf(proposal_status = 'orphaned') AS orphaned_block_count,
         countIf(proposal_status = 'missed') AS missed_slot_count
     FROM joined
-    GROUP BY day_start_date, entity
+    GROUP BY day_start_date, organisation, operator_organisation
 
     UNION ALL
 
     SELECT
         day_start_date,
-        entity,
+        organisation,
+        operator_organisation,
         0 AS block_count,
         0 AS mev_block_count,
         NULL AS avg_mev_value_eth,
@@ -87,6 +92,6 @@ FROM (
     WHERE day_start_date >= (SELECT min_day FROM day_bounds)
       AND day_start_date <= (SELECT max_day FROM day_bounds)
 )
-GROUP BY day_start_date, entity
+GROUP BY day_start_date, organisation, operator_organisation
 -- Merge counts across shards before inserting instead of each shard inserting its partial counts.
 SETTINGS parallel_distributed_insert_select = 0, join_use_nulls = 1

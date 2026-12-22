@@ -1,0 +1,79 @@
+model: fct_block_orphaned_fork_choice_by_node
+network: mainnet
+external_data:
+    # Forky's dumps from the 13 ethpandaops mainnet nodes for wall clock slots 15,885,808 to 15,885,910, summarized as
+    # xatu's route does. Block 0x3c62d8 at slot 15,885,810 lost to 0xe75c48 at 15,885,811, which was built on their
+    # shared parent at 15,885,809. Every node logged the reorg. Expected weights are the ones Forky shows for each
+    # node's first dump holding both, 3 s into slot 15,885,811.
+    beacon_api_eth_v1_debug_fork_choice_summary:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_orphaned_fork_choice_by_node_beacon_api_eth_v1_debug_fork_choice_summary.parquet
+        network_column: meta_network_name
+    beacon_api_eth_v2_beacon_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_orphaned_fork_choice_by_node_beacon_api_eth_v2_beacon_block.parquet
+        network_column: meta_network_name
+    beacon_api_eth_v1_events_block:
+        url: https://data.ethpandaops.io/xatu-cbt/tests/mainnet/fct_block_orphaned_fork_choice_by_node_beacon_api_eth_v1_events_block.parquet
+        network_column: meta_network_name
+assertions:
+    - name: Every node holds the one orphaned block, the block that beat it and their shared parent
+      sql: |
+        SELECT
+          count() AS rows,
+          uniqExact(meta_client_name) AS nodes,
+          groupUniqArray(slot) AS slots,
+          groupUniqArray(orphaned_block_root) AS orphaned,
+          groupUniqArray(orphaned_branch_block_root) AS orphaned_branches,
+          groupUniqArray(winning_block_root) AS winning,
+          groupUniqArray(winning_slot) AS winning_slots,
+          groupUniqArray(fork_block_root) AS forks,
+          groupUniqArray(fork_slot) AS fork_slots,
+          countIf(moved) AS moved_nodes,
+          groupUniqArray(fork_choice_slot) AS fork_choice_slots,
+          groupUniqArray(orphaned_weight) AS orphaned_weights
+        FROM fct_block_orphaned_fork_choice_by_node FINAL
+      expected:
+        rows: 13
+        nodes: 13
+        slots: [15885810]
+        orphaned: ['0x3c62d8067a4d08d5a3e51ceffa74cccfae0fa1d21293a63f97e4aff009bfd144']
+        orphaned_branches: ['0x3c62d8067a4d08d5a3e51ceffa74cccfae0fa1d21293a63f97e4aff009bfd144']
+        winning: ['0xe75c48676323609f287ea844ed903c3f42a334083e26d64e37c98559908dac36']
+        winning_slots: [15885811]
+        forks: ['0xfba159675fddb82bb658351970539e639b3676413acb1195ab38f89898a23ea9']
+        fork_slots: [15885809]
+        moved_nodes: 13
+        fork_choice_slots: [15885811]
+        orphaned_weights: [43488000000000]
+    - name: Nodes known to include proposer boost give the winner its boost against the orphan's votes
+      sql: |
+        SELECT
+          count() AS rows,
+          groupUniqArray(orphaned_weight) AS orphaned_weights,
+          groupUniqArray(winning_weight) AS winning_weights,
+          arraySort(groupUniqArray(meta_consensus_implementation)) AS clients
+        FROM fct_block_orphaned_fork_choice_by_node FINAL
+        WHERE proposer_boost_included
+      expected:
+        rows: 9
+        orphaned_weights: [43488000000000]
+        winning_weights: [553279475000000]
+        clients: ['nimbus', 'prysm', 'teku', 'tysm']
+    # Lighthouse and Grandine report no boost, so the winner shows 0 in its own slot.
+    - name: Lighthouse and Grandine weights leave the boost out
+      sql: |
+        SELECT
+          count() AS rows,
+          arraySort(groupUniqArray(meta_consensus_implementation)) AS clients,
+          groupUniqArray(orphaned_weight) AS orphaned_weights,
+          groupUniqArray(winning_weight) AS winning_weights,
+          countIf(proposer_boost_included) AS boost_rows,
+          groupUniqArray(toString(fork_choice_date_time)) AS fork_choice_date_times
+        FROM fct_block_orphaned_fork_choice_by_node FINAL
+        WHERE meta_consensus_implementation IN ('lighthouse', 'grandine')
+      expected:
+        rows: 4
+        clients: ['grandine', 'lighthouse']
+        orphaned_weights: [43488000000000]
+        winning_weights: [0]
+        boost_rows: 0
+        fork_choice_date_times: ['2026-12-16 20:42:38.000']

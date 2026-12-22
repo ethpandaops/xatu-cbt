@@ -1,0 +1,23 @@
+model: fct_lido_exit_request_daily
+network: mainnet
+dataset: lido
+# fct_validator_event resolves execution layer requests through dim_validator_pubkey.
+extra_models: [dim_validator_pubkey]
+assertions:
+  - name: The 23 Nov requests and exits of module 1, operator 36
+    sql: |
+      SELECT exit_requests, exits, open_requests, assumeNotNull(request_to_exit_seconds_p50) AS p50,
+             assumeNotNull(request_to_exit_seconds_max) AS max_seconds
+      FROM fct_lido_exit_request_daily FINAL
+      WHERE day_start_date = '2026-11-23' AND staking_module_id = 1 AND node_operator_id = 36
+    expected:
+      exit_requests: 2
+      exits: 2
+      open_requests: 0
+      p50: 18192
+      max_seconds: 18192
+  - name: Only that module and operator
+    sql: |
+      SELECT count() AS n FROM fct_lido_exit_request_daily FINAL
+    expected:
+      n: 1

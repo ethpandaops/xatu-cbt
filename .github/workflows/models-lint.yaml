@@ -5,9 +5,33 @@ on:
     paths:
       - 'models/transformations/**'
       - 'scripts/lint-model-statements.py'
+      - 'scripts/lint-head-sources.py'
+      - 'scripts/test-execution-head-models.py'
+      - 'migrations/*_execution_head.up.sql'
+      - 'migrations/*_execution_block_status.up.sql'
       - 'scripts/test-networking-models.py'
+      - 'scripts/test-finality-models.py'
       - 'models/external/canonical_beacon_block*.sql'
       - 'migrations/225_gloas_networking.up.sql'
+      - 'migrations/*_epoch_boundary_rollups.up.sql'
+      - 'migrations/*_epoch_boundary_timing.up.sql'
+      - 'migrations/*_epoch_boundary_by_client.up.sql'
+      - 'migrations/*_slot_zero_and_builder_arrivals.up.sql'
+      - 'migrations/*_finalized_checkpoint_agreement.up.sql'
+      - 'scripts/test-arbitrum-models.py'
+      - 'tests/mainnet/fixtures/arbitrum/**'
+      - 'migrations/*_bridge_*.up.sql'
+      - 'scripts/test-arbitrum-config-event.py'
+      - 'migrations/*_arbitrum_config_event.up.sql'
+      - 'scripts/test-staking-protocol-models.py'
+      - 'migrations/*_staking_protocol.up.sql'
+      - 'models/scripts/**'
+      - 'scripts/test-model-cleanups.py'
+      - 'scripts/test-data-column-availability-blob.py'
+      - 'migrations/026_fct_data_column_availability_by_slot_blob.up.sql'
+      - 'scripts/test-attribution-loads.py'
+      - 'scripts/test-stakalytics-loads.py'
+      - 'migrations/*_validator_attribution.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -29,6 +53,32 @@ jobs:
       - name: Check transformations split into whole statements
         run: python3 scripts/lint-model-statements.py models/transformations
 
+  head_sources:
+    name: head sources
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Only _head models read the raw head_execution tables
+        run: python3 scripts/lint-head-sources.py models/transformations models/scripts
+
+  execution_head:
+    name: execution head model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test competing blocks, collectors, receipts, block status and reorg depth
+        # GitHub only adds pipefail when the shell is named, and the tee below must not hide a failure.
+        shell: bash
+        run: |
+          python3 scripts/test-execution-head-models.py > "$RUNNER_TEMP/execution-head.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/execution-head.sql" 2>&1 | tee "$RUNNER_TEMP/execution-head.out"
+          # clickhouse local only reports, on stderr and with exit 0, a statement that did not raise its expected error.
+          ! grep -F "was expected" "$RUNNER_TEMP/execution-head.out"
+
   networking:
     name: networking model fixtures
     runs-on: ubuntu-latest
@@ -41,3 +91,104 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/networking.sql"
+
+  attribution:
+    name: attribution load fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test that a partial Stakalytics load never replaces a complete one
+        run: |
+          python3 scripts/test-attribution-loads.py > "$RUNNER_TEMP/attribution.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/attribution.sql"
+      - name: Test that the loader keeps the load before the latest until the next load
+        run: |
+          docker run -d --name clickhouse -p 8123:8123 -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
+          timeout 60 sh -c 'until curl -sf http://localhost:8123/ping; do sleep 1; done'
+          CLICKHOUSE_URL=http://localhost:8123 python3 scripts/test-stakalytics-loads.py
+
+  finality:
+    name: finality model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test client normalization and agreement summaries
+        run: |
+          python3 scripts/test-finality-models.py > "$RUNNER_TEMP/finality.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/finality.sql"
+
+  arbitrum:
+    name: arbitrum bridge model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test messages, deposits, withdrawals and assertions on mainnet rows
+        # GitHub only adds pipefail when the shell is named, and the tee below must not hide a failure.
+        shell: bash
+        run: |
+          python3 scripts/test-arbitrum-models.py > "$RUNNER_TEMP/arbitrum.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/arbitrum.sql" | tee "$RUNNER_TEMP/arbitrum.out"
+          # clickhouse local only reports a statement that did not raise its expected error.
+          ! grep -F "was expected" "$RUNNER_TEMP/arbitrum.out"
+
+  arbitrum-config-event:
+    name: Arbitrum config event fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test validator, allowlist, stake and UpgradeExecutor event decoding
+        run: |
+          python3 scripts/test-arbitrum-config-event.py > "$RUNNER_TEMP/arbitrum-config-event.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/arbitrum-config-event.sql"
+
+  staking_protocol:
+    name: staking protocol model fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Decode mainnet rETH, Rocket Pool, ether.fi and Lido operator logs and combine protocol events
+        run: |
+          python3 scripts/test-staking-protocol-models.py > "$RUNNER_TEMP/staking.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/staking.sql"
+
+  cleanups:
+    name: model cleanup deletes
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Late cleanups keep later runs' rows and remove earlier ones
+        run: |
+          python3 scripts/test-model-cleanups.py > "$RUNNER_TEMP/cleanups.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/cleanups.sql"
+
+  data_column_availability_blob:
+    name: data column availability blob fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Blob indexes a recount drops keep no probe counts
+        run: |
+          python3 scripts/test-data-column-availability-blob.py > "$RUNNER_TEMP/blob.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/blob.sql"

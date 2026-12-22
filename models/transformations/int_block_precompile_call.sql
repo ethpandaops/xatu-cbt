@@ -34,11 +34,9 @@ dependencies:
 -- here. Calls sent directly by a transaction (depth 0) are left out. Blocks missing from int_transaction_call_frame
 -- are missing here too, and read as no calls.
 --
--- On mainnet, structlog frames hold precompile calls only from block 23,272,871: earlier frames miss nearly all
--- of them, so blocks before it are not written and must be read as missing, not as zero. 0x100 is P-256
--- verification (EIP-7951) only from OSAKA_BLOCK_NUMBER (23,935,694 on mainnet, 1,507,304 on hoodi, 0 for
--- networks that start at Osaka), and earlier calls to it reached an empty account and are left out. Other
--- networks' structlog frames carry precompile calls from their start (hoodi from 900,001).
+-- 0x0b to 0x11 are EIP-2537 precompiles only from PRAGUE_BLOCK_NUMBER, and 0x100 is P-256 verification (EIP-7951)
+-- only from OSAKA_BLOCK_NUMBER (23,935,694 on mainnet, 1,507,304 on hoodi, 0 for networks that start at Osaka).
+-- Earlier calls to them reached empty accounts and are left out.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     [
@@ -46,14 +44,16 @@ WITH
         '0x0000000000000000000000000000000000000003', '0x0000000000000000000000000000000000000004',
         '0x0000000000000000000000000000000000000005', '0x0000000000000000000000000000000000000006',
         '0x0000000000000000000000000000000000000007', '0x0000000000000000000000000000000000000008',
-        '0x0000000000000000000000000000000000000009', '0x000000000000000000000000000000000000000a',
+        '0x0000000000000000000000000000000000000009', '0x000000000000000000000000000000000000000a'
+    ] AS early_precompiles,
+    [
         '0x000000000000000000000000000000000000000b', '0x000000000000000000000000000000000000000c',
         '0x000000000000000000000000000000000000000d', '0x000000000000000000000000000000000000000e',
         '0x000000000000000000000000000000000000000f', '0x0000000000000000000000000000000000000010',
         '0x0000000000000000000000000000000000000011'
-    ] AS precompiles,
+    ] AS eip2537_precompiles,
     '0x0000000000000000000000000000000000000100' AS p256_verify,
-    if('{{ .env.NETWORK }}' = 'mainnet', 23272871, 0) AS first_covered_block,
+    {{ default "0" .env.PRAGUE_BLOCK_NUMBER }} AS prague_block,
     {{ default "0" .env.OSAKA_BLOCK_NUMBER }} AS osaka_block,
 frames AS (
     SELECT
@@ -66,10 +66,13 @@ frames AS (
         lower(ifNull(target_address, '')) AS target,
         call_type,
         gas,
-        depth > 0
-            AND (has(precompiles, target) OR (target = p256_verify AND block_number >= osaka_block)) AS is_precompile_call
+        depth > 0 AND (
+            has(early_precompiles, target)
+            OR (has(eip2537_precompiles, target) AND block_number >= prague_block)
+            OR (target = p256_verify AND block_number >= osaka_block)
+        ) AS is_precompile_call
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
-    WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
 ),
 -- The contract each creation transaction created, for root frames stored without a target. A creation that
 -- failed created nothing, even when its trace names the address it would have had.
@@ -80,7 +83,7 @@ created AS (
         argMax((result_address, error), updated_date_time) AS root,
         lower(if(root.2 IS NULL, ifNull(root.1, ''), '')) AS created_address
     FROM {{ index .dep "{{external}}" "canonical_execution_traces" "helpers" "from" }}
-    WHERE block_number BETWEEN greatest({{ .bounds.start }}, first_covered_block) AND {{ .bounds.end }}
+    WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND meta_network_name = '{{ .env.NETWORK }}'
         AND internal_index = 1
         AND action_type = 'create'

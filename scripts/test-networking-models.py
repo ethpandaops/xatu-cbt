@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 
-def render(name, task=7300):
+def render(name, task=7300, bounds=(3612, 3700)):
     """Use a short window inside an hour, with a canonical child beyond the end."""
     header, sql = Path(f"models/transformations/{name}.sql").read_text().split("---\n", 2)[1:]
     # CBT can only render inputs the header declares.
@@ -19,12 +19,12 @@ def render(name, task=7300):
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r'\1', sql)
     sql = sql.replace('`{{ .self.database }}`.`{{ .self.table }}`', name)
     sql = sql.replace('{{ .env.NETWORK }}', 'hoodi').replace('{{ .task.start }}', str(task))
-    sql = sql.replace('{{ .bounds.start }}', '3612').replace('{{ .bounds.end }}', '3700')
+    sql = sql.replace('{{ .bounds.start }}', str(bounds[0])).replace('{{ .bounds.end }}', str(bounds[1]))
     return sql.rstrip()
 
 
-def model(name, task=7300):
-    print(render(name, task) + ';')
+def model(name, task=7300, bounds=(3612, 3700)):
+    print(render(name, task, bounds) + ';')
 
 
 def guard_waits(scenario):
@@ -50,8 +50,8 @@ def target(name):
     # Exercise the migration's column order, types and replacement key without a cluster.
     marker = f"CREATE TABLE {name}_local ON CLUSTER"
     migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker in text)
-    ddl = migration.split(f"CREATE TABLE {name}_local ON CLUSTER '{{cluster}}' (")[1]
-    columns = ddl.split(') ENGINE')[0]
+    ddl = re.split(rf"CREATE TABLE {name}_local ON CLUSTER '\{{cluster\}}'\s*\(", migration)[1]
+    columns = re.split(r"\)\s*ENGINE", ddl)[0]
     key = ddl.split('ORDER BY ')[1].splitlines()[0]
     print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
 
@@ -82,6 +82,23 @@ expected = {
         "libp2p_deliver_message", "libp2p_duplicate_message", "libp2p_reject_message"},
     # Every scheduled proposal and every canonical block, before and after Gloas.
     "fct_slot_payload_outcome": {"fct_block_proposer", "int_block_canonical"},
+    # The outcome table bounds the rollups, so they never backfill past its start.
+    "fct_slot_payload_outcome_by_slot_in_epoch_daily": {"fct_slot_payload_outcome"},
+    "fct_slot_payload_outcome_by_entity_daily": {"fct_slot_payload_outcome", "fct_block_proposer_by_entity"},
+    "fct_block_payload_first_seen_by_slot_in_epoch_daily": {"fct_slot_payload_outcome", "fct_block_payload_first_seen_by_node"},
+    "fct_block_payload_first_seen_histogram_by_builder_daily": {
+        "fct_slot_payload_outcome", "fct_block_payload_first_seen_by_node"},
+    "fct_block_first_seen_histogram_by_slot_in_epoch_daily": {"fct_block_first_seen_by_node", "fct_block_proposer"},
+    "fct_block_first_seen_at_epoch_start": {
+        "fct_block_first_seen_by_node", "fct_block_proposer", "fct_block_proposer_by_entity"},
+    # Engine data starts later and has gaps, so it only extends the range.
+    "fct_block_import_by_slot_in_epoch_daily": {
+        "int_block_canonical", "fct_block_first_seen_by_node", "fct_head_first_seen_by_node"},
+    # Head graffiti holds orphans only from late 2026, so it only extends the range.
+    "int_slot_proposer_client": {"fct_slot_payload_outcome", "fct_block_graffiti"},
+    "fct_slot_payload_outcome_by_client_daily": {"fct_slot_payload_outcome", "int_slot_proposer_client"},
+    "fct_slot_payload_outcome_by_client_entity_daily": {
+        "fct_slot_payload_outcome", "int_slot_proposer_client", "fct_block_proposer_by_entity"},
 }
 for name, inputs in expected.items():
     required = dependencies(name)
@@ -167,6 +184,293 @@ INSERT INTO canonical_beacon_block_payload_attestation VALUES (41,3720,'hoodi');
 """)
 # A window whose Gloas blocks all precede the first attestation runs with null votes.
 model("fct_slot_payload_outcome", task=7600)
+
+# The epoch boundary rollups count the outcomes above: slot 32 full, 33 missed, 34 orphaned,
+# 35 empty, 36 unknown and 37 full. Slot 64 is an empty at the next epoch's first slot,
+# outside the window but on the same day, which the rollups recount in full.
+target("fct_slot_payload_outcome_by_slot_in_epoch_daily")
+target("fct_slot_payload_outcome_by_entity_daily")
+source("fct_block_proposer_by_entity", "slot UInt32, slot_start_date_time DateTime, organisation String, operator_organisation String")
+print("""
+INSERT INTO fct_slot_payload_outcome (updated_date_time, slot, slot_start_date_time, epoch, epoch_start_date_time,
+    slot_in_epoch, block_root, proposal_status, payload_outcome)
+VALUES (7600, 64, 3996, 2, 3996, 0, 'g', 'canonical', 'empty');
+INSERT INTO fct_block_proposer_by_entity VALUES
+    (32,3612,'lido','nimbus'), (34,3636,'lido','nimbus'), (35,3648,'lido','nimbus'),
+    (36,3660,'rocketpool','rocketpool'), (37,3672,'lido','nimbus'), (64,3996,'lido','nimbus');
+""")
+model("fct_slot_payload_outcome_by_slot_in_epoch_daily", task=7700)
+model("fct_slot_payload_outcome_by_entity_daily", task=7700)
+print("""
+SELECT throwIf(count() != 6
+    OR countIf(slot_in_epoch = 0 AND slot_count = 2 AND block_count = 2 AND full_payload_count = 1 AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch = 1 AND slot_count = 1 AND missed_slot_count = 1 AND block_count = 0) != 1
+    OR countIf(slot_in_epoch = 2 AND slot_count = 1 AND orphaned_block_count = 1 AND block_count = 0 AND empty_payload_count = 0) != 1
+    OR countIf(slot_in_epoch = 3 AND slot_count = 1 AND block_count = 1 AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch = 4 AND slot_count = 1 AND block_count = 1 AND unknown_payload_count = 1) != 1
+    OR countIf(slot_in_epoch = 5 AND slot_count = 1 AND block_count = 1 AND full_payload_count = 1) != 1,
+    'Wrong per-position counts of full, empty and unknown payloads, orphans or misses')
+FROM fct_slot_payload_outcome_by_slot_in_epoch_daily FINAL;
+
+SELECT throwIf(count() != 4
+    OR countIf(slot_in_epoch_group = '0' AND organisation = 'lido' AND operator_organisation = 'nimbus'
+               AND slot_count = 2 AND full_payload_count = 1 AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '1' AND organisation = 'unknown' AND operator_organisation = 'unknown'
+               AND slot_count = 1 AND missed_slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND organisation = 'lido' AND slot_count = 3 AND block_count = 2
+               AND orphaned_block_count = 1 AND empty_payload_count = 1 AND full_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND organisation = 'rocketpool' AND slot_count = 1 AND unknown_payload_count = 1) != 1,
+    'Wrong per-entity counts, or a proposer without attribution is not unknown')
+FROM fct_slot_payload_outcome_by_entity_daily FINAL;
+SET mutations_sync = 2;
+ALTER TABLE fct_block_proposer_by_entity DELETE WHERE slot = 36;
+INSERT INTO fct_block_proposer_by_entity VALUES (36,3660,'lido','nimbus');
+""")
+# A redone attribution moves slot 36 to another entity, and the recount zeroes its old key.
+model("fct_slot_payload_outcome_by_entity_daily", task=7800)
+print("""
+SELECT throwIf(count() != 4
+    OR countIf(organisation = 'rocketpool' AND slot_count + block_count + unknown_payload_count = 0) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND organisation = 'lido' AND slot_count = 4 AND unknown_payload_count = 1) != 1,
+    'A recount must zero the key a slot left and count it under its new entity')
+FROM fct_slot_payload_outcome_by_entity_daily FINAL;
+""")
+
+# Payload envelopes time delivered external-builder payloads only: slot 37 is a self-build, slot 32 predates
+# Gloas, and slot 35's payload went empty though nodes saw it. A payload's time is its median across nodes,
+# so the group median of 'h' (1,200 ms) and 'j' (400 ms) is 800 ms, where a median over node rows would be 1,100.
+target("fct_block_payload_first_seen_by_slot_in_epoch_daily")
+source("fct_block_payload_first_seen_by_node",
+       "slot_start_date_time DateTime, block_root String, meta_client_name String, seen_slot_start_diff UInt32, source String")
+print("""
+INSERT INTO fct_slot_payload_outcome (updated_date_time, slot, slot_start_date_time, epoch, epoch_start_date_time,
+    slot_in_epoch, block_root, proposal_status, payload_outcome, is_self_build)
+VALUES (7600, 38, 3684, 1, 3612, 6, 'h', 'canonical', 'full', false),
+       (7600, 39, 3696, 1, 3612, 7, 'j', 'canonical', 'full', false),
+       (7600, 96, 4380, 3, 4380, 0, 'i', 'canonical', 'full', false);
+INSERT INTO fct_block_payload_first_seen_by_node VALUES
+    (3648,'c','n1',5000,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (3648,'c','n2',6000,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (3684,'h','n1',1000,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (3684,'h','n2',1200,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (3684,'h','n3',1400,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (3696,'j','n1',400,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (4380,'i','n1',3000,'beacon_api_eth_v1_events_execution_payload_gossip'),
+    (4380,'i','n2',100,'libp2p_gossipsub_execution_payload_envelope'),
+    (3672,'e','n1',900,'beacon_api_eth_v1_events_execution_payload_gossip');
+""")
+model("fct_block_payload_first_seen_by_slot_in_epoch_daily", task=7900)
+print("""
+SELECT throwIf(count() != 2
+    OR countIf(slot_in_epoch_group = '0' AND payload_count = 1 AND first_seen_p50_ms = 3000 AND empty_payload_count = 0) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND payload_count = 2 AND first_seen_p50_ms = 800
+               AND empty_payload_count = 1 AND empty_seen_count = 1) != 1,
+    'Payload times must take each delivered external payload once, from execution_payload_gossip, by its node median')
+FROM fct_block_payload_first_seen_by_slot_in_epoch_daily FINAL;
+""")
+
+# The same payloads by builder. Builder 0 is a real builder and stays apart from self-builds, which also store 0.
+# Slot 35's empty payload keeps its time, slot 36's payload was never reported and still counts as a block, and
+# slots 32 and 64 have no bid. Medians land in 100 ms buckets: 'c' is 5,500 ms.
+target("fct_block_payload_first_seen_histogram_by_builder_daily")
+print("""
+INSERT INTO fct_slot_payload_outcome (updated_date_time, slot, slot_start_date_time, epoch, epoch_start_date_time,
+    slot_in_epoch, block_root, proposal_status, payload_outcome, builder_index, is_self_build)
+VALUES (7601, 38, 3684, 1, 3612, 6, 'h', 'canonical', 'full', 42, false),
+       (7601, 39, 3696, 1, 3612, 7, 'j', 'canonical', 'full', 0, false),
+       (7601, 96, 4380, 3, 4380, 0, 'i', 'canonical', 'full', 7, false);
+""")
+model("fct_block_payload_first_seen_histogram_by_builder_daily", task=7900)
+print("""
+SELECT throwIf(count() != 6 OR sum(block_count) != 6
+    OR countIf(slot_in_epoch_group = '2-31' AND NOT is_self_build AND builder_index = 42 AND payload_outcome = 'empty' AND is_seen AND bucket_lower_ms = 5500) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND NOT is_self_build AND builder_index = 42 AND payload_outcome = 'full' AND is_seen AND bucket_lower_ms = 1200) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND NOT is_self_build AND builder_index = 0 AND payload_outcome = 'full' AND is_seen AND bucket_lower_ms = 400) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND is_self_build AND builder_index = 0 AND payload_outcome = 'unknown' AND NOT is_seen AND bucket_lower_ms = 0) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND is_self_build AND builder_index = 0 AND payload_outcome = 'full' AND is_seen AND bucket_lower_ms = 900) != 1
+    OR countIf(slot_in_epoch_group = '0' AND NOT is_self_build AND builder_index = 7 AND is_seen AND bucket_lower_ms = 3000) != 1,
+    'Every Gloas block must count once, under its builder, outcome and the bucket of its payload''s node median')
+FROM fct_block_payload_first_seen_histogram_by_builder_daily FINAL;
+INSERT INTO fct_block_payload_first_seen_by_node VALUES
+    (3660,'d','n1',12700,'beacon_api_eth_v1_events_execution_payload_gossip');
+""")
+# A late report moves slot 36 to the last bucket, and the recount zeroes its unseen key.
+model("fct_block_payload_first_seen_histogram_by_builder_daily", task=7950)
+print("""
+SELECT throwIf(count() != 7 OR sum(block_count) != 6
+    OR countIf(payload_outcome = 'unknown' AND NOT is_seen AND block_count = 0) != 1
+    OR countIf(payload_outcome = 'unknown' AND is_seen AND bucket_lower_ms = 12000 AND block_count = 1) != 1,
+    'A recount must zero the bucket a payload left, and hold times past 12 s in the last bucket')
+FROM fct_block_payload_first_seen_histogram_by_builder_daily FINAL;
+""")
+
+# Import times per receiving client: tysm counts as prysm, grandine's block_gossip fires after import, and
+# teku's and lighthouse's head events for a Gloas block, or one of a later fork, do not mark import. A libp2p arrival must not stand in
+# for block_gossip, orphan 'b' is not canonical, and newPayload splits arrival and head only before Gloas.
+target("fct_block_import_by_slot_in_epoch_daily")
+source("fct_block_first_seen_by_node", """slot UInt32, slot_start_date_time DateTime, block_root String,
+    meta_client_name String, meta_consensus_implementation String, seen_slot_start_diff UInt32, source String""")
+source("fct_head_first_seen_by_node",
+       "slot_start_date_time DateTime, block_root String, meta_client_name String, seen_slot_start_diff UInt32")
+source("int_engine_new_payload", """slot_start_date_time DateTime, block_root String, meta_client_name String,
+    requested_date_time DateTime64(3), duration_ms UInt64, status String""")
+print("""
+INSERT INTO int_block_canonical VALUES (64,3996,'g','gloas'), (65,4008,'m','heze');
+INSERT INTO fct_block_first_seen_by_node VALUES
+    (32,3612,'a','p1','prysm',100,'beacon_api_eth_v1_events_block_gossip'),
+    (32,3612,'a','t1','tysm',200,'beacon_api_eth_v1_events_block_gossip'),
+    (32,3612,'a','g1','grandine',50,'beacon_api_eth_v1_events_block_gossip'),
+    (32,3612,'a','k1','teku',100,'beacon_api_eth_v1_events_block_gossip'),
+    (32,3612,'a','l1','lighthouse',120,'beacon_api_eth_v1_events_block_gossip'),
+    (35,3648,'c','k1','teku',100,'beacon_api_eth_v1_events_block_gossip'),
+    (64,3996,'g','l1','lighthouse',100,'beacon_api_eth_v1_events_block_gossip'),
+    (65,4008,'m','k1','teku',100,'beacon_api_eth_v1_events_block_gossip'),
+    (36,3660,'d','p1','prysm',100,'beacon_api_eth_v1_events_block_gossip'),
+    (36,3660,'d','p1','prysm',10,'libp2p_gossipsub_beacon_block'),
+    (34,3636,'b','p1','prysm',100,'beacon_api_eth_v1_events_block_gossip');
+INSERT INTO fct_head_first_seen_by_node VALUES
+    (3612,'a','p1',400), (3612,'a','t1',300), (3612,'a','g1',51), (3612,'a','k1',250), (3612,'a','l1',220),
+    (3648,'c','k1',2500), (3996,'g','l1',9500), (4008,'m','k1',3000), (3660,'d','p1',300), (3636,'b','p1',900);
+INSERT INTO int_engine_new_payload VALUES
+    (3612,'a','p1',toDateTime64(3612.150,3),50,'VALID'), (3612,'a','t1',toDateTime64(3612.220,3),70,'INVALID'),
+    (3660,'d','p1',toDateTime64(3660.600,3),40,'VALID');
+""")
+model("fct_block_import_by_slot_in_epoch_daily", task=8000)
+print("""
+SELECT throwIf(count() != 4
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'prysm' AND observation_count = 2 AND block_to_head_p50_ms = 200
+               AND new_payload_observation_count = 1 AND new_payload_p50_ms = 50 AND split_observation_count = 1
+               AND arrival_to_new_payload_p50_ms = 50 AND new_payload_to_head_p50_ms = 200) != 1
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'teku' AND observation_count = 1 AND block_to_head_p50_ms = 150) != 1
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'lighthouse' AND observation_count = 1 AND block_to_head_p50_ms = 100) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'prysm' AND observation_count = 1 AND block_to_head_p50_ms = 200
+               AND new_payload_p50_ms = 40 AND split_observation_count = 0 AND isNull(arrival_to_new_payload_p50_ms)) != 1,
+    'Wrong import times, or a left-out client, orphan, libp2p arrival or Gloas split got counted')
+FROM fct_block_import_by_slot_in_epoch_daily FINAL;
+""")
+
+# Block arrivals at the first slot of an epoch, and every block's bucket. Slot 32's 'a' takes its median from five
+# block_gossip nodes, 'd' ignores its libp2p arrival, and the median 1,199.5 ms of 'e' rounds into the 1,200 ms
+# bucket. Orphan 'g' at slot 64 is past 12 s, outside the first window but on the same day.
+target("fct_block_first_seen_at_epoch_start")
+target("fct_block_first_seen_histogram_by_slot_in_epoch_daily")
+print("""
+INSERT INTO fct_block_proposer VALUES (64,3996,2,3996,'g','orphaned',9), (96,4380,3,4380,'i','canonical',10);
+INSERT INTO fct_block_first_seen_by_node VALUES
+    (64,3996,'g','n2','prysm',15000,'beacon_api_eth_v1_events_block_gossip'),
+    (64,3996,'g','n3','prysm',14000,'beacon_api_eth_v1_events_block_gossip'),
+    (96,4380,'i','n2','prysm',700,'beacon_api_eth_v1_events_block_gossip'),
+    (96,4380,'i','n3','prysm',90,'beacon_api_eth_v1_events_block'),
+    (37,3672,'e','n2','prysm',1199,'beacon_api_eth_v1_events_block_gossip'),
+    (37,3672,'e','n3','prysm',1200,'beacon_api_eth_v1_events_block_gossip');
+""")
+model("fct_block_first_seen_at_epoch_start", task=8000)
+print("""
+SELECT throwIf(count() != 1 OR countIf(slot = 32 AND epoch = 1 AND operator_organisation = 'nimbus' AND proposer_validator_index = 3
+               AND proposal_status = 'canonical' AND node_count = 5 AND first_seen_p50_ms = 100) != 1,
+    'The window holds one epoch start, timed by its node median')
+FROM fct_block_first_seen_at_epoch_start FINAL;
+""")
+model("fct_block_first_seen_at_epoch_start", task=8001, bounds=(3612, 4400))
+print("""
+SELECT throwIf(count() != 3
+    OR countIf(slot = 64 AND proposal_status = 'orphaned' AND operator_organisation = 'nimbus' AND node_count = 3 AND first_seen_p50_ms = 14000) != 1
+    OR countIf(slot = 96 AND operator_organisation = 'unknown' AND node_count = 1 AND first_seen_p50_ms = 700) != 1,
+    'Epoch starts must keep orphans, their own time past 12 s, block_gossip nodes only and unattributed proposers')
+FROM fct_block_first_seen_at_epoch_start FINAL;
+""")
+model("fct_block_first_seen_histogram_by_slot_in_epoch_daily", task=8000)
+print("""
+SELECT throwIf(count() != 6 OR sum(block_count) != 7
+    OR countIf(slot_in_epoch_group = '0' AND proposal_status = 'canonical' AND bucket_lower_ms = 100 AND block_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '0' AND proposal_status = 'canonical' AND bucket_lower_ms = 700 AND block_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '0' AND proposal_status = 'orphaned' AND bucket_lower_ms = 12000 AND block_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND proposal_status = 'orphaned' AND bucket_lower_ms = 100 AND block_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND proposal_status = 'canonical' AND bucket_lower_ms = 100 AND block_count = 2) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND proposal_status = 'canonical' AND bucket_lower_ms = 1200 AND block_count = 1) != 1,
+    'Every block must count once, in the bucket of its node median')
+FROM fct_block_first_seen_histogram_by_slot_in_epoch_daily FINAL;
+SELECT throwIf(count() != 3, 'Epoch starts and the slot-0 histogram must put a block in the same bucket')
+FROM fct_block_first_seen_at_epoch_start AS e FINAL
+INNER JOIN fct_block_first_seen_histogram_by_slot_in_epoch_daily AS h FINAL
+    ON h.day_start_date = toDate(e.slot_start_date_time) AND h.proposal_status = e.proposal_status
+    AND h.bucket_lower_ms = least(intDiv(e.first_seen_p50_ms, 100) * 100, 12000)
+WHERE h.slot_in_epoch_group = '0' AND h.block_count > 0;
+ALTER TABLE fct_block_proposer DELETE WHERE slot = 64;
+INSERT INTO fct_block_proposer VALUES (64,3996,2,3996,'g','canonical',9);
+""")
+# Slot 64's block turns canonical, and the recount zeroes its orphaned key.
+model("fct_block_first_seen_histogram_by_slot_in_epoch_daily", task=8010)
+print("""
+SELECT throwIf(count() != 7 OR sum(block_count) != 7
+    OR countIf(proposal_status = 'orphaned' AND bucket_lower_ms = 12000 AND block_count = 0) != 1
+    OR countIf(slot_in_epoch_group = '0' AND proposal_status = 'canonical' AND bucket_lower_ms = 12000 AND block_count = 1) != 1,
+    'A recount must zero the key a block left')
+FROM fct_block_first_seen_histogram_by_slot_in_epoch_daily FINAL;
+""")
+
+# Clients from graffiti, in a window a year after epoch time so the 365-day lookback stays positive. Slot 3200's
+# own graffiti beats its proposer's earlier client. Missed slot 3201 takes its proposer's latest earlier client,
+# not a later one. Orphan 3202 names its client in the head graffiti. Canonical 3203 names none, so an earlier
+# block stands in. Missed 3204's only named block is 18 s over 365 days old, though inside the lookup window, and
+# orphan 3205's proposer never names one.
+T0 = 100_000_000
+DAY = 86_400
+target("int_slot_proposer_client")
+target("fct_slot_payload_outcome_by_client_daily")
+target("fct_slot_payload_outcome_by_client_entity_daily")
+for graffiti in ("fct_block_graffiti", "fct_block_graffiti_head"):
+    source(graffiti, "slot_start_date_time DateTime, block_root String, proposer_index UInt32, consensus_client String")
+print(f"""
+INSERT INTO fct_slot_payload_outcome (updated_date_time, slot, slot_start_date_time, epoch, epoch_start_date_time,
+    slot_in_epoch, proposer_validator_index, block_root, proposal_status, payload_outcome)
+VALUES (7600, 3200, {T0}, 100, {T0}, 0, 10, 'p0', 'canonical', 'full'),
+       (7600, 3201, {T0 + 12}, 100, {T0}, 1, 11, NULL, 'missed', 'missed'),
+       (7600, 3202, {T0 + 24}, 100, {T0}, 2, 12, 'p2', 'orphaned', 'missed'),
+       (7600, 3203, {T0 + 36}, 100, {T0}, 3, 13, 'p3', 'canonical', 'empty'),
+       (7600, 3204, {T0 + 48}, 100, {T0}, 4, 14, NULL, 'missed', 'missed'),
+       (7600, 3205, {T0 + 60}, 100, {T0}, 5, 15, 'p5', 'orphaned', 'missed');
+INSERT INTO fct_block_graffiti VALUES
+    ({T0}, 'p0', 10, 'lighthouse'), ({T0 - 5 * DAY}, 'o10', 10, 'teku'),
+    ({T0 - 100 * DAY}, 'o11', 11, 'teku'), ({T0 + 90}, 'l11', 11, 'prysm'),
+    ({T0 + 36}, 'p3', 13, 'unknown'), ({T0 - 30 * DAY}, 'o13', 13, 'lodestar'),
+    ({T0 - 365 * DAY + 30}, 'o14', 14, 'prysm'),
+    ({T0 - 10 * DAY}, 'o15', 15, 'unknown');
+INSERT INTO fct_block_graffiti_head VALUES ({T0 + 24}, 'p2', 12, 'nimbus'), ({T0 + 60}, 'p5', 15, 'unknown');
+INSERT INTO fct_block_proposer_by_entity VALUES
+    (3200, {T0}, 'lido', 'kiln'), (3201, {T0 + 12}, 'lido', 'kiln'), (3203, {T0 + 36}, 'figment', 'figment');
+""")
+model("int_slot_proposer_client", task=8100, bounds=(T0, T0 + 100))
+print("""
+SELECT throwIf(count() != 6
+    OR countIf(slot = 3200 AND consensus_client = 'lighthouse' AND client_source = 'graffiti') != 1
+    OR countIf(slot = 3201 AND consensus_client = 'teku' AND client_source = 'inferred') != 1
+    OR countIf(slot = 3202 AND consensus_client = 'nimbus' AND client_source = 'graffiti') != 1
+    OR countIf(slot = 3203 AND consensus_client = 'lodestar' AND client_source = 'inferred') != 1
+    OR countIf(slot IN (3204, 3205) AND consensus_client = 'unknown' AND client_source = 'none') != 2,
+    'A slot must take its own graffiti first, else its proposer''s latest earlier named client within 365 days')
+FROM int_slot_proposer_client FINAL;
+""")
+model("fct_slot_payload_outcome_by_client_daily", task=8200, bounds=(T0, T0 + 100))
+model("fct_slot_payload_outcome_by_client_entity_daily", task=8200, bounds=(T0, T0 + 100))
+print("""
+SELECT throwIf(count() != 5 OR sum(slot_count) != 6
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'lighthouse' AND client_source = 'graffiti' AND full_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '1' AND consensus_client = 'teku' AND client_source = 'inferred' AND missed_slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'lodestar' AND client_source = 'inferred' AND empty_payload_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'unknown' AND client_source = 'none'
+               AND slot_count = 2 AND missed_slot_count = 1 AND orphaned_block_count = 1) != 1,
+    'Wrong per-client counts, or a slot without a client is not kept as unknown')
+FROM fct_slot_payload_outcome_by_client_daily FINAL;
+
+SELECT throwIf(count() != 5
+    OR countIf(slot_in_epoch_group = '0' AND consensus_client = 'lighthouse' AND operator_organisation = 'kiln' AND slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '1' AND consensus_client = 'teku' AND operator_organisation = 'kiln' AND missed_slot_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'nimbus' AND operator_organisation = 'unknown' AND orphaned_block_count = 1) != 1
+    OR countIf(slot_in_epoch_group = '2-31' AND consensus_client = 'unknown' AND operator_organisation = 'unknown' AND slot_count = 2) != 1,
+    'Wrong per-client and operator counts')
+FROM fct_slot_payload_outcome_by_client_entity_daily FINAL;
+""")
 
 target("fct_gossipsub_message_by_node_by_topic_hourly")
 for kind in ("deliver", "duplicate", "reject"):

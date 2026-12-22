@@ -1,0 +1,48 @@
+model: fct_layerzero_packet_daily
+network: mainnet
+dataset: layerzero
+assertions:
+    # The window falls on 16 Dec 2026.
+    - name: Daily counts add up to the window's packets
+      sql: |
+        SELECT
+          COUNT(*) AS rows,
+          COUNT(DISTINCT day_start_date) AS days,
+          sum(committed_count) AS committed,
+          sum(delivered_count) AS delivered,
+          sum(lz_receive_alert_count) AS alerts
+        FROM fct_layerzero_packet_daily FINAL
+      assertions:
+        - type: equals
+          column: rows
+          value: 73
+        - type: equals
+          column: days
+          value: 1
+        - type: equals
+          column: committed
+          value: 1710
+        - type: equals
+          column: delivered
+          value: 1711
+        - type: equals
+          column: alerts
+          value: 9
+    - name: Counts per source chain
+      sql: |
+        SELECT
+          anyIf(committed_count, src_eid = 30111) AS optimism_committed,
+          anyIf(delivered_count, src_eid = 30111) AS optimism_delivered,
+          anyIf(delivered_count, src_eid = 30110) AS arbitrum_delivered
+        FROM fct_layerzero_packet_daily FINAL
+        WHERE day_start_date = '2026-12-16'
+      assertions:
+        - type: equals
+          column: optimism_committed
+          value: 369
+        - type: equals
+          column: optimism_delivered
+          value: 369
+        - type: equals
+          column: arbitrum_delivered
+          value: 231

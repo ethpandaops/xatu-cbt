@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// State claims per day, chain and kind: OP Stack dispute games, Arbitrum assertions and Lighter batches, with how many were contested, resolved each way and still open
+message FctBridgeProofDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC)
+  string day_start_date = 12;
+  // Chain the claims are about, such as op_mainnet, base, arbitrum_one or lighter. Games of a shared factory sit under its first chain
+  string chain = 13;
+  // dispute_game (OP Stack), assertion (Arbitrum) or lighter_batch
+  string kind = 14;
+  // Other chains the claims also secure, such as unichain for the shared OP Mainnet factory
+  repeated string shared_with = 15;
+  // Games created, assertions made or batches committed on the day
+  uint32 created_count = 16;
+  // Of those, games with at least one move or assertions with a rival sibling, as of the latest run. Always 0 for Lighter batches
+  uint32 contested_count = 17;
+  // Claims created by the end of the day and not resolved then
+  uint32 open_count = 18;
+  // Claims resolved for the proposer on the day: defender_wins, confirmed, or batches verified
+  uint32 resolved_for_count = 19;
+  // Claims resolved against the proposer on the day: challenger_wins, rejected, or batches reverted before verification
+  uint32 resolved_against_count = 20;
+  // Median seconds between consecutive creations, for the creations on the day, each measured from the previous creation even on an earlier day
+  google.protobuf.UInt32Value p50_gap_seconds = 21;
+  // Longest of those gaps
+  google.protobuf.UInt32Value max_gap_seconds = 22;
+  // Time of the last creation on the day
+  google.protobuf.UInt32Value latest_created_date_time = 23;
+}
+
+// Request for listing fct_bridge_proof_daily records
+message ListFctBridgeProofDailyRequest {
+  // Filter by day_start_date - The day (UTC) (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by chain - Chain the claims are about, such as op_mainnet, base, arbitrum_one or lighter. Games of a shared factory sit under its first chain (ORDER BY column 2 - optional)
+  StringFilter chain = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by kind - dispute_game (OP Stack), assertion (Arbitrum) or lighter_batch (ORDER BY column 3 - optional)
+  StringFilter kind = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by shared_with - Other chains the claims also secure, such as unichain for the shared OP Mainnet factory (optional)
+  ArrayStringFilter shared_with = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by created_count - Games created, assertions made or batches committed on the day (optional)
+  UInt32Filter created_count = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by contested_count - Of those, games with at least one move or assertions with a rival sibling, as of the latest run. Always 0 for Lighter batches (optional)
+  UInt32Filter contested_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by open_count - Claims created by the end of the day and not resolved then (optional)
+  UInt32Filter open_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by resolved_for_count - Claims resolved for the proposer on the day: defender_wins, confirmed, or batches verified (optional)
+  UInt32Filter resolved_for_count = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by resolved_against_count - Claims resolved against the proposer on the day: challenger_wins, rejected, or batches reverted before verification (optional)
+  UInt32Filter resolved_against_count = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by p50_gap_seconds - Median seconds between consecutive creations, for the creations on the day, each measured from the previous creation even on an earlier day (optional)
+  NullableUInt32Filter p50_gap_seconds = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by max_gap_seconds - Longest of those gaps (optional)
+  NullableUInt32Filter max_gap_seconds = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by latest_created_date_time - Time of the last creation on the day (optional)
+  NullableUInt32Filter latest_created_date_time = 13 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_bridge_proof_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 300001 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctBridgeProofDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 300002 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 300003 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_bridge_proof_daily records
+message ListFctBridgeProofDailyResponse {
+  // The list of fct_bridge_proof_daily.
+  repeated FctBridgeProofDaily fct_bridge_proof_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_bridge_proof_daily record by primary key
+message GetFctBridgeProofDailyRequest {
+  // The day (UTC)
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_bridge_proof_daily record
+message GetFctBridgeProofDailyResponse {
+  FctBridgeProofDaily item = 1;
+}
+
+// Query fct_bridge_proof_daily data
+service FctBridgeProofDailyService {
+  // List records | State claims per day, chain and kind: OP Stack dispute games, Arbitrum assertions and Lighter batches, with how many were contested, resolved each way and still open
+  rpc List(ListFctBridgeProofDailyRequest) returns (ListFctBridgeProofDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_bridge_proof_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctBridgeProofDailyRequest) returns (GetFctBridgeProofDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_bridge_proof_daily/{day_start_date}"
+    };
+  }
+}

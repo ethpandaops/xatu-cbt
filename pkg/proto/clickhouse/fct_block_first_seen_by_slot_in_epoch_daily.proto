@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/protobuf/wrappers.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Daily first-seen times of proposed blocks at slot 0, slot 1 and slots 2-31 of the epoch, for canonical and orphaned blocks. A block's time is the median across beacon nodes whose first event for it was block_gossip. Percentiles cannot be combined across days, but the after-deadline counts can. A key that no longer has blocks on a day keeps a row of zeros
+message FctBlockFirstSeenBySlotInEpochDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Start of the UTC day
+  string day_start_date = 12;
+  // Slot position within the epoch: 0, 1 or 2-31
+  string slot_in_epoch_group = 13;
+  // canonical or orphaned
+  string proposal_status = 14;
+  // Blocks with at least one beacon node first seeing them through block_gossip
+  uint32 block_count = 15;
+  // Median over the blocks of each block's median first-seen time across beacon nodes, in milliseconds from slot start. NULL when block_count is 0
+  google.protobuf.UInt32Value first_seen_p50_ms = 16;
+  // 90th percentile over the blocks of each block's median first-seen time across beacon nodes, in milliseconds from slot start. NULL when block_count is 0
+  google.protobuf.UInt32Value first_seen_p90_ms = 17;
+  // Blocks whose median first-seen time was after 3 s, the attestation deadline from Gloas on
+  uint32 after_3s_block_count = 18;
+  // Blocks whose median first-seen time was after 4 s, the attestation deadline before Gloas
+  uint32 after_4s_block_count = 19;
+}
+
+// Request for listing fct_block_first_seen_by_slot_in_epoch_daily records
+message ListFctBlockFirstSeenBySlotInEpochDailyRequest {
+  // Filter by day_start_date - Start of the UTC day (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by slot_in_epoch_group - Slot position within the epoch: 0, 1 or 2-31 (ORDER BY column 2 - optional)
+  StringFilter slot_in_epoch_group = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by proposal_status - canonical or orphaned (ORDER BY column 3 - optional)
+  StringFilter proposal_status = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by block_count - Blocks with at least one beacon node first seeing them through block_gossip (optional)
+  UInt32Filter block_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by first_seen_p50_ms - Median over the blocks of each block's median first-seen time across beacon nodes, in milliseconds from slot start. NULL when block_count is 0 (optional)
+  NullableUInt32Filter first_seen_p50_ms = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by first_seen_p90_ms - 90th percentile over the blocks of each block's median first-seen time across beacon nodes, in milliseconds from slot start. NULL when block_count is 0 (optional)
+  NullableUInt32Filter first_seen_p90_ms = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by after_3s_block_count - Blocks whose median first-seen time was after 3 s, the attestation deadline from Gloas on (optional)
+  UInt32Filter after_3s_block_count = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by after_4s_block_count - Blocks whose median first-seen time was after 4 s, the attestation deadline before Gloas (optional)
+  UInt32Filter after_4s_block_count = 9 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_block_first_seen_by_slot_in_epoch_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 10 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctBlockFirstSeenBySlotInEpochDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 11 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 12 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_block_first_seen_by_slot_in_epoch_daily records
+message ListFctBlockFirstSeenBySlotInEpochDailyResponse {
+  // The list of fct_block_first_seen_by_slot_in_epoch_daily.
+  repeated FctBlockFirstSeenBySlotInEpochDaily fct_block_first_seen_by_slot_in_epoch_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_block_first_seen_by_slot_in_epoch_daily record by primary key
+message GetFctBlockFirstSeenBySlotInEpochDailyRequest {
+  // Start of the UTC day
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_block_first_seen_by_slot_in_epoch_daily record
+message GetFctBlockFirstSeenBySlotInEpochDailyResponse {
+  FctBlockFirstSeenBySlotInEpochDaily item = 1;
+}
+
+// Query fct_block_first_seen_by_slot_in_epoch_daily data
+service FctBlockFirstSeenBySlotInEpochDailyService {
+  // List records | Daily first-seen times of proposed blocks at slot 0, slot 1 and slots 2-31 of the epoch, for canonical and orphaned blocks. A block's time is the median across beacon nodes whose first event for it was block_gossip. Percentiles cannot be combined across days, but the after-deadline counts can. A key that no longer has blocks on a day keeps a row of zeros
+  rpc List(ListFctBlockFirstSeenBySlotInEpochDailyRequest) returns (ListFctBlockFirstSeenBySlotInEpochDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_block_first_seen_by_slot_in_epoch_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctBlockFirstSeenBySlotInEpochDailyRequest) returns (GetFctBlockFirstSeenBySlotInEpochDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_block_first_seen_by_slot_in_epoch_daily/{day_start_date}"
+    };
+  }
+}

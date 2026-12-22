@@ -327,7 +327,7 @@ def main():
 
             print(f"✓ Successfully inserted {inserted_count} validator node entries")
 
-            # Delete old rows (rows with different updated_date_time)
+            # Delete rows from earlier runs (rows older than this run)
             # This allows re-processing of the same data with newer timestamps
             print(f"Cleaning up old entries...")
 
@@ -337,13 +337,13 @@ def main():
             if cluster:
                 delete_query = f"""
                 DELETE FROM `{target_db}`.`{target_table}{local_suffix}` ON CLUSTER '{cluster}'
-                WHERE updated_date_time != fromUnixTimestamp({task_start})
+                WHERE updated_date_time < fromUnixTimestamp({task_start})
                 SETTINGS lightweight_deletes_sync = 0
                 """
             else:
                 delete_query = f"""
                 DELETE FROM `{target_db}`.`{target_table}`
-                WHERE updated_date_time != fromUnixTimestamp({task_start})
+                WHERE updated_date_time < fromUnixTimestamp({task_start})
                 """
 
             try:

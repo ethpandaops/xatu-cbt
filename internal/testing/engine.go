@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -91,6 +92,9 @@ type modelOverrides struct {
 		Lag       *int              `yaml:"lag,omitempty"`
 		Schedule  string            `yaml:"schedule,omitempty"`
 		Schedules map[string]string `yaml:"schedules,omitempty"`
+		Interval  *struct {
+			Max uint64 `yaml:"max,omitempty"`
+		} `yaml:"interval,omitempty"`
 	} `yaml:"config"`
 }
 
@@ -183,6 +187,8 @@ func (e *CBTEngine) flushRedisDB(ctx context.Context, dbNum int) error {
 }
 
 // RunTransformations executes CBT transformations for specified models.
+// Models in snapshotModels already have their tables loaded, so CBT runs a
+// no-op in their place and the harness does not wait for them.
 func (e *CBTEngine) RunTransformations(
 	ctx context.Context,
 	network,
@@ -190,7 +196,8 @@ func (e *CBTEngine) RunTransformations(
 	externalDB string,
 	allModels,
 	transformationModels,
-	skipWait []string,
+	skipWait,
+	snapshotModels []string,
 ) error {
 	// Acquire a Redis DB number from the pool for isolation.
 	// This ensures each concurrent CBT container uses a separate Redis database.
@@ -228,12 +235,12 @@ func (e *CBTEngine) RunTransformations(
 	// Use local variable for config path to avoid race condition.
 	// Multiple concurrent tests share the same CBTEngine instance.
 	configPath := filepath.Join(tmpDir, "config.yml")
-	if err := e.generateConfig(network, dbName, externalDB, allModels, redisDB, configPath); err != nil {
+	if err := e.generateConfig(network, dbName, externalDB, allModels, snapshotModels, redisDB, configPath); err != nil {
 		return fmt.Errorf("generating CBT config: %w", err)
 	}
 
 	// Execute CBT via docker, but only wait for test models
-	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, skipWait, configPath); err != nil {
+	if err := e.runDockerCBT(ctx, network, dbName, externalDB, transformationModels, slices.Concat(skipWait, snapshotModels), configPath); err != nil {
 		return fmt.Errorf("running CBT docker: %w", err)
 	}
 
@@ -244,12 +251,26 @@ func (e *CBTEngine) RunTransformations(
 	return nil
 }
 
-// generateConfig generates a CBT config file for specific models.
-func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models []string, redisDB int, outputPath string) error {
+// generateConfig generates a CBT config file for specific models, and a no-op
+// model next to it for each snapshot model.
+func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models, snapshotModels []string, redisDB int, outputPath string) error {
 	// Build model paths separated by type.
-	externalPaths, transformationPaths, err := e.buildModelPaths(models)
+	externalPaths, transformationPaths, err := e.buildModelPaths(slices.DeleteFunc(slices.Clone(models), func(model string) bool {
+		return slices.Contains(snapshotModels, model)
+	}))
 	if err != nil {
 		return fmt.Errorf("building model paths: %w", err)
+	}
+
+	for _, model := range snapshotModels {
+		noop := fmt.Sprintf("table: %s\ntype: scheduled\nschedule: \"@every 1h\"\nexec: \"true\"\n", model)
+
+		err = os.WriteFile(filepath.Join(filepath.Dir(outputPath), model+".yml"), []byte(noop), 0o644) //nolint:gosec // G306: Model file with standard permissions
+		if err != nil {
+			return fmt.Errorf("writing no-op model for snapshot %s: %w", model, err)
+		}
+
+		transformationPaths = append(transformationPaths, path.Join("/config", model+".yml"))
 	}
 
 	cfg := &cbtConfig{}
@@ -296,6 +317,8 @@ func (e *CBTEngine) generateConfig(network, dbName, externalDB string, models []
 		"DATA_COLUMN_AVAILABILITY_LOOKBACK_DAYS": "3650", // 10 years for tests.
 		"EXTERNAL_DATABASE":                      externalDB,
 		"GENESIS_TIMESTAMP":                      genesisTimestampForNetwork(network),
+		"STAKALYTICS_URL":                        "file:///models/scripts/testdata/stakalytics/",
+		"STAKALYTICS_MAX_AGE_HOURS":              "0",
 	}
 
 	// Configure for fast test execution
@@ -483,7 +506,7 @@ func (e *CBTEngine) runDockerCBT(
 		"--network", e.config.DockerNetwork,
 		"-e", fmt.Sprintf("NETWORK=%s", network),
 		"-e", fmt.Sprintf("EXTERNAL_DATABASE=%s", externalDB),
-		"-v", fmt.Sprintf("%s:/config/config.yml", absConfigPath),
+		"-v", fmt.Sprintf("%s:/config", filepath.Dir(absConfigPath)),
 		"-v", fmt.Sprintf("%s:/models", absModelsDir),
 		e.config.DockerImage,
 		"--config", "/config/config.yml",
@@ -619,11 +642,11 @@ func (e *CBTEngine) pollUntilAllCompleted(
 
 // checkTransformationProgress checks admin tables and returns pending models.
 //
-// readyAt records, for each scheduled model, the start time of the first run
-// seen to complete. It must persist across polls: a scheduled model keeps
-// re-running, so its latest start time keeps moving, and a scheduled dependent
-// on the same schedule (e.g. both "@every 5s") ticks at the same instant and
-// would never start strictly after it.
+// readyAt records, for each scheduled model, when the first run seen to
+// complete finished. It must persist across polls: a scheduled model keeps
+// re-running, so its latest run keeps moving, and a scheduled dependent on the
+// same schedule (e.g. both "@every 5s") ticks at the same instant and would
+// never start strictly after it.
 func (e *CBTEngine) checkTransformationProgress(
 	ctx context.Context,
 	conn *sql.DB,
@@ -640,8 +663,15 @@ func (e *CBTEngine) checkTransformationProgress(
 		return nil, err
 	}
 
-	// scheduledTimes maps each scheduled model to its latest run start time.
+	// scheduledTimes maps each scheduled model to its latest run start time,
+	// and scheduledDoneTimes to when that run finished.
 	scheduledTimes, err := e.getModelTimes(ctx, conn, dbName, "admin_cbt_scheduled", "start_date_time")
+	if err != nil {
+		e.log.WithError(err).Debug("error checking scheduled models")
+		return nil, err
+	}
+
+	scheduledDoneTimes, err := e.getModelTimes(ctx, conn, dbName, "admin_cbt_scheduled", "updated_date_time")
 	if err != nil {
 		e.log.WithError(err).Debug("error checking scheduled models")
 		return nil, err
@@ -700,7 +730,7 @@ func (e *CBTEngine) checkTransformationProgress(
 			}
 
 			if _, seen := readyAt[model]; result && !seen {
-				readyAt[model] = runTime
+				readyAt[model] = scheduledDoneTimes[model]
 			}
 		}
 
@@ -726,14 +756,16 @@ func (e *CBTEngine) checkTransformationProgress(
 }
 
 // modelReadyTime returns when a complete dependency's data became available: a
-// scheduled model's first complete run start time, otherwise its incremental
-// write time.
+// scheduled model's first complete run end time, otherwise its incremental
+// write time. Both admin tables record those times in whole seconds.
 func (e *CBTEngine) modelReadyTime(model string, incrementalTimes, readyAt map[string]time.Time) time.Time {
 	if tm := e.modelCache.GetTransformationModel(model); tm != nil && tm.ExecutionType == executionTypeScheduled {
-		return readyAt[model]
+		return readyAt[model].Add(time.Second)
 	}
 
-	return incrementalTimes[model]
+	// admin_cbt_incremental records whole seconds, so a scheduled run starting
+	// later in the same second may still precede the write it is compared with.
+	return incrementalTimes[model].Add(time.Second)
 }
 
 // getModelTimes returns, per model, the latest value of timeColumn recorded in

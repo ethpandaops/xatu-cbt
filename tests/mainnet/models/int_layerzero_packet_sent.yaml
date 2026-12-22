@@ -1,0 +1,66 @@
+model: int_layerzero_packet_sent
+network: mainnet
+dataset: layerzero
+assertions:
+    - name: One row per PacketSent, each with the workers its library paid
+      sql: |
+        SELECT
+          COUNT(*) AS packets,
+          countIf(executor IS NOT NULL) AS with_executor,
+          sum(length(required_dvns)) AS required,
+          sum(length(optional_dvns)) AS optional,
+          countIf(length(dvn_fees) != length(required_dvns) + length(optional_dvns)) AS fee_mismatches,
+          countIf(src_eid != 30101) AS not_from_ethereum
+        FROM int_layerzero_packet_sent FINAL
+      assertions:
+        - type: equals
+          column: packets
+          value: 1114
+        - type: equals
+          column: with_executor
+          value: 1114
+        - type: equals
+          column: required
+          value: 2941
+        - type: equals
+          column: optional
+          value: 638
+        - type: equals
+          column: fee_mismatches
+          value: 0
+        - type: equals
+          column: not_from_ethereum
+          value: 0
+    - name: The packet header, options and fees decode
+      sql: |
+        SELECT
+          countIf(
+            guid = '0xa3c9bd2257ce8c136608f0d4d9cc3fb7ab5f9e47853402a15470dc9422f40685'
+            AND nonce = 6992
+            AND sender = '0xf43a70b250a86003a952af7a7986ccc243b89d81'
+            AND dst_eid = 30401
+            AND receiver = '0x000000000000000000000000a6ffe66379c34b85cd2ff4b3c8a73d3de7aba043'
+            AND message_size = 328
+            AND options = '0x000301001101000000000000000000000000000493e00100130300000000000000000000000000000007a120'
+            AND executor = '0x173272739bd7aa6e4e214714048a9fe699453059'
+            AND executor_fee = 173319095086541
+            AND required_dvns = ['0x589dedbd617e0cbcb916a9223f4d1300c294236b']
+            AND optional_dvns = ['0x380275805876ff19055ea900cdb2b46a94ecf20d', '0xa59ba433ac34d2927232918ef5b2eaafcf130ba5']
+            AND dvn_fees = [42490117377, 42490117377, 41979773469]
+          ) AS matching
+        FROM int_layerzero_packet_sent FINAL
+        WHERE transaction_hash = '0x62f8ec7a7e75281406fcbaeafd08a7c081cf605151e6416b32fb5c8e604b311b'
+      assertions:
+        - type: equals
+          column: matching
+          value: 1
+    # A DVN's own logs sit between ExecutorFeePaid (log 172) and PacketSent (log 175).
+    - name: The executor fee is found when other logs come between it and the packet
+      sql: |
+        SELECT countIf(executor_fee = 718446108642394 AND length(optional_dvns) = 5) AS matching
+        FROM int_layerzero_packet_sent FINAL
+        WHERE transaction_hash = '0xa545d3d57aa948b02eeaec66edd7465309bd910bd74caa4c02578dd20795cae4'
+      assertions:
+        - type: equals
+          column: matching
+          value: 1
