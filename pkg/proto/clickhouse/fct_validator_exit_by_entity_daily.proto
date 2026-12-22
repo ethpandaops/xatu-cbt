@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+message FctValidatorExitByEntityDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC) of the blocks that included the exits
+  string day_start_date = 12;
+  // Organisation whose staking product holds the stake, from dim_validator_attribution as of the epoch, unknown when not attributed
+  string organisation = 13;
+  // Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, unknown when not attributed
+  string operator_organisation = 14;
+  // Validators whose exit a signed voluntary exit started
+  uint32 voluntary_exit_count = 15;
+  // Their effective balance in Gwei in the epoch of the block
+  uint64 voluntary_exit_effective_balance = 16;
+  // Validators whose exit a request from their withdrawal address started
+  uint32 exit_request_count = 17;
+  // Their effective balance in Gwei in the epoch of the block
+  uint64 exit_request_effective_balance = 18;
+}
+
+// Request for listing fct_validator_exit_by_entity_daily records
+message ListFctValidatorExitByEntityDailyRequest {
+  // Filter by day_start_date - The day (UTC) of the blocks that included the exits (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by organisation - Organisation whose staking product holds the stake, from dim_validator_attribution as of the epoch, unknown when not attributed (ORDER BY column 2 - optional)
+  StringFilter organisation = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by operator_organisation - Organisation that runs the validator keys, from dim_validator_attribution as of the epoch, unknown when not attributed (ORDER BY column 3 - optional)
+  StringFilter operator_organisation = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by voluntary_exit_count - Validators whose exit a signed voluntary exit started (optional)
+  UInt32Filter voluntary_exit_count = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by voluntary_exit_effective_balance - Their effective balance in Gwei in the epoch of the block (optional)
+  UInt64Filter voluntary_exit_effective_balance = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by exit_request_count - Validators whose exit a request from their withdrawal address started (optional)
+  UInt32Filter exit_request_count = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by exit_request_effective_balance - Their effective balance in Gwei in the epoch of the block (optional)
+  UInt64Filter exit_request_effective_balance = 8 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_validator_exit_by_entity_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 9 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctValidatorExitByEntityDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 10 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 11 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_validator_exit_by_entity_daily records
+message ListFctValidatorExitByEntityDailyResponse {
+  // The list of fct_validator_exit_by_entity_daily.
+  repeated FctValidatorExitByEntityDaily fct_validator_exit_by_entity_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_validator_exit_by_entity_daily record by primary key
+message GetFctValidatorExitByEntityDailyRequest {
+  // The day (UTC) of the blocks that included the exits
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_validator_exit_by_entity_daily record
+message GetFctValidatorExitByEntityDailyResponse {
+  FctValidatorExitByEntityDaily item = 1;
+}
+
+// Query fct_validator_exit_by_entity_daily data
+service FctValidatorExitByEntityDailyService {
+  // List records | Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+  rpc List(ListFctValidatorExitByEntityDailyRequest) returns (ListFctValidatorExitByEntityDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_exit_by_entity_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctValidatorExitByEntityDailyRequest) returns (GetFctValidatorExitByEntityDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_exit_by_entity_daily/{day_start_date}"
+    };
+  }
+}
