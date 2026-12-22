@@ -621,11 +621,11 @@ CREATE TABLE execution_engine_new_payload (event_date_time DateTime64(3), block_
 """)
 
 
-def head_block(number, version, payload):
+def head_block(number, version, payload, sentry="sentry", delay=2, size=900):
     """A block as one sentry records it. `payload` holds its payload columns from the hash on."""
     at = 1200 + number * 12
-    print(f"INSERT INTO beacon_api_eth_v2_beacon_block VALUES ({number},{at},3,2352,{at + 2},'r{number}','{version}',"
-          f"900,500,'r{number - 1}','s',7,'e','d',{payload},'sentry','hoodi');")
+    print(f"INSERT INTO beacon_api_eth_v2_beacon_block VALUES ({number},{at},3,2352,{at + delay},'r{number}','{version}',"
+          f"{size},500,'r{number - 1}','s',7,'e','d',{payload},'{sentry}','hoodi');")
 
 
 def revealed(number, block_hash, parent_hash, gas, transactions, blobs):
@@ -642,13 +642,29 @@ def revealed(number, block_hash, parent_hash, gas, transactions, blobs):
 old_sentry = "NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'','',0,0,0"
 new_sentry = "NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'','',NULL,NULL,NULL"
 head_block(100, "fulu", "'h100',1000,'fee',8,262144,5,60000000,30000000,'st','h99',210,4000,3000")
+# Sentries can disagree on a block: early ones got its size wrong, and some recorded no transactions for a full block.
+for number, sentries in {
+    98: [("a", 2, 1800, "0,0,0"), ("b", 4, 900, "210,4000,3000")],
+    99: [("a", 2, 1800, "210,4000,3000"), ("b", 4, 900, "0,0,0")],
+}.items():
+    for sentry, delay, size, transactions in sentries:
+        head_block(number, "deneb", f"'h{number}',{number + 900},'fee',8,0,5,60000000,30000000,'st','h{number - 1}',{transactions}",
+                   sentry, delay, size)
+head_block(97, "deneb", "'h97',997,'fee',8,0,5,60000000,0,'st','h96',0,0,0")
 head_block(101, "gloas", old_sentry)
 revealed(101, "h101", "h100", 21000000, 150, 3)
 head_block(102, "gloas", new_sentry)
 revealed(102, "h102", "h101", 5000000, 40, 1)
-model("fct_block_head", task=9000, bounds=(2400, 2424))
+model("fct_block_head", task=9000, bounds=(2364, 2424))
 print("""
-SELECT throwIf(count() != 3
+SELECT throwIf(countIf(slot IN (98, 99) AND block_total_bytes = 900 AND execution_payload_transactions_count = 210
+        AND execution_payload_transactions_total_bytes = 4000) != 2,
+    'A block should take the latest record of it, and its transactions from the latest that counted them')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot = 97 AND execution_payload_transactions_count = 0) != 1,
+    'A block that used no gas has 0 transactions')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot >= 100) != 3
     OR countIf(slot = 100 AND execution_payload_block_hash = 'h100' AND execution_payload_block_number = 1000
         AND execution_payload_fee_recipient = 'fee' AND execution_payload_base_fee_per_gas = 8
         AND execution_payload_blob_gas_used = 262144 AND execution_payload_excess_blob_gas = 5
