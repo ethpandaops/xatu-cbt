@@ -22,7 +22,8 @@ dependencies:
 --
 -- The source of a queued consolidation is also exiting, so it counts as a source
 -- and not as an exit. Once it has exited it stays in the queue until it is
--- withdrawable, and only then does its stake reach the target.
+-- withdrawable, and only then does its stake reach the target. A slashed source
+-- moves nothing.
 --
 -- Cannon writes the queues and the validators separately, and an empty queue has no
 -- rows to show it was read. So, as in fct_validator_consolidation_by_entity_daily, the
@@ -31,9 +32,11 @@ dependencies:
 --
 -- Attribution comes from the current row of dim_validator_attribution, and
 -- validators without one are 'unknown'. A pending deposit whose pubkey has no
--- validator yet takes the attribution with the most stake at its withdrawal
--- address. Each run rewrites the snapshot's day. Groups stored for that day that
--- the rewrite no longer produces are written as zero.
+-- validator yet takes each role that every active validator at its withdrawal
+-- address shares, and 'unknown' for the others.
+--
+-- Each run rewrites the snapshot's day. Groups stored for that day that the rewrite
+-- no longer produces are written as zero.
 {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
 -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
 SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
@@ -69,6 +72,7 @@ WITH
             pubkey,
             ifNull(withdrawal_address, '') AS withdrawal_address,
             status,
+            slashed,
             ifNull(effective_balance, 0) AS effective_balance
         FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
         WHERE status = 'active_exiting'
@@ -82,6 +86,7 @@ WITH
             v.pubkey AS pubkey,
             v.withdrawal_address AS withdrawal_address,
             v.status AS status,
+            v.slashed AS slashed,
             v.effective_balance AS effective_balance,
             tuple(
                 ifNull(nullIf(a.organisation, ''), 'unknown'),
@@ -100,13 +105,19 @@ WITH
         ) AS a ON a.validator_index = v.validator_index
     ),
     address_roles AS (
-        SELECT withdrawal_address, argMax(roles, (stake, validator_count, roles)) AS roles
-        FROM (
-            SELECT withdrawal_address, roles, sum(effective_balance) AS stake, count() AS validator_count
-            FROM attributed
-            WHERE withdrawal_address != ''
-            GROUP BY withdrawal_address, roles
-        )
+        SELECT
+            withdrawal_address,
+            tuple(
+                if(uniqExact(roles.1) = 1, any(roles.1), 'unknown'),
+                if(uniqExact(roles.2) = 1, any(roles.2), 'unknown'),
+                if(uniqExact(roles.3) = 1, any(roles.3), 'unknown'),
+                if(uniqExact(roles.4) = 1, any(roles.4), 'unknown'),
+                if(uniqExact(roles.5) = 1, any(roles.5), 'unknown'),
+                if(uniqExact(roles.6) = 1, any(roles.6), 'unknown')
+            ) AS roles
+        FROM attributed
+        WHERE withdrawal_address != ''
+          AND status IN ('active_ongoing', 'active_exiting')
         GROUP BY withdrawal_address
     ),
     entries AS (
@@ -117,13 +128,13 @@ WITH
 
         UNION ALL
 
-        SELECT withdrawal_address, roles, 'consolidation_source' AS kind, effective_balance AS gwei, startsWith(status, 'active') AS is_active
+        SELECT withdrawal_address, roles, 'consolidation_source' AS kind, effective_balance AS gwei, status IN ('active_ongoing', 'active_exiting') AS is_active
         FROM attributed
         WHERE validator_index GLOBAL IN (SELECT source_index FROM consolidations)
 
         UNION ALL
 
-        SELECT t.withdrawal_address AS withdrawal_address, t.roles AS roles, 'consolidation_target' AS kind, s.effective_balance AS gwei, true AS is_active
+        SELECT t.withdrawal_address AS withdrawal_address, t.roles AS roles, 'consolidation_target' AS kind, if(s.slashed, 0, s.effective_balance) AS gwei, true AS is_active
         FROM consolidations AS c
         GLOBAL INNER JOIN attributed AS t ON t.validator_index = c.target_index
         GLOBAL INNER JOIN attributed AS s ON s.validator_index = c.source_index

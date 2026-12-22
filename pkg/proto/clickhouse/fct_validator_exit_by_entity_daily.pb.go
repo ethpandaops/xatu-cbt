@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+// Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 type FctValidatorExitByEntityDaily struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+// Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctValidatorExitByEntityDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -86,7 +86,7 @@ message GetFctValidatorExitByEntityDailyResponse {
 
 // Query fct_validator_exit_by_entity_daily data
 service FctValidatorExitByEntityDailyService {
-  // List records | Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+  // List records | Validators that started to exit each day and their stake, by organisation and operator organisation, split by how the exit was started. Consolidation sources and slashed validators are not counted. An entity a recount drops keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctValidatorExitByEntityDailyRequest) returns (ListFctValidatorExitByEntityDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_validator_exit_by_entity_daily"

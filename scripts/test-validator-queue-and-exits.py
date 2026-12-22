@@ -62,7 +62,7 @@ for name in (QUEUE, EXITS):
     target(name)
 print("""
 CREATE TABLE dim_validator (epoch UInt32, epoch_start_date_time DateTime, validator_index UInt32, pubkey String,
-    withdrawal_address Nullable(String), status LowCardinality(String), effective_balance Nullable(UInt64))
+    withdrawal_address Nullable(String), status LowCardinality(String), slashed Bool, effective_balance Nullable(UInt64))
     ENGINE = ReplacingMergeTree(epoch) ORDER BY validator_index;
 CREATE TABLE dim_validator_attribution (updated_date_time DateTime DEFAULT 1, validator_index UInt32, from_epoch UInt32,
     to_epoch Nullable(UInt32), organisation LowCardinality(String), allocator LowCardinality(String),
@@ -95,11 +95,12 @@ validators = {
     10: (1, "active_slashed", 32, "a"),
     11: (1, "active_ongoing", 32, "a"),
     12: (1, "exited_unslashed", 32, "a"),
+    13: (4, "active_slashed", 32, "e"),
 }
 insert(
     "dim_validator",
-    "epoch, epoch_start_date_time, validator_index, pubkey, withdrawal_address, status, effective_balance",
-    [(EPOCH, NOON, i, f"0xkey{i}", a and address(a), s, e * ETH) for i, (a, s, e, _) in validators.items()],
+    "epoch, epoch_start_date_time, validator_index, pubkey, withdrawal_address, status, slashed, effective_balance",
+    [(EPOCH, NOON, i, f"0xkey{i}", a and address(a), s, s.endswith("_slashed"), e * ETH) for i, (a, s, e, _) in validators.items()],
 )
 insert(
     "dim_validator_attribution",
@@ -110,7 +111,7 @@ insert(
 insert(
     "canonical_beacon_state_pending_consolidation",
     "meta_network_name, epoch_start_date_time, position_in_queue, source_index, target_index",
-    [("mainnet", NOON, 0, 4, 5), ("mainnet", NOON, 1, 3, 5), ("mainnet", NOON - 384, 0, 11, 5), ("hoodi", NOON, 9, 11, 5)],
+    [("mainnet", NOON, 0, 4, 5), ("mainnet", NOON, 1, 3, 5), ("mainnet", NOON, 2, 13, 5), ("mainnet", NOON - 384, 0, 11, 5), ("hoodi", NOON, 9, 11, 5)],
 )
 insert(
     "canonical_beacon_state_pending_deposit",
@@ -134,23 +135,25 @@ expect(rows % ("(exit_count, exit_effective_balance, exit_large_effective_balanc
 expect(rows % ("(consolidation_source_count, active_consolidation_source_count, consolidation_source_effective_balance, active_consolidation_source_effective_balance)", address(1), "a"),
        f"(2, 1, {65 * ETH}, {33 * ETH})", "A source must stay counted after it exits, and only this network and epoch")
 expect(rows % ("(consolidation_target_count, consolidation_target_effective_balance, deposit_amount)", address(2), "b"),
-       f"(2, {65 * ETH}, {7 * ETH})", "A target gets its sources stake, and a top-up goes to its own validator")
-expect(rows % ("deposit_amount", address(3), "d"), 32 * ETH,
-       "A new validator must take the attribution with most stake at its address")
+       f"(3, {65 * ETH}, {7 * ETH})", "A target gets its unslashed sources stake, and a top-up goes to its own validator")
+expect(rows % ("(consolidation_source_count, active_consolidation_source_count)", address(4), "e"), "(1, 0)",
+       "A slashed source must not count as active")
+expect(f"SELECT (organisation, operator_organisation, deposit_amount) FROM {QUEUE} FINAL WHERE withdrawal_address = '{address(3)}'",
+       f"('unknown', 'x', {32 * ETH})", "A new validator must only take the roles its whole address shares")
 expect(rows % ("deposit_amount", address(8), "unknown"), 100 * ETH, "A deposit from a new address must be unknown")
 expect(rows % ("(exit_count, deposit_amount)", "", "unknown"), f"(1, {32 * ETH})", "0x00 stake must have no address")
 expect(f"SELECT (sum(exit_count + active_consolidation_source_count), count()) FROM {QUEUE} FINAL",
-       "(4, 5)", "The rows must add up to the exiting validators")
+       "(4, 6)", "The rows must add up to the exiting validators")
 
 insert(
     "dim_validator",
-    "epoch, epoch_start_date_time, validator_index, pubkey, withdrawal_address, status, effective_balance",
-    [(EPOCH + 1, NOON + 384, i, f"0xkey{i}", a and address(a), "active_ongoing", e * ETH) for i, (a, _, e, _) in validators.items()],
+    "epoch, epoch_start_date_time, validator_index, pubkey, withdrawal_address, status, slashed, effective_balance",
+    [(EPOCH + 1, NOON + 384, i, f"0xkey{i}", a and address(a), "active_ongoing", False, e * ETH) for i, (a, _, e, _) in validators.items()],
 )
 print(newer_epoch % (NOON + 768))
 render(QUEUE, 3000)
 expect(f"SELECT (count(), sum(exit_count), sum(consolidation_target_count), sum(deposit_amount), min(epoch)) FROM {QUEUE} FINAL",
-       f"(5, 0, 0, 0, {EPOCH + 1})", "Groups that left the queues must keep rows of zeros")
+       f"(6, 0, 0, 0, {EPOCH + 1})", "Groups that left the queues must keep rows of zeros")
 
 at = lambda i, kind, second=0, epoch=EPOCH: (second // 12, DAY + second, epoch, DAY + second // 384 * 384, i, kind)
 insert(

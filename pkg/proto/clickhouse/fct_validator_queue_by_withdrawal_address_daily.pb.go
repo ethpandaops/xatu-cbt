@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Stake waiting in the validator queues by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian): validators waiting to exit, queued consolidations by source and by target, and pending deposits. A pending deposit for a pubkey with no validator yet takes the attribution that holds most stake at its withdrawal address. Rebuilt hourly from the current validator state, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that leaves the queues later in the day keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+// Stake waiting in the validator queues by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian): validators waiting to exit, queued consolidations by source and by target, and pending deposits. A pending deposit for a pubkey with no validator yet takes each role that every active validator at its withdrawal address shares. Rebuilt hourly from the current validator state, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that leaves the queues later in the day keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 type FctValidatorQueueByWithdrawalAddressDaily struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -60,13 +60,13 @@ type FctValidatorQueueByWithdrawalAddressDaily struct {
 	ConsolidationSourceCount uint32 `protobuf:"varint,25,opt,name=consolidation_source_count,json=consolidationSourceCount,proto3" json:"consolidation_source_count,omitempty"`
 	// Effective balance of those sources in Gwei
 	ConsolidationSourceEffectiveBalance uint64 `protobuf:"varint,26,opt,name=consolidation_source_effective_balance,json=consolidationSourceEffectiveBalance,proto3" json:"consolidation_source_effective_balance,omitempty"`
-	// Those sources that are still active. The others have exited and wait to be withdrawable
+	// Those sources that are still active and unslashed. The others have exited and wait to be withdrawable
 	ActiveConsolidationSourceCount uint32 `protobuf:"varint,27,opt,name=active_consolidation_source_count,json=activeConsolidationSourceCount,proto3" json:"active_consolidation_source_count,omitempty"`
-	// Effective balance of the sources that are still active in Gwei
+	// Effective balance of the sources that are still active and unslashed in Gwei
 	ActiveConsolidationSourceEffectiveBalance uint64 `protobuf:"varint,28,opt,name=active_consolidation_source_effective_balance,json=activeConsolidationSourceEffectiveBalance,proto3" json:"active_consolidation_source_effective_balance,omitempty"`
 	// Queued consolidations whose target has this attribution at the address
 	ConsolidationTargetCount uint32 `protobuf:"varint,29,opt,name=consolidation_target_count,json=consolidationTargetCount,proto3" json:"consolidation_target_count,omitempty"`
-	// Effective balance of their sources in Gwei, the stake those targets are due to receive
+	// Effective balance of their unslashed sources in Gwei, the stake those targets are due to receive
 	ConsolidationTargetEffectiveBalance uint64 `protobuf:"varint,30,opt,name=consolidation_target_effective_balance,json=consolidationTargetEffectiveBalance,proto3" json:"consolidation_target_effective_balance,omitempty"`
 	// Pending deposits, for new validators and top-ups
 	DepositCount uint32 `protobuf:"varint,31,opt,name=deposit_count,json=depositCount,proto3" json:"deposit_count,omitempty"`
@@ -298,13 +298,13 @@ type ListFctValidatorQueueByWithdrawalAddressDailyRequest struct {
 	ConsolidationSourceCount *UInt32Filter `protobuf:"bytes,15,opt,name=consolidation_source_count,json=consolidationSourceCount,proto3" json:"consolidation_source_count,omitempty"`
 	// Filter by consolidation_source_effective_balance - Effective balance of those sources in Gwei (optional)
 	ConsolidationSourceEffectiveBalance *UInt64Filter `protobuf:"bytes,16,opt,name=consolidation_source_effective_balance,json=consolidationSourceEffectiveBalance,proto3" json:"consolidation_source_effective_balance,omitempty"`
-	// Filter by active_consolidation_source_count - Those sources that are still active. The others have exited and wait to be withdrawable (optional)
+	// Filter by active_consolidation_source_count - Those sources that are still active and unslashed. The others have exited and wait to be withdrawable (optional)
 	ActiveConsolidationSourceCount *UInt32Filter `protobuf:"bytes,17,opt,name=active_consolidation_source_count,json=activeConsolidationSourceCount,proto3" json:"active_consolidation_source_count,omitempty"`
-	// Filter by active_consolidation_source_effective_balance - Effective balance of the sources that are still active in Gwei (optional)
+	// Filter by active_consolidation_source_effective_balance - Effective balance of the sources that are still active and unslashed in Gwei (optional)
 	ActiveConsolidationSourceEffectiveBalance *UInt64Filter `protobuf:"bytes,18,opt,name=active_consolidation_source_effective_balance,json=activeConsolidationSourceEffectiveBalance,proto3" json:"active_consolidation_source_effective_balance,omitempty"`
 	// Filter by consolidation_target_count - Queued consolidations whose target has this attribution at the address (optional)
 	ConsolidationTargetCount *UInt32Filter `protobuf:"bytes,19,opt,name=consolidation_target_count,json=consolidationTargetCount,proto3" json:"consolidation_target_count,omitempty"`
-	// Filter by consolidation_target_effective_balance - Effective balance of their sources in Gwei, the stake those targets are due to receive (optional)
+	// Filter by consolidation_target_effective_balance - Effective balance of their unslashed sources in Gwei, the stake those targets are due to receive (optional)
 	ConsolidationTargetEffectiveBalance *UInt64Filter `protobuf:"bytes,20,opt,name=consolidation_target_effective_balance,json=consolidationTargetEffectiveBalance,proto3" json:"consolidation_target_effective_balance,omitempty"`
 	// Filter by deposit_count - Pending deposits, for new validators and top-ups (optional)
 	DepositCount *UInt32Filter `protobuf:"bytes,21,opt,name=deposit_count,json=depositCount,proto3" json:"deposit_count,omitempty"`

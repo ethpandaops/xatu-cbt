@@ -30,7 +30,8 @@ dependencies:
 -- signed exit counts, which the block processes first. The effective balance is
 -- the one in the epoch of the block.
 --
--- History starts at Electra on mainnet, as in fct_validator_top_n_by_attribution_daily.
+-- History starts at Electra on mainnet, when a withdrawal address could first start an
+-- exit.
 --
 -- The model stays an hour behind fct_validator_event (fill.buffer), since an
 -- operation whose outcome is read from the next epoch's state can be written there

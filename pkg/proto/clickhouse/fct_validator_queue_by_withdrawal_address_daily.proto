@@ -9,7 +9,7 @@ import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Stake waiting in the validator queues by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian): validators waiting to exit, queued consolidations by source and by target, and pending deposits. A pending deposit for a pubkey with no validator yet takes the attribution that holds most stake at its withdrawal address. Rebuilt hourly from the current validator state, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that leaves the queues later in the day keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+// Stake waiting in the validator queues by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian): validators waiting to exit, queued consolidations by source and by target, and pending deposits. A pending deposit for a pubkey with no validator yet takes each role that every active validator at its withdrawal address shares. Rebuilt hourly from the current validator state, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that leaves the queues later in the day keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
 message FctValidatorQueueByWithdrawalAddressDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -43,13 +43,13 @@ message FctValidatorQueueByWithdrawalAddressDaily {
   uint32 consolidation_source_count = 25;
   // Effective balance of those sources in Gwei
   uint64 consolidation_source_effective_balance = 26;
-  // Those sources that are still active. The others have exited and wait to be withdrawable
+  // Those sources that are still active and unslashed. The others have exited and wait to be withdrawable
   uint32 active_consolidation_source_count = 27;
-  // Effective balance of the sources that are still active in Gwei
+  // Effective balance of the sources that are still active and unslashed in Gwei
   uint64 active_consolidation_source_effective_balance = 28;
   // Queued consolidations whose target has this attribution at the address
   uint32 consolidation_target_count = 29;
-  // Effective balance of their sources in Gwei, the stake those targets are due to receive
+  // Effective balance of their unslashed sources in Gwei, the stake those targets are due to receive
   uint64 consolidation_target_effective_balance = 30;
   // Pending deposits, for new validators and top-ups
   uint32 deposit_count = 31;
@@ -99,13 +99,13 @@ message ListFctValidatorQueueByWithdrawalAddressDailyRequest {
   UInt32Filter consolidation_source_count = 15 [(google.api.field_behavior) = OPTIONAL];
   // Filter by consolidation_source_effective_balance - Effective balance of those sources in Gwei (optional)
   UInt64Filter consolidation_source_effective_balance = 16 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by active_consolidation_source_count - Those sources that are still active. The others have exited and wait to be withdrawable (optional)
+  // Filter by active_consolidation_source_count - Those sources that are still active and unslashed. The others have exited and wait to be withdrawable (optional)
   UInt32Filter active_consolidation_source_count = 17 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by active_consolidation_source_effective_balance - Effective balance of the sources that are still active in Gwei (optional)
+  // Filter by active_consolidation_source_effective_balance - Effective balance of the sources that are still active and unslashed in Gwei (optional)
   UInt64Filter active_consolidation_source_effective_balance = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by consolidation_target_count - Queued consolidations whose target has this attribution at the address (optional)
   UInt32Filter consolidation_target_count = 19 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by consolidation_target_effective_balance - Effective balance of their sources in Gwei, the stake those targets are due to receive (optional)
+  // Filter by consolidation_target_effective_balance - Effective balance of their unslashed sources in Gwei, the stake those targets are due to receive (optional)
   UInt64Filter consolidation_target_effective_balance = 20 [(google.api.field_behavior) = OPTIONAL];
   // Filter by deposit_count - Pending deposits, for new validators and top-ups (optional)
   UInt32Filter deposit_count = 21 [(google.api.field_behavior) = OPTIONAL];
@@ -147,7 +147,7 @@ message GetFctValidatorQueueByWithdrawalAddressDailyResponse {
 
 // Query fct_validator_queue_by_withdrawal_address_daily data
 service FctValidatorQueueByWithdrawalAddressDailyService {
-  // List records | Stake waiting in the validator queues by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian): validators waiting to exit, queued consolidations by source and by target, and pending deposits. A pending deposit for a pubkey with no validator yet takes the attribution that holds most stake at its withdrawal address. Rebuilt hourly from the current validator state, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that leaves the queues later in the day keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0), changed and combined with other sources
+  // List records | Stake waiting in the validator queues by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian): validators waiting to exit, queued consolidations by source and by target, and pending deposits. A pending deposit for a pubkey with no validator yet takes each role that every active validator at its withdrawal address shares. Rebuilt hourly from the current validator state, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that leaves the queues later in the day keeps a row of zeros. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
   rpc List(ListFctValidatorQueueByWithdrawalAddressDailyRequest) returns (ListFctValidatorQueueByWithdrawalAddressDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_validator_queue_by_withdrawal_address_daily"
