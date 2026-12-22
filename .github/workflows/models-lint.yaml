@@ -32,6 +32,7 @@ on:
       - 'scripts/test-data-column-availability-blob.py'
       - 'migrations/026_fct_data_column_availability_by_slot_blob.up.sql'
       - 'scripts/test-call-frame-opcode-gas.py'
+      - 'scripts/test-opcode-ops.py'
       - 'scripts/test-attribution-loads.py'
       - 'scripts/test-stakalytics-loads.py'
       - 'migrations/*_validator_attribution.up.sql'
@@ -195,6 +196,19 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/opcode-gas.sql"
+
+  opcode_ops:
+    name: opcode rate fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Blocks traced without opcodes count as zero and untraced ones are left out
+        run: |
+          python3 scripts/test-opcode-ops.py > "$RUNNER_TEMP/opcode-ops.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/opcode-ops.sql"
 
   data_column_availability_blob:
     name: data column availability blob fixtures
