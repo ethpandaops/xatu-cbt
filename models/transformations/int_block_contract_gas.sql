@@ -38,7 +38,11 @@ FROM (
         call_frame_id,
         assumeNotNull(target_address) AS target,
         if(call_type = '' AND call_frame_id = 0, 'CALL', call_type) AS frame_call_type,
-        gas
+        -- From Glamsterdam a transaction can pay for more than its intrinsic gas without calling a contract: the account
+        -- a transfer creates, or an authorization. 0x01 to 0x1ff covers every precompile (0x100 is P256VERIFY).
+        if(call_frame_id = 0 AND opcode_count = 0 AND state_gas IS NOT NULL
+            AND NOT lower(target) BETWEEN '0x0000000000000000000000000000000000000001'
+                AND '0x00000000000000000000000000000000000001ff', 0, gas) AS gas
     FROM {{ index .dep "{{transformation}}" "int_transaction_call_frame" "helpers" "from" }} FINAL
     WHERE block_number BETWEEN {{ .bounds.start }} AND {{ .bounds.end }}
         AND target_address IS NOT NULL

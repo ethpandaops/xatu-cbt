@@ -15,6 +15,7 @@ OPCODE = "int_transaction_call_frame_opcode_gas"
 OPCODE_RESOURCE = "int_transaction_call_frame_opcode_resource_gas"
 RESOURCE = "int_transaction_resource_gas"
 ACCESS_LIST = "fct_transaction_access_list_daily"
+CONTRACT = "int_block_transaction_contract_gas"
 RESOURCES = ("compute", "memory", "address_access", "state_growth", "history", "bloom_topics", "block_size")
 BEFORE, AFTER = 100, 200
 SENDER, ACCOUNT, PRECOMPILE = "0x5b11", "0x10a2", f"0x{1:040x}"
@@ -75,6 +76,7 @@ target(OPCODE)
 target(OPCODE_RESOURCE)
 target(RESOURCE)
 target(ACCESS_LIST)
+target(CONTRACT)
 source(AGG, "block_number, transaction_hash, call_frame_id, operation",
        "block_number UInt64, transaction_hash FixedString(66), transaction_index UInt32 DEFAULT 0, "
        "call_frame_id UInt32, parent_call_frame_id Nullable(UInt32), depth UInt32 DEFAULT 0, "
@@ -120,8 +122,8 @@ def transaction(block, name, used, intrinsic, floor, resources, to=ACCOUNT, valu
     insert("canonical_execution_traces", "block_number, transaction_hash, internal_index, action_input, action_type, "
            "result_address, result_code",
            [values(block, name, 1, "0x", "call" if to else "create", to or ACCOUNT, "0x" + "00" * code_size)])
-    insert(AGG, "block_number, transaction_hash, call_frame_id, operation, opcode_count, gas, intrinsic_gas, state_gas",
-           [values(block, name, 0, "", len(opcodes), gas, intrinsic, state)])
+    insert(AGG, "block_number, transaction_hash, call_frame_id, target_address, operation, opcode_count, gas, "
+           "intrinsic_gas, state_gas", [values(block, name, 0, to, "", len(opcodes), gas, intrinsic, state)])
     for opcode, opcode_gas, opcode_state, cold, words in opcodes:
         insert(AGG, "block_number, transaction_hash, call_frame_id, operation, opcode_count, gas, state_gas, "
                "cold_access_count, memory_words_sum_after, memory_words_sq_sum_after",
@@ -233,10 +235,14 @@ run(OPCODE)
 run(OPCODE_RESOURCE)
 run(RESOURCE)
 run(ACCESS_LIST)
+run(CONTRACT)
 for item in CHECKS:
     check(*item)
 
 # One day holds both sides of the fork: 1 address and 5 keys before it, 2 addresses and 6 keys after.
 check(f"SELECT (address_count, storage_key_count, eip2930_gas) FROM {ACCESS_LIST}",
       f"(3, 11, {2400 + 5 * 1900 + 2 * 2900 + 6 * 2000})", "The access list must cost what its fork charges")
+check(f"SELECT arraySort(groupArray((toStringCutToZero(transaction_hash), gas))) FROM {CONTRACT} WHERE block_number = {AFTER}",
+      "[('creation', 249432), ('precompile', 3000), ('selfdestruct to a new account', 200603)]",
+      "Only contracts and precompiles use contract gas")
 print("SELECT 'glamsterdam gas fixtures passed';")
