@@ -75,35 +75,36 @@ payloads AS (
 )
 SELECT
     fromUnixTimestamp({{ .task.start }}) as updated_date_time,
-    argMax(slot, updated_date_time) AS slot,
+    argMax(slot, bb.updated_date_time) AS slot,
     slot_start_date_time,
-    argMax(epoch, updated_date_time) AS epoch,
-    argMax(epoch_start_date_time, updated_date_time) AS epoch_start_date_time,
+    argMax(epoch, bb.updated_date_time) AS epoch,
+    argMax(epoch_start_date_time, bb.updated_date_time) AS epoch_start_date_time,
     bb.block_root AS block_root,
-    argMax(block_version, updated_date_time) AS block_version,
-    argMax(block_total_bytes, updated_date_time) AS block_total_bytes,
-    argMax(block_total_bytes_compressed, updated_date_time) AS block_total_bytes_compressed,
-    argMax(parent_root, updated_date_time) AS parent_root,
-    argMax(state_root, updated_date_time) AS state_root,
-    argMax(proposer_index, updated_date_time) AS proposer_index,
-    argMax(eth1_data_block_hash, updated_date_time) AS eth1_data_block_hash,
-    argMax(eth1_data_deposit_root, updated_date_time) AS eth1_data_deposit_root,
+    argMax(block_version, bb.updated_date_time) AS block_version,
+    argMax(block_total_bytes, bb.updated_date_time) AS block_total_bytes,
+    argMax(block_total_bytes_compressed, bb.updated_date_time) AS block_total_bytes_compressed,
+    argMax(parent_root, bb.updated_date_time) AS parent_root,
+    argMax(state_root, bb.updated_date_time) AS state_root,
+    argMax(proposer_index, bb.updated_date_time) AS proposer_index,
+    argMax(eth1_data_block_hash, bb.updated_date_time) AS eth1_data_block_hash,
+    argMax(eth1_data_deposit_root, bb.updated_date_time) AS eth1_data_deposit_root,
     -- The hash of the payload revealed for a Gloas block, whether or not the chain kept it: engine_newPayload timings
     -- find their block by it
-    coalesce(nullif(argMax(bb.execution_payload_block_hash, updated_date_time), ''), any(pe.payload_block_hash), '') AS execution_payload_block_hash,
-    coalesce(argMax(execution_payload_block_number, updated_date_time), any(p.block_number)) AS execution_payload_block_number,
-    argMax(execution_payload_fee_recipient, updated_date_time) AS execution_payload_fee_recipient,
-    argMax(execution_payload_base_fee_per_gas, updated_date_time) AS execution_payload_base_fee_per_gas,
-    coalesce(argMax(execution_payload_blob_gas_used, updated_date_time), any(p.blob_gas_used)) AS execution_payload_blob_gas_used,
-    argMax(execution_payload_excess_blob_gas, updated_date_time) AS execution_payload_excess_blob_gas,
-    coalesce(argMax(execution_payload_gas_limit, updated_date_time), any(p.gas_limit)) AS execution_payload_gas_limit,
-    coalesce(argMax(execution_payload_gas_used, updated_date_time), any(p.gas_used)) AS execution_payload_gas_used,
-    argMax(execution_payload_state_root, updated_date_time) AS execution_payload_state_root,
-    coalesce(nullif(argMax(execution_payload_parent_hash, updated_date_time), ''), any(p.parent_hash), '') AS execution_payload_parent_hash,
-    -- Sentries before xatu v2.2 recorded 0 transactions and 0 bytes for a block without its payload
-    coalesce(argMaxIf(execution_payload_transactions_count, updated_date_time, bb.execution_payload_block_hash != ''), any(p.transactions_count)) AS execution_payload_transactions_count,
-    argMaxIf(execution_payload_transactions_total_bytes, updated_date_time, bb.execution_payload_block_hash != '') AS execution_payload_transactions_total_bytes,
-    argMaxIf(execution_payload_transactions_total_bytes_compressed, updated_date_time, bb.execution_payload_block_hash != '') AS execution_payload_transactions_total_bytes_compressed
+    coalesce(nullif(argMax(bb.execution_payload_block_hash, bb.updated_date_time), ''), any(pe.payload_block_hash), '') AS execution_payload_block_hash,
+    coalesce(argMax(execution_payload_block_number, bb.updated_date_time), any(p.block_number)) AS execution_payload_block_number,
+    argMax(execution_payload_fee_recipient, bb.updated_date_time) AS execution_payload_fee_recipient,
+    argMax(execution_payload_base_fee_per_gas, bb.updated_date_time) AS execution_payload_base_fee_per_gas,
+    coalesce(argMax(execution_payload_blob_gas_used, bb.updated_date_time), any(p.blob_gas_used)) AS execution_payload_blob_gas_used,
+    argMax(execution_payload_excess_blob_gas, bb.updated_date_time) AS execution_payload_excess_blob_gas,
+    coalesce(argMax(execution_payload_gas_limit, bb.updated_date_time), any(p.gas_limit)) AS execution_payload_gas_limit,
+    coalesce(argMax(execution_payload_gas_used, bb.updated_date_time), any(p.gas_used)) AS execution_payload_gas_used,
+    argMax(execution_payload_state_root, bb.updated_date_time) AS execution_payload_state_root,
+    coalesce(nullif(argMax(execution_payload_parent_hash, bb.updated_date_time), ''), any(p.parent_hash), '') AS execution_payload_parent_hash,
+    -- Some sentry versions recorded 0 transactions and 0 bytes for blocks that have them, so only a row with transactions,
+    -- or of a block that used no gas, has counted them
+    coalesce(argMaxIf(execution_payload_transactions_count, bb.updated_date_time, bb.execution_payload_transactions_count > 0 OR bb.execution_payload_gas_used = 0), any(p.transactions_count)) AS execution_payload_transactions_count,
+    argMaxIf(execution_payload_transactions_total_bytes, bb.updated_date_time, bb.execution_payload_transactions_count > 0 OR bb.execution_payload_gas_used = 0) AS execution_payload_transactions_total_bytes,
+    argMaxIf(execution_payload_transactions_total_bytes_compressed, bb.updated_date_time, bb.execution_payload_transactions_count > 0 OR bb.execution_payload_gas_used = 0) AS execution_payload_transactions_total_bytes_compressed
 FROM {{ index .dep "{{external}}" "beacon_api_eth_v2_beacon_block" "helpers" "from" }} AS bb FINAL
 GLOBAL LEFT JOIN payload_events pe ON bb.block_root = pe.block_root
 GLOBAL LEFT JOIN payloads p ON toString(pe.payload_block_hash) = p.block_hash
