@@ -12,20 +12,22 @@ OPCODES, EMPTY, ZERO, MISSING, PARTIAL, STALE = "opcodes", "empty", "zero", "mis
 
 # (seconds since the previous block, what is known about the block, opcodes)
 BLOCKS = [
-    (0, OPCODES, 1200),
+    (0, ZERO, 0),  # the day before has no opcode data
+    (12, ZERO, 0),
+    (86388, MISSING, 0),  # gas used, no trace
     (12, OPCODES, 1200),
     (12, ZERO, 0),  # two traced plain transfers
     (24, OPCODES, 2400),  # after a missed slot
-    (12, MISSING, 0),  # gas used, no trace
+    (12, MISSING, 0),
     (12, OPCODES, 1200),
     (12, PARTIAL, 0),  # one of its two transactions has no trace
     (12, STALE, 0),  # the trace has opcodes that int_block_opcode_gas is missing
     (12, EMPTY, 0),
     (12, OPCODES, 1200),
-    (12, ZERO, 0),  # after the last block with opcodes
-    (86400, ZERO, 0),  # a period without any opcode data
+    (12, ZERO, 0),  # after the last block with opcodes, and after the end of the run
 ]
 FIRST = 100
+BOUNDS_END = FIRST + len(BLOCKS) - 2
 COUNTED = {OPCODES, EMPTY, ZERO}
 
 
@@ -36,7 +38,7 @@ def render(name):
         "`{{ .self.database }}`.`{{ .self.table }}`": name,
         "{{ .task.start }}": "1000",
         "{{ .bounds.start }}": str(FIRST),
-        "{{ .bounds.end }}": str(FIRST + len(BLOCKS) - 1),
+        "{{ .bounds.end }}": str(BOUNDS_END),
         "{{ .env.NETWORK }}": "hoodi",
     }.items():
         sql = sql.replace(template, value)
@@ -65,7 +67,7 @@ print("CREATE TABLE canonical_execution_transaction_structlog_agg (updated_date_
       "transaction_hash String, operation String, opcode_count UInt64, meta_network_name String) "
       "ENGINE=MergeTree ORDER BY block_number;")
 
-time, dates, opcodes, headers, transactions, traces = START, [], [], [], [], []
+time, dates, opcodes, headers, transactions, traces = START - 86400, [], [], [], [], []
 for number, (gap, kind, count) in enumerate(BLOCKS, FIRST):
     time += gap
     dates.append(f"({number}, fromUnixTimestamp({time}))")
@@ -86,8 +88,8 @@ insert("canonical_execution_transaction", "block_number, transaction_hash, meta_
 insert("canonical_execution_transaction_structlog_agg",
        "updated_date_time, block_number, transaction_hash, operation, opcode_count, meta_network_name", traces)
 
-# The first block has no gap before it, and the last one is alone in its period.
-expected = [(gap, count) for gap, kind, count in BLOCKS[1:-1] if kind in COUNTED]
+# A run rewrites every period it touches in full, so the block after its end counts too.
+expected = [(gap, count) for gap, kind, count in BLOCKS[2:] if kind in COUNTED]
 seconds, total = sum(gap for gap, _ in expected), sum(count for _, count in expected)
 running = [sum(c for _, c in expected[: i + 1]) / sum(g for g, _ in expected[: i + 1]) for i in range(len(expected))]
 moving_average = sum(running) / len(running)

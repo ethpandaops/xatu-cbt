@@ -104,8 +104,7 @@ WITH
         SELECT b.block_number
         FROM blocks_in_days b
         GLOBAL INNER JOIN day_coverage c ON toDate(b.block_date_time) = c.day
-        WHERE b.block_number <= {{ .bounds.end }}
-          AND b.block_number GLOBAL NOT IN (SELECT block_number FROM opcode_per_block)
+        WHERE b.block_number GLOBAL NOT IN (SELECT block_number FROM opcode_per_block)
           AND b.block_number GLOBAL IN (
                 SELECT block_number
                 FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }} FINAL
@@ -114,8 +113,8 @@ WITH
                   AND gas_used > 0
           )
     ),
-    -- Of those, the blocks known to have run no opcodes, such as a block of plain transfers. The tracer writes a
-    -- summary row for every transaction it traced, so each transaction needs one and none may count an opcode.
+    -- Of those, the blocks known to have run no opcodes, such as a block of plain transfers. Every traced
+    -- transaction has at least one row, so each transaction needs a row and no row may count an opcode.
     traced_zero_opcode_blocks AS (
         SELECT traced.block_number AS block_number
         FROM (
