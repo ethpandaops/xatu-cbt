@@ -48,11 +48,11 @@ def source(name, columns):
 
 def target(name):
     # Exercise the migration's column order, types and replacement key without a cluster.
-    marker = f"CREATE TABLE {name}_local ON CLUSTER"
-    migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker in text)
-    ddl = re.split(rf"CREATE TABLE {name}_local ON CLUSTER '\{{cluster\}}'\s*\(", migration)[1]
-    columns = re.split(r"\)\s*ENGINE", ddl)[0]
-    key = re.search(r"ORDER BY (\([^()]*\)|.+)", ddl)[1]
+    marker = re.compile(rf"CREATE TABLE {name}_local ON CLUSTER '\{{cluster\}}'\s*\(", re.I)
+    migration = next(text for text in (p.read_text() for p in Path("migrations").glob("*.up.sql")) if marker.search(text))
+    ddl = marker.split(migration)[1]
+    columns, engine = re.split(r"\)\s*ENGINE", ddl, maxsplit=1)
+    key = re.search(r"ORDER BY\s+(\([^()]*\)|.+)", engine)[1]
     print(f"CREATE TABLE {name} ({columns}) ENGINE=ReplacingMergeTree(updated_date_time) ORDER BY {key};")
 
 
@@ -80,6 +80,8 @@ expected = {
     # Every trace must reach an hour, so a missing trace never reads as zero events.
     "fct_gossipsub_message_by_node_by_topic_hourly": {
         "libp2p_deliver_message", "libp2p_duplicate_message", "libp2p_reject_message"},
+    # Pre-Gloas networks have no payload events, so those only extend the range.
+    "fct_block_head": {"beacon_api_eth_v2_beacon_block"},
     # Every scheduled proposal and every canonical block, before and after Gloas.
     "fct_slot_payload_outcome": {"fct_block_proposer", "int_block_canonical"},
     # The outcome table bounds the rollups, so they never backfill past its start.
@@ -586,4 +588,110 @@ SELECT throwIf(count() != 4 OR countIf(block_root = '0xdef') != 1 OR countIf(blo
     OR countIf(payload_seen_ms = 300 AND isNull(block_seen_ms) AND isNull(payload_minus_block_ms)) != 1,
     'Unexpected root, source or arrival timing')
 FROM fct_block_arrival_by_node FINAL;
+""")
+
+# fct_block_head across the fork: slot 100 is the last Fulu block, and Gloas blocks only name their payload once it is
+# revealed. Slot 102's payload was run, but slot 103 built on its parent. Slot 104's was withheld, 107's was never run.
+target("fct_block_head")
+migration = next(Path("migrations").glob("*_block_head_nullable_block_number.up.sql")).read_text()
+print(re.search(r"ALTER TABLE fct_block_head_local .*?;", migration, re.S)[0].replace("_local ON CLUSTER '{cluster}'", ""))
+payload_columns = """
+    execution_payload_block_hash Nullable(String), execution_payload_block_number Nullable(UInt32),
+    execution_payload_fee_recipient Nullable(String), execution_payload_base_fee_per_gas Nullable(UInt128),
+    execution_payload_blob_gas_used Nullable(UInt64), execution_payload_excess_blob_gas Nullable(UInt64),
+    execution_payload_gas_limit Nullable(UInt64), execution_payload_gas_used Nullable(UInt64),
+    execution_payload_state_root String, execution_payload_parent_hash String,
+    execution_payload_transactions_count Nullable(UInt32), execution_payload_transactions_total_bytes Nullable(UInt32),
+    execution_payload_transactions_total_bytes_compressed Nullable(UInt32)"""
+print(f"""
+DROP TABLE IF EXISTS beacon_api_eth_v2_beacon_block;
+DROP TABLE IF EXISTS beacon_api_eth_v1_events_execution_payload;
+DROP TABLE IF EXISTS execution_engine_new_payload;
+CREATE TABLE beacon_api_eth_v2_beacon_block ({slot}, updated_date_time DateTime, block_root String,
+    block_version String, block_total_bytes Nullable(UInt32), block_total_bytes_compressed Nullable(UInt32),
+    parent_root String, state_root String, proposer_index UInt32, eth1_data_block_hash String,
+    eth1_data_deposit_root String, {payload_columns}, meta_client_name String, meta_network_name String)
+ENGINE=ReplacingMergeTree ORDER BY (meta_network_name, slot_start_date_time, meta_client_name, block_root);
+CREATE TABLE beacon_api_eth_v1_events_execution_payload (
+    slot_start_date_time DateTime, block_root String, block_hash String, meta_network_name String)
+ENGINE=MergeTree ORDER BY slot_start_date_time;
+CREATE TABLE execution_engine_new_payload (event_date_time DateTime64(3), block_hash String, parent_hash String,
+    block_number UInt64, gas_used UInt64, gas_limit UInt64, tx_count UInt32, blob_count UInt32, status String,
+    meta_network_name String) ENGINE=MergeTree ORDER BY event_date_time;
+""")
+
+
+def head_block(number, version, payload):
+    """A block as one sentry records it. `payload` holds its payload columns from the hash on."""
+    at = 1200 + number * 12
+    print(f"INSERT INTO beacon_api_eth_v2_beacon_block VALUES ({number},{at},3,2352,{at + 2},'r{number}','{version}',"
+          f"900,500,'r{number - 1}','s',7,'e','d',{payload},'sentry','hoodi');")
+
+
+def revealed(number, block_hash, parent_hash, gas, transactions, blobs):
+    at = 1200 + number * 12
+    print(f"INSERT INTO beacon_api_eth_v1_events_execution_payload VALUES ({at},'r{number}','{block_hash}','hoodi');")
+    if gas is not None:
+        # A client that rejects the payload doesn't get to describe it.
+        print(f"INSERT INTO execution_engine_new_payload VALUES "
+              f"(toDateTime({at + 1}),'{block_hash}','{parent_hash}',{number + 900},{gas},60000000,{transactions},{blobs},'VALID','hoodi'),"
+              f"(toDateTime({at + 1}),'{block_hash}','{parent_hash}',{number + 900},1,1,1,1,'INVALID','hoodi');")
+
+
+# Older sentries record 0 transactions and 0 bytes for a Gloas block, newer ones NULL.
+old_sentry = "NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'','',0,0,0"
+new_sentry = "NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'','',NULL,NULL,NULL"
+head_block(100, "fulu", "'h100',1000,'fee',8,262144,5,60000000,30000000,'st','h99',210,4000,3000")
+head_block(101, "gloas", old_sentry)
+revealed(101, "h101", "h100", 21000000, 150, 3)
+head_block(102, "gloas", new_sentry)
+revealed(102, "h102", "h101", 5000000, 40, 1)
+model("fct_block_head", task=9000, bounds=(2400, 2424))
+print("""
+SELECT throwIf(count() != 3
+    OR countIf(slot = 100 AND execution_payload_block_hash = 'h100' AND execution_payload_block_number = 1000
+        AND execution_payload_fee_recipient = 'fee' AND execution_payload_base_fee_per_gas = 8
+        AND execution_payload_blob_gas_used = 262144 AND execution_payload_excess_blob_gas = 5
+        AND execution_payload_gas_limit = 60000000 AND execution_payload_gas_used = 30000000
+        AND execution_payload_parent_hash = 'h99' AND execution_payload_transactions_count = 210
+        AND execution_payload_transactions_total_bytes = 4000) != 1,
+    'The last Fulu block should keep the payload it carries')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot = 101 AND execution_payload_block_hash = 'h101' AND execution_payload_block_number = 1001
+        AND execution_payload_blob_gas_used = 393216 AND execution_payload_gas_limit = 60000000
+        AND execution_payload_gas_used = 21000000 AND execution_payload_parent_hash = 'h100'
+        AND execution_payload_transactions_count = 150 AND isNull(execution_payload_transactions_total_bytes)) != 1
+    OR countIf(slot = 102 AND execution_payload_gas_used = 5000000) != 1,
+    'A Gloas block should take its payload from what execution clients ran')
+FROM fct_block_head FINAL;
+""")
+for number in (103, 104, 105, 106, 107):
+    head_block(number, "gloas", old_sentry if number % 2 else new_sentry)
+revealed(103, "h103", "h101", 7000000, 60, 0)
+revealed(105, "h105", "h103", 8000000, 70, 2)
+revealed(106, "h106", "h105", 0, 0, 0)
+revealed(107, "h107", "h106", None, None, None)
+model("fct_block_head", task=9100, bounds=(2436, 2484))
+print("""
+SELECT throwIf(countIf(slot = 102 AND isNull(execution_payload_block_number) AND isNull(execution_payload_gas_used)
+        AND isNull(execution_payload_gas_limit) AND isNull(execution_payload_blob_gas_used)
+        AND isNull(execution_payload_transactions_count) AND execution_payload_parent_hash = '') != 1,
+    'A later run should empty a payload the chain did not build on')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot = 102 AND execution_payload_block_hash = 'h102') != 1,
+    'engine_newPayload timings find a block by the hash of its payload, kept by the chain or not')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot IN (104, 107) AND isNull(execution_payload_block_number)
+        AND isNull(execution_payload_gas_used) AND isNull(execution_payload_blob_gas_used)
+        AND isNull(execution_payload_transactions_count) AND isNull(execution_payload_transactions_total_bytes)) != 2,
+    'A payload withheld or never run should leave NULLs, not zeros')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot IN (101, 103, 105) AND execution_payload_block_number = slot + 900) != 3
+    OR countIf(slot = 106 AND execution_payload_block_number = 1006 AND execution_payload_gas_used = 0
+        AND execution_payload_blob_gas_used = 0 AND execution_payload_transactions_count = 0) != 1,
+    'A payload the chain built on, or the newest one, should be filled, and an empty one reads 0')
+FROM fct_block_head FINAL;
+SELECT throwIf(countIf(slot = 100 AND updated_date_time = fromUnixTimestamp(9000)) != 1,
+    'A block that carries its payload has nothing to write again')
+FROM fct_block_head FINAL;
 """)
