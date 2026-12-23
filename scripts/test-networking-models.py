@@ -110,6 +110,7 @@ expected = {
     # Probes are written as they arrive, so canonical blocks only extend the range.
     "int_custody_probe": {
         "libp2p_rpc_data_column_custody_probe", "libp2p_synthetic_heartbeat", "dim_block_blob_submitter"},
+    "int_custody_probe_order_by_slot": {"int_custody_probe", "dim_block_blob_submitter"},
 }
 for name, inputs in expected.items():
     required = dependencies(name)
@@ -489,8 +490,8 @@ FROM fct_slot_payload_outcome_by_client_entity_daily FINAL;
 target("int_custody_probe")
 target("dim_block_blob_submitter")
 source("canonical_beacon_block", """
-    slot UInt32, slot_start_date_time DateTime, block_version String,
-    execution_payload_block_number Nullable(UInt32), meta_network_name String""")
+    slot UInt32, slot_start_date_time DateTime, block_version String, execution_payload_block_number Nullable(UInt32),
+    execution_payload_blob_gas_used Nullable(UInt64), meta_network_name String""")
 source("libp2p_rpc_data_column_custody_probe", """
     event_date_time DateTime64(3), slot UInt32, slot_start_date_time DateTime, column_index UInt64,
     peer_id_unique_key Int64, result String, response_time_ms Int32, error Nullable(String), meta_client_name String,
@@ -508,8 +509,8 @@ source("libp2p_synthetic_heartbeat", """
     remote_geo_autonomous_system_organization Nullable(String)""")
 print("""
 INSERT INTO canonical_beacon_block VALUES
-    (280,3360,'fulu',500,'hoodi'), (281,3372,'gloas',501,'hoodi'), (282,3384,'gloas',NULL,'hoodi'),
-    (284,3408,'gloas',502,'hoodi'), (282,3384,'gloas',500,'sepolia'), (283,3396,'gloas',500,'sepolia');
+    (280,3360,'fulu',500,131072,'hoodi'), (281,3372,'gloas',501,393216,'hoodi'), (282,3384,'gloas',NULL,NULL,'hoodi'),
+    (284,3408,'gloas',502,131072,'hoodi'), (282,3384,'gloas',500,131072,'sepolia'), (283,3396,'gloas',500,131072,'sepolia');
 INSERT INTO dim_block_blob_submitter VALUES
     (3600,500,'0x50',0,'0xa',['h1'],'Base'),
     (3600,501,'0x52',7,'0xb',['h4'],'Taiko'), (3600,501,'0x51',3,'0xa',['h2','h3'],'Base'),
@@ -527,6 +528,74 @@ SELECT throwIf(count() != 5
     OR countIf(slot = 284 AND blob_submitters = ['Scroll']) != 1,
     'A probe must name one submitter per blob of the payload its slot landed with, and none without a payload')
 FROM int_custody_probe FINAL;
+""")
+
+# Probes that ran before Cannon delivered their block are named by a later run's second pass, in both tables.
+target("int_custody_probe_order_by_slot")
+
+
+def submitter_pass(end):
+    """The second pass of int_custody_probe_order_by_slot, for a run that ends at end."""
+    text = Path("models/transformations/int_custody_probe_order_by_slot.sql").read_text()
+    body = re.search(r'{{- range \$table := list "int_custody_probe" \.self\.table }}\n(.*?){{- end }}', text, re.S)[1]
+    body = body.replace("$.", ".")
+    # Both tables keep a row on the shard that int_custody_probe's sharding key picks.
+    migration = Path("migrations/034_int_custody_probe.up.sql").read_text()
+    key = re.sub(r"\s+", "", re.search(r"cityHash64\(([^)]*)\)", migration)[1]).replace("`", "").replace(",", ", ")
+    for table in ("int_custody_probe", "int_custody_probe_order_by_slot"):
+        sql = body.replace("{{ $table }}", table)
+        sql = sql.replace("FUNCTION\n  cluster('{{ .clickhouse.cluster }}', `{{ .self.database }}`.`" + table
+                          + "{{ .clickhouse.local_suffix }}`, cityHash64(" + key + "))", table)
+        sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r"\1", sql)
+        sql = sql.replace("`{{ .self.database }}`.`{{ .self.table }}`", "int_custody_probe_order_by_slot")
+        sql = sql.replace("{{ .env.NETWORK }}", "hoodi").replace("{{ .task.start }}", str(end + 30))
+        sql = sql.replace("{{ .bounds.end }}", str(end))
+        if "{{" in sql:
+            raise ValueError("The second pass has template syntax this check cannot render")
+        print(sql)
+
+
+# Slots 290 to 295 were probed first. Then 290's submitters arrived, one of 291's two did, 292 has no blobs, 293 was
+# reorged out, and 294's arrived more than a day before the pass. Slot 295 was named from one of its two rows.
+LATE = 2_000_000
+print(f"""
+INSERT INTO int_custody_probe_order_by_slot (updated_date_time, probe_date_time, slot, slot_start_date_time,
+    peer_id_unique_key, result, column_indices, blob_submitters, response_time_ms)
+SELECT {LATE - 100}, {LATE - 130}, number + 290, {LATE - 200} + number * 12, 1, 'success', [5],
+    if(number = 5, ['Base'], []), 42 FROM numbers(6);
+INSERT INTO int_custody_probe SELECT * FROM int_custody_probe_order_by_slot;
+INSERT INTO canonical_beacon_block VALUES
+    (290,{LATE - 200},'gloas',600,262144,'hoodi'), (291,{LATE - 188},'gloas',601,262144,'hoodi'),
+    (292,{LATE - 176},'gloas',602,0,'hoodi'), (293,{LATE - 164},'gloas',600,262144,'sepolia'),
+    (294,{LATE - 152},'gloas',604,131072,'hoodi'), (295,{LATE - 140},'gloas',605,262144,'hoodi');
+INSERT INTO dim_block_blob_submitter VALUES
+    ({LATE + 800},600,'0x61',4,'0xb',['h2'],'Taiko'), ({LATE + 800},600,'0x60',1,'0xa',['h1'],'Base'),
+    ({LATE + 800},601,'0x62',0,'0xa',['h3'],'Base'), ({LATE - 90000},604,'0x63',0,'0xa',['h4'],'Base'),
+    ({LATE + 800},605,'0x64',0,'0xa',['h5'],'Base'), ({LATE + 800},605,'0x65',1,'0xa',['h6'],'Base');
+""")
+submitter_pass(LATE + 900)
+for table in ("int_custody_probe", "int_custody_probe_order_by_slot"):
+    print(f"""
+SELECT throwIf(count() != 6
+    OR countIf(slot = 290 AND blob_submitters = ['Base', 'Taiko'] AND response_time_ms = 42 AND column_indices = [5]) != 1
+    OR countIf(slot = 295 AND blob_submitters = ['Base', 'Base']) != 1,
+    '{table} must name a probe once its block has arrived, and keep the rest of the row')
+FROM {table} FINAL WHERE slot >= 290;
+SELECT throwIf(countIf(slot IN (291, 292, 293) AND empty(blob_submitters)) != 3,
+    '{table} must not name a probe from part of a block, a block without blobs or another network')
+FROM {table} FINAL WHERE slot >= 290;
+SELECT throwIf(countIf(updated_date_time = {LATE + 930}) != 2, '{table} must only get the rows that were wrong')
+FROM {table} WHERE slot >= 290;
+""")
+# The rest of 291 arrives, and the pass leaves alone what it already named.
+print(f"INSERT INTO dim_block_blob_submitter VALUES ({LATE + 1000},601,'0x66',1,'0xb',['h7'],'Taiko');")
+submitter_pass(LATE + 1200)
+for table in ("int_custody_probe", "int_custody_probe_order_by_slot"):
+    print(f"""
+SELECT throwIf(countIf(updated_date_time = {LATE + 1230}) != 1
+    OR countIf(slot = 291 AND blob_submitters = ['Base', 'Taiko'] AND updated_date_time = {LATE + 1230}) != 1,
+    'A later pass must name {table} rows whose block was incomplete, and nothing else')
+FROM {table} WHERE slot >= 290;
 """)
 
 target("fct_gossipsub_message_by_node_by_topic_hourly")
