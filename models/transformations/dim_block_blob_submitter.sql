@@ -49,9 +49,14 @@ WITH
     ) AS next_blob_block_number,
 
     -- Starting at the next block with blobs crosses any stretch without blobs, however long, but only once every
-    -- header before it is in: a header Cannon has not written yet can still have blobs.
+    -- header before it is in: a header Cannon has not written yet can still have blobs. This read can see headers the
+    -- one above did not, so it checks that they have none itself.
     (
-        SELECT if(uniqExact(block_number) = next_blob_block_number - from_block_number, next_blob_block_number, from_block_number)
+        SELECT if(
+            uniqExact(block_number) = next_blob_block_number - from_block_number AND countIf(blob_gas_used > 0) = 0,
+            next_blob_block_number,
+            from_block_number
+        )
         FROM {{ index .dep "{{external}}" "canonical_execution_block" "helpers" "from" }}
         WHERE meta_network_name = '{{ .env.NETWORK }}'
             AND block_number >= from_block_number
