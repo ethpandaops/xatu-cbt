@@ -547,7 +547,7 @@ def submitter_pass(end):
         sql = sql.replace("FUNCTION\n  cluster('{{ .clickhouse.cluster }}', `{{ .self.database }}`.`" + table
                           + "{{ .clickhouse.local_suffix }}`, cityHash64(" + key + "))", table)
         sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r"\1", sql)
-        sql = sql.replace("`{{ .self.database }}`.`{{ .self.table }}`", "int_custody_probe_order_by_slot")
+        sql = sql.replace("`{{ .self.database }}`.`" + table + "`", table)
         sql = sql.replace("{{ .env.NETWORK }}", "hoodi").replace("{{ .task.start }}", str(end + 30))
         sql = sql.replace("{{ .bounds.end }}", str(end))
         if "{{" in sql:
@@ -587,15 +587,20 @@ FROM {table} FINAL WHERE slot >= 290;
 SELECT throwIf(countIf(updated_date_time = {LATE + 930}) != 2, '{table} must only get the rows that were wrong')
 FROM {table} WHERE slot >= 290;
 """)
-# The rest of 291 arrives, and the pass leaves alone what it already named.
-print(f"INSERT INTO dim_block_blob_submitter VALUES ({LATE + 1000},601,'0x66',1,'0xb',['h7'],'Taiko');")
+# The rest of 291 arrives between the two inserts of a pass, so only the by-slot table gets it then.
+print(f"""
+INSERT INTO dim_block_blob_submitter VALUES ({LATE + 1000},601,'0x66',1,'0xb',['h7'],'Taiko');
+INSERT INTO int_custody_probe_order_by_slot SELECT * REPLACE (fromUnixTimestamp({LATE + 1010}) AS updated_date_time,
+    ['Base', 'Taiko'] AS blob_submitters) FROM int_custody_probe FINAL WHERE slot = 291;
+""")
 submitter_pass(LATE + 1200)
-for table in ("int_custody_probe", "int_custody_probe_order_by_slot"):
-    print(f"""
+print(f"""
 SELECT throwIf(countIf(updated_date_time = {LATE + 1230}) != 1
     OR countIf(slot = 291 AND blob_submitters = ['Base', 'Taiko'] AND updated_date_time = {LATE + 1230}) != 1,
-    'A later pass must name {table} rows whose block was incomplete, and nothing else')
-FROM {table} WHERE slot >= 290;
+    'A later pass must name the int_custody_probe rows an earlier one missed, and nothing else')
+FROM int_custody_probe WHERE slot >= 290;
+SELECT throwIf(countIf(updated_date_time = {LATE + 1230}) != 0, 'A later pass must not write a row that is right')
+FROM int_custody_probe_order_by_slot WHERE slot >= 290;
 """)
 
 target("fct_gossipsub_message_by_node_by_topic_hourly")

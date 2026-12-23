@@ -62,7 +62,9 @@ FROM {{ index .dep "{{transformation}}" "int_custody_probe" "helpers" "from" }} 
 -- Half-open: the next run starts at bounds.end, so a row at exactly bounds.end belongs to it.
 WHERE
     probe_date_time >= fromUnixTimestamp({{ .bounds.start }})
-    AND probe_date_time < fromUnixTimestamp({{ .bounds.end }});
+    AND probe_date_time < fromUnixTimestamp({{ .bounds.end }})
+-- Copy each shard to the same shard here. Every stored row was placed that way, so a reprocessed row must be too.
+SETTINGS parallel_distributed_insert_select = 2;
 {{- /* Every 5 minutes of probe time, on runs within an hour of now, so a backfill never does it */ -}}
 {{- if and (ne (div .bounds.start 300) (div .bounds.end 300)) (gt .bounds.end (sub .task.start 3600)) }}
 -- A probe is written within seconds, but Cannon delivers its slot's block about 15 minutes after the slot, and days
@@ -71,12 +73,11 @@ WHERE
 -- that don't name one submitter per blob of the block, so a repeated pass writes nothing, and a block whose
 -- submitters aren't all in yet waits for a later one.
 --
--- Nodes serve a slot's columns for 4096 epochs (18.2 days), so older slots have no recent probes. This table comes
--- last because the pass finds its rows here: if only the first insert succeeds, the next pass repeats both.
+-- Each table is checked against its own rows, so submitters that come in between the two inserts are not lost to the
+-- first one. Nodes serve a slot's columns for 4096 epochs (18.2 days), so older slots have no recent probes.
 --
--- A rewritten row must go to the shard that holds the old one, or both would be read. The insert above copies each
--- shard of int_custody_probe to the same shard here, whatever this table's sharding key says, so the rows of both
--- tables are where int_custody_probe's key puts them.
+-- A rewritten row must go to the shard that holds the old one, or both would be read. Because of the setting above,
+-- the rows of both tables are where int_custody_probe's sharding key puts them, whatever this table's own key says.
 {{- range $table := list "int_custody_probe" .self.table }}
 INSERT INTO FUNCTION
   cluster('{{ $.clickhouse.cluster }}', `{{ $.self.database }}`.`{{ $table }}{{ $.clickhouse.local_suffix }}`, cityHash64(slot, peer_id_unique_key))
@@ -124,10 +125,12 @@ SELECT
         fromUnixTimestamp({{ $.task.start }}) AS updated_date_time,
         n.blob_submitters AS blob_submitters
     )
-FROM `{{ $.self.database }}`.`{{ $.self.table }}` AS p FINAL
+FROM `{{ $.self.database }}`.`{{ $table }}` AS p FINAL
 GLOBAL INNER JOIN named_slots AS n ON p.slot_start_date_time = n.slot_start_date_time
 WHERE
-    p.slot_start_date_time GLOBAL IN (SELECT slot_start_date_time FROM named_slots)
+    -- int_custody_probe is sorted by probe time, and no probe is older than its slot.
+    p.probe_date_time >= (SELECT minOrNull(slot_start_date_time) FROM named_slots)
+    AND p.slot_start_date_time GLOBAL IN (SELECT slot_start_date_time FROM named_slots)
     AND length(p.blob_submitters) != length(n.blob_submitters)
 SETTINGS parallel_distributed_insert_select = 0;
 {{- end }}
