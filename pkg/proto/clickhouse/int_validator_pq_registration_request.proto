@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Requests logged by the validator PQ registration contract (EIP-8483), one row per log: to register a post-quantum key for a validator, or to consolidate it into another at the fork. A log only means that the contract accepted the call. The consensus layer processes the request later and may refuse it, so a request here is not a registered validator
+message IntValidatorPqRegistrationRequest {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // Execution block that included the request
+  uint32 block_number = 12;
+  // Timestamp of the block, which is the start of its slot
+  uint32 block_date_time = 13;
+  // Transaction that made the request
+  string transaction_hash = 14;
+  // Position of the log in the block. The consensus layer processes requests in the order of block_number and log_index
+  uint32 log_index = 15;
+  // Address that called the contract, lowercase 0x-prefixed. The contract does not check that it is the withdrawal address of the validator
+  string source_address = 16;
+  // BLS public key of the validator the request is for, lowercase 0x-prefixed. The contract does not check that it exists
+  string validator_pubkey = 17;
+  // What the request asks for: registration of a post-quantum key, or consolidation into another validator at the fork
+  string kind = 18;
+  // Post-quantum public key a registration asks to register (40 bytes), lowercase 0x-prefixed, empty for a consolidation
+  string pq_pubkey = 19;
+  // BLS public key of the validator a consolidation names as its target, lowercase 0x-prefixed, empty for a registration
+  string target_pubkey = 20;
+  // Sweep threshold in ETH the request asks for, as sent. Zero when unset and for a consolidation
+  uint32 sweep_threshold = 21;
+}
+
+// Request for listing int_validator_pq_registration_request records
+message ListIntValidatorPqRegistrationRequestRequest {
+  // Filter by block_number - Execution block that included the request (PRIMARY KEY - required)
+  UInt32Filter block_number = 1;
+
+  // Filter by log_index - Position of the log in the block. The consensus layer processes requests in the order of block_number and log_index (ORDER BY column 2 - optional)
+  UInt32Filter log_index = 2;
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 3;
+  // Filter by block_date_time - Timestamp of the block, which is the start of its slot (optional)
+  UInt32Filter block_date_time = 4;
+  // Filter by transaction_hash - Transaction that made the request (optional)
+  StringFilter transaction_hash = 5;
+  // Filter by source_address - Address that called the contract, lowercase 0x-prefixed. The contract does not check that it is the withdrawal address of the validator (optional)
+  StringFilter source_address = 6;
+  // Filter by validator_pubkey - BLS public key of the validator the request is for, lowercase 0x-prefixed. The contract does not check that it exists (optional)
+  StringFilter validator_pubkey = 7;
+  // Filter by kind - What the request asks for: registration of a post-quantum key, or consolidation into another validator at the fork (optional)
+  StringFilter kind = 8;
+  // Filter by pq_pubkey - Post-quantum public key a registration asks to register (40 bytes), lowercase 0x-prefixed, empty for a consolidation (optional)
+  StringFilter pq_pubkey = 9;
+  // Filter by target_pubkey - BLS public key of the validator a consolidation names as its target, lowercase 0x-prefixed, empty for a registration (optional)
+  StringFilter target_pubkey = 10;
+  // Filter by sweep_threshold - Sweep threshold in ETH the request asks for, as sent. Zero when unset and for a consolidation (optional)
+  UInt32Filter sweep_threshold = 11;
+
+  // The maximum number of int_validator_pq_registration_request to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 12;
+  // A page token, received from a previous `ListIntValidatorPqRegistrationRequest` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 13;
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 14;
+}
+
+// Response for listing int_validator_pq_registration_request records
+message ListIntValidatorPqRegistrationRequestResponse {
+  // The list of int_validator_pq_registration_request.
+  repeated IntValidatorPqRegistrationRequest int_validator_pq_registration_request = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single int_validator_pq_registration_request record by primary key
+message GetIntValidatorPqRegistrationRequestRequest {
+  // Execution block that included the request
+  uint32 block_number = 1; // Primary key (required)
+}
+
+// Response for getting a single int_validator_pq_registration_request record
+message GetIntValidatorPqRegistrationRequestResponse {
+  IntValidatorPqRegistrationRequest item = 1;
+}
+
+// Query int_validator_pq_registration_request data
+service IntValidatorPqRegistrationRequestService {
+  // List records | Requests logged by the validator PQ registration contract (EIP-8483), one row per log: to register a post-quantum key for a validator, or to consolidate it into another at the fork. A log only means that the contract accepted the call. The consensus layer processes the request later and may refuse it, so a request here is not a registered validator
+  rpc List(ListIntValidatorPqRegistrationRequestRequest) returns (ListIntValidatorPqRegistrationRequestResponse);
+  // Get record | Retrieve a single record by primary key
+  rpc Get(GetIntValidatorPqRegistrationRequestRequest) returns (GetIntValidatorPqRegistrationRequestResponse);
+}

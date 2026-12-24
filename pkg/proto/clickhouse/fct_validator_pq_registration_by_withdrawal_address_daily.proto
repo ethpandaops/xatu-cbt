@@ -1,0 +1,158 @@
+syntax = "proto3";
+
+package cbt;
+
+import "common.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "clickhouse/annotations.proto";
+
+option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
+
+// Validators that would be registered with a post-quantum key (EIP-8483), and validators that would be consolidated into them at the fork, by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian), for groups that have either. This is our evaluation of the requests the contract logged, by the rules of the consensus layer and against the current validator state, not the registrations in the beacon state. Rebuilt hourly, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that loses its last one later in the day keeps a row with zero of both. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
+message FctValidatorPqRegistrationByWithdrawalAddressDaily {
+  // Timestamp when the record was last updated
+  uint32 updated_date_time = 11;
+  // The day (UTC) of the snapshot
+  string day_start_date = 12;
+  // Epoch of the latest validator snapshot of the day
+  uint32 epoch = 13;
+  // Wall clock time when the snapshot epoch started. Requests from earlier blocks are counted
+  uint32 epoch_start_date_time = 14;
+  // Withdrawal address of 0x01 and 0x02 credentials
+  string withdrawal_address = 15;
+  // Organisation whose staking product holds the stake, from the current row of dim_validator_attribution, unknown when the validator has none
+  string organisation = 16;
+  // Staking product or protocol module that chose the operator, as organisation
+  string allocator = 17;
+  // Organisation behind the operator, as organisation
+  string operator_organisation = 18;
+  // The single operator running the keys, as organisation
+  string operator = 19;
+  // Whose ETH it is, where Stakalytics establishes that it differs from the allocator, as organisation. Current rows of the attribution only
+  string principal = 20;
+  // Who holds the withdrawal address for another, where Stakalytics establishes it, as organisation. Current rows of the attribution only
+  string custodian = 21;
+  // Active, unslashed validators with this attribution at the address, including those waiting to exit
+  uint32 active_validator_count = 22;
+  // Their effective balance in Gwei
+  uint64 active_effective_balance = 23;
+  // Active validators that have not started to exit and whose latest valid request registers a key for themselves, by our evaluation of the logged requests, not the beacon state
+  uint32 registered_validator_count = 24;
+  // Their effective balance in Gwei now, before any consolidation
+  uint64 registered_effective_balance = 25;
+  // Active validators whose latest valid request consolidates them into a registered target at the fork, by the same evaluation. The target may be in another group
+  uint32 consolidation_source_count = 26;
+  // Their effective balance in Gwei now
+  uint64 consolidation_source_effective_balance = 27;
+  // The part of it in Gwei that fits under the caps of their targets. The rest stays with the sources
+  uint64 consolidation_moved_effective_balance = 28;
+  // Effective balance in Gwei the registered validators of this group receive at the fork, from sources in any group
+  uint64 consolidation_target_effective_balance = 29;
+  // Requests for a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted
+  uint32 ignored_request_count = 30;
+  // Effective balance in Gwei after the consolidations of the fork, of each registered validator that then holds more than 32 ETH, largest first. The other registered validators hold 32 ETH or less each: registered_effective_balance + consolidation_target_effective_balance minus the sum of this array in total
+  repeated uint64 planned_effective_balances = 31;
+}
+
+// Request for listing fct_validator_pq_registration_by_withdrawal_address_daily records
+message ListFctValidatorPqRegistrationByWithdrawalAddressDailyRequest {
+  // Filter by day_start_date - The day (UTC) of the snapshot (PRIMARY KEY - required)
+  StringFilter day_start_date = 1 [(google.api.field_behavior) = REQUIRED, (clickhouse.v1.required_group) = "primary_key"];
+
+  // Filter by withdrawal_address - Withdrawal address of 0x01 and 0x02 credentials (ORDER BY column 2 - optional)
+  StringFilter withdrawal_address = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by organisation - Organisation whose staking product holds the stake, from the current row of dim_validator_attribution, unknown when the validator has none (ORDER BY column 3 - optional)
+  StringFilter organisation = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by allocator - Staking product or protocol module that chose the operator, as organisation (ORDER BY column 4 - optional)
+  StringFilter allocator = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by operator_organisation - Organisation behind the operator, as organisation (ORDER BY column 5 - optional)
+  StringFilter operator_organisation = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by operator - The single operator running the keys, as organisation (ORDER BY column 6 - optional)
+  StringFilter operator = 6 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by principal - Whose ETH it is, where Stakalytics establishes that it differs from the allocator, as organisation. Current rows of the attribution only (ORDER BY column 7 - optional)
+  StringFilter principal = 7 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by custodian - Who holds the withdrawal address for another, where Stakalytics establishes it, as organisation. Current rows of the attribution only (ORDER BY column 8 - optional)
+  StringFilter custodian = 8 [(google.api.field_behavior) = OPTIONAL];
+
+  // Filter by updated_date_time - Timestamp when the record was last updated (optional)
+  UInt32Filter updated_date_time = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch - Epoch of the latest validator snapshot of the day (optional)
+  UInt32Filter epoch = 10 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by epoch_start_date_time - Wall clock time when the snapshot epoch started. Requests from earlier blocks are counted (optional)
+  UInt32Filter epoch_start_date_time = 11 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by active_validator_count - Active, unslashed validators with this attribution at the address, including those waiting to exit (optional)
+  UInt32Filter active_validator_count = 12 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by active_effective_balance - Their effective balance in Gwei (optional)
+  UInt64Filter active_effective_balance = 13 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by registered_validator_count - Active validators that have not started to exit and whose latest valid request registers a key for themselves, by our evaluation of the logged requests, not the beacon state (optional)
+  UInt32Filter registered_validator_count = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by registered_effective_balance - Their effective balance in Gwei now, before any consolidation (optional)
+  UInt64Filter registered_effective_balance = 15 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by consolidation_source_count - Active validators whose latest valid request consolidates them into a registered target at the fork, by the same evaluation. The target may be in another group (optional)
+  UInt32Filter consolidation_source_count = 16 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by consolidation_source_effective_balance - Their effective balance in Gwei now (optional)
+  UInt64Filter consolidation_source_effective_balance = 17 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by consolidation_moved_effective_balance - The part of it in Gwei that fits under the caps of their targets. The rest stays with the sources (optional)
+  UInt64Filter consolidation_moved_effective_balance = 18 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by consolidation_target_effective_balance - Effective balance in Gwei the registered validators of this group receive at the fork, from sources in any group (optional)
+  UInt64Filter consolidation_target_effective_balance = 19 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by ignored_request_count - Requests for a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted (optional)
+  UInt32Filter ignored_request_count = 20 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by planned_effective_balances - Effective balance in Gwei after the consolidations of the fork, of each registered validator that then holds more than 32 ETH, largest first. The other registered validators hold 32 ETH or less each: registered_effective_balance + consolidation_target_effective_balance minus the sum of this array in total (optional)
+  ArrayUInt64Filter planned_effective_balances = 21 [(google.api.field_behavior) = OPTIONAL];
+
+  // The maximum number of fct_validator_pq_registration_by_withdrawal_address_daily to return.
+  // If unspecified, at most 100 items will be returned.
+  // The maximum value is 10000; values above 10000 will be coerced to 10000.
+  int32 page_size = 22 [(google.api.field_behavior) = OPTIONAL];
+  // A page token, received from a previous `ListFctValidatorPqRegistrationByWithdrawalAddressDaily` call.
+  // Provide this to retrieve the subsequent page.
+  string page_token = 23 [(google.api.field_behavior) = OPTIONAL];
+  // The order of results. Format: comma-separated list of fields.
+  // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
+  // If unspecified, results will be returned in the default order.
+  string order_by = 24 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// Response for listing fct_validator_pq_registration_by_withdrawal_address_daily records
+message ListFctValidatorPqRegistrationByWithdrawalAddressDailyResponse {
+  // The list of fct_validator_pq_registration_by_withdrawal_address_daily.
+  repeated FctValidatorPqRegistrationByWithdrawalAddressDaily fct_validator_pq_registration_by_withdrawal_address_daily = 1;
+  // A token, which can be sent as `page_token` to retrieve the next page.
+  // If this field is omitted, there are no subsequent pages.
+  string next_page_token = 2;
+}
+
+// Request for getting a single fct_validator_pq_registration_by_withdrawal_address_daily record by primary key
+message GetFctValidatorPqRegistrationByWithdrawalAddressDailyRequest {
+  // The day (UTC) of the snapshot
+  string day_start_date = 1; // Primary key (required)
+}
+
+// Response for getting a single fct_validator_pq_registration_by_withdrawal_address_daily record
+message GetFctValidatorPqRegistrationByWithdrawalAddressDailyResponse {
+  FctValidatorPqRegistrationByWithdrawalAddressDaily item = 1;
+}
+
+// Query fct_validator_pq_registration_by_withdrawal_address_daily data
+service FctValidatorPqRegistrationByWithdrawalAddressDailyService {
+  // List records | Validators that would be registered with a post-quantum key (EIP-8483), and validators that would be consolidated into them at the fork, by withdrawal address and attribution (organisation, allocator, operator organisation, operator, principal and custodian), for groups that have either. This is our evaluation of the requests the contract logged, by the rules of the consensus layer and against the current validator state, not the registrations in the beacon state. Rebuilt hourly, so a day holds the state of its last hourly run, there is no history before the table was created, and a missed day is not filled in later. A group that loses its last one later in the day keeps a row with zero of both. Attribution includes Stakalytics data (pintail.xyz/staking, CC BY 4.0)
+  rpc List(ListFctValidatorPqRegistrationByWithdrawalAddressDailyRequest) returns (ListFctValidatorPqRegistrationByWithdrawalAddressDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_pq_registration_by_withdrawal_address_daily"
+    };
+  }
+  // Get record | Retrieve a single record by day_start_date
+  rpc Get(GetFctValidatorPqRegistrationByWithdrawalAddressDailyRequest) returns (GetFctValidatorPqRegistrationByWithdrawalAddressDailyResponse) {
+    option (google.api.http) = {
+      get: "/api/v1/fct_validator_pq_registration_by_withdrawal_address_daily/{day_start_date}"
+    };
+  }
+}
