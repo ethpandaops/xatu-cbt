@@ -27,16 +27,21 @@ dependencies:
 --
 -- The model checks all requests in log order against the validators of the snapshot, as if they were processed at that
 -- moment. This is simpler than the specs in these ways:
---   - Once Heze is active, requests are processed block by block. A request that was valid then, but whose validator or
---     target has started to exit since, is ignored here, and the validator's request before it counts again.
---   - A key belongs to the first validator to register it, even after that validator registers another.
+--   - From Heze on, the beacon chain decides on each request once, when it processes it. Here the outcome can change:
+--       - A request it refused can count later: one processed while the validator's deposit was pending or while it had
+--         0x00 credentials, or a consolidation processed before its target was active.
+--       - A request it accepted is ignored once its validator or target starts to exit, and the validator's valid
+--         request before it counts again.
+--   - A key stays with the first validator to register it, even after that validator registers another key or asks to
+--     be consolidated. It is free once that validator starts to exit, while the spec keeps it reserved.
 --   - A consolidation needs a registration of its target before it, and its target to be registered now. The target may
 --     have been waiting to be consolidated itself when the request was made.
 --   - Effective balances move, not balances, and stake reserved for pending partial withdrawals moves too. The beacon
 --     chain's own pending consolidations, which the fork applies first, are left out.
 --   - The fork ignores a validator whose latest valid request was processed after the finalized slot. This counts every
 --     request before the snapshot.
--- Valid requests of a validator that is not active yet count once it is.
+-- A validator that is not active yet counts once it is, with every earlier request that is valid by then, including any
+-- the beacon chain refused.
 --
 -- planned_effective_balances holds every registered validator that will have more than 32 ETH, also if nothing changes
 -- for it, and none of the others, which are most validators. The number and total of those follow from the other
@@ -46,8 +51,9 @@ dependencies:
 -- nothing registered and nothing to consolidate have no row, also if they have ignored requests.
 --
 -- Attribution comes from the current row of dim_validator_attribution, and validators without one are 'unknown'.
--- Each run rewrites the snapshot's day. Groups stored for that day that the rewrite no longer produces are written
--- with zero registered and zero to consolidate.
+-- Each run rewrites the snapshot's day and no other. Groups stored for that day that the rewrite no longer produces are
+-- written with zero registered and zero to consolidate. If the address of the contract is set late, a day whose last
+-- run falls inside the backfill of the requests keeps a partial count.
 {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
 -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
 SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');

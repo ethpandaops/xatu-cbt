@@ -48,7 +48,7 @@ CREATE TABLE fct_validator_pq_registration_by_withdrawal_address_daily_local ON 
     `consolidation_source_effective_balance` UInt64 COMMENT 'Their effective balance in Gwei now' CODEC(ZSTD(1)),
     `consolidation_moved_effective_balance` UInt64 COMMENT 'The part of it in Gwei that fits under the caps of their targets. The rest stays with the sources' CODEC(ZSTD(1)),
     `consolidation_target_effective_balance` UInt64 COMMENT 'Effective balance in Gwei the registered validators of this group receive at the fork, from sources in any group' CODEC(ZSTD(1)),
-    `ignored_request_count` UInt32 COMMENT 'Requests naming a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted' CODEC(ZSTD(1)),
+    `ignored_request_count` UInt32 COMMENT 'Requests for a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted' CODEC(ZSTD(1)),
     `planned_effective_balances` Array(UInt64) COMMENT 'Effective balance in Gwei after the consolidations of the fork, of each registered validator that then holds more than 32 ETH, largest first. The other registered validators hold 32 ETH or less each: registered_effective_balance + consolidation_target_effective_balance minus the sum of this array in total' CODEC(ZSTD(1))
 ) ENGINE = ReplicatedReplacingMergeTree(
     '/clickhouse/{installation}/{cluster}/tables/{shard}/{database}/{table}',

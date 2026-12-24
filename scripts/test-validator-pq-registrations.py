@@ -80,8 +80,8 @@ def register(sender, validator, key, sweep_threshold=0):
     return record(sender, validator, pq_key(key)[2:] + "ee" * 40, sweep_threshold)
 
 
-def consolidate(sender, validator, into):
-    return record(sender, validator, "00" * 32 + pubkey(into)[2:], 0)
+def consolidate(sender, validator, into, sweep_threshold=0):
+    return record(sender, validator, "00" * 32 + pubkey(into)[2:], sweep_threshold)
 
 
 print("SET distributed_foreground_insert = 1, prefer_localhost_replica = 0;")
@@ -133,6 +133,23 @@ validators = {
     29: (5, "exited_unslashed", "0x01", 32, "f"),
     30: (6, "active_ongoing", "0x01", 32, ""),
     31: (2, "active_ongoing", "0x01", 32, "c"),
+    32: (7, "active_ongoing", "0x02", 2000, "g"),
+    33: (7, "active_ongoing", "0x01", 32, "g"),
+    34: (10, "active_ongoing", "0x01", 32, "h"),
+    35: (11, "active_ongoing", "0x02", 2000, "i"),
+    36: (11, "active_ongoing", "0x02", 2048, "i"),
+    37: (11, "active_ongoing", "0x02", 100, "i"),
+    38: (12, "pending_queued", "0x01", 32, "j"),
+    39: (12, "active_ongoing", "0x02", 2000, "j"),
+    40: (12, "active_ongoing", "0x02", 48, "j"),
+    41: (12, "pending_queued", "0x01", 32, "j"),
+    42: (12, "active_ongoing", "0x02", 100, "j"),
+    43: (12, "active_ongoing", "0x01", 32, "j"),
+    44: (13, "pending_queued", "0x02", 100, "k"),
+    45: (13, "active_ongoing", "0x01", 32, "k"),
+    46: (13, "active_exiting", "0x02", 100, "k"),
+    47: (13, "active_ongoing", "0x01", 32, "k"),
+    48: (13, "active_ongoing", "0x01", 32, "k"),
 }
 
 
@@ -192,6 +209,25 @@ requests = [
     register(5, 29, 0x29),
     register(6, 30, 0x30),
     register(6, 999, 0x31),
+    consolidate(10, 34, into=32),
+    register(7, 32, 0x32),
+    consolidate(7, 33, into=32),
+    consolidate(10, 34, into=32),
+    consolidate(7, 33, into=32),
+    register(11, 35, 0x35, 4096),
+    consolidate(11, 36, into=35),
+    consolidate(11, 37, into=35),
+    register(12, 39, 0x39),
+    consolidate(12, 38, into=39),
+    consolidate(12, 40, into=39),
+    register(12, 42, 0x42),
+    consolidate(12, 41, into=42),
+    consolidate(12, 43, into=42, sweep_threshold=64),
+    register(13, 44, 0x44),
+    consolidate(13, 45, into=44),
+    register(13, 46, 0x46),
+    consolidate(13, 47, into=46),
+    register(13, 48, 0x48),
 ]
 LAST_BLOCK = FIRST_BLOCK + len(requests)
 late = register(1, 7, 0x07)
@@ -255,11 +291,27 @@ expect(row % (address(2), "c"), "(11, 2428, 4, 2204, 3, 96, 16, 8, 5, [2048, 100
 expect(row % (address(3), "d"), "(3, 96, 1, 32, 1, 32, 32, 32, 1, [64])",
        "A consolidation must not apply if its target is now to be consolidated itself")
 expect(row % (address(6), "unknown"), "(1, 32, 1, 32, 0, 0, 0, 0, 0, [])", "A validator without attribution must be unknown")
+# 32 has room for 48 ETH. 33 made the first valid request and repeats it last, so all of its 32 ETH fit, and 16 ETH of
+# 34, whose first request came before 32 registered.
+expect(row % (address(7), "g"), "(2, 2032, 1, 2000, 1, 32, 32, 48, 0, [2048])",
+       "A source that repeats its request must keep its place in the order")
+expect(row % (address(10), "h"), "(1, 32, 0, 0, 1, 32, 16, 0, 1, [])",
+       "An invalid request must not give a source a place in the order")
+# 35 has room for 2096 ETH: all of 36, and 48 ETH of 37
+expect(row % (address(11), "i"), "(3, 4148, 1, 2000, 2, 2148, 2096, 2096, 0, [4096])",
+       "A target with a threshold above 2048 ETH must be filled up to it")
+# 39 has room for exactly the 48 ETH of 40, behind the pending 38. 42 has room for the pending 41 and for 43, whose
+# request has a threshold.
+expect(row % (address(12), "j"), "(4, 2180, 2, 2100, 1, 48, 48, 48, 1, [2048, 100])",
+       "A pending source must move nothing and take no room, and a consolidation with a threshold must be ignored")
+# Ignored: 45 (its target 44 is pending), 46 (exiting) and 47 (its target is 46)
+expect(row % (address(13), "k"), "(4, 196, 1, 32, 0, 0, 0, 0, 3, [])",
+       "A consolidation into a registered target that is pending or exiting must be ignored")
 expect(f"SELECT (count(), sum(consolidation_moved_effective_balance) = sum(consolidation_target_effective_balance)) FROM {DAILY} FINAL",
-       "(5, true)", "Pending validators and groups with only ignored requests must have no row, and what leaves sources must reach targets")
+       "(10, true)", "Pending validators and groups with only ignored requests must have no row, and what leaves sources must reach targets")
 
 snapshot(EPOCH + 1, NOON + 384, exiting=[30])
 render(DAILY, 3000)
 expect(row % (address(6), "unknown"), "(1, 32, 0, 0, 0, 0, 0, 0, 1, [])", "A group with nothing registered any more must be written as zero")
 expect(row % (address(1), "a"), "(8, 256, 3, 96, 4, 128, 68, 68, 1, [100])", "A request must count from the first snapshot after its block")
-expect(f"SELECT (count(), min(epoch), uniqExact(day_start_date)) FROM {DAILY} FINAL", f"(5, {EPOCH + 1}, 1)", "Every row of the day must be rewritten")
+expect(f"SELECT (count(), min(epoch), uniqExact(day_start_date)) FROM {DAILY} FINAL", f"(10, {EPOCH + 1}, 1)", "Every row of the day must be rewritten")

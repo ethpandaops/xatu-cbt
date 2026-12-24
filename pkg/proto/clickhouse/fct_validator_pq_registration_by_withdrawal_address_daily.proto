@@ -49,7 +49,7 @@ message FctValidatorPqRegistrationByWithdrawalAddressDaily {
   uint64 consolidation_moved_effective_balance = 28;
   // Effective balance in Gwei the registered validators of this group receive at the fork, from sources in any group
   uint64 consolidation_target_effective_balance = 29;
-  // Requests naming a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted
+  // Requests for a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted
   uint32 ignored_request_count = 30;
   // Effective balance in Gwei after the consolidations of the fork, of each registered validator that then holds more than 32 ETH, largest first. The other registered validators hold 32 ETH or less each: registered_effective_balance + consolidation_target_effective_balance minus the sum of this array in total
   repeated uint64 planned_effective_balances = 31;
@@ -103,7 +103,7 @@ message ListFctValidatorPqRegistrationByWithdrawalAddressDailyRequest {
   UInt64Filter consolidation_moved_effective_balance = 18 [(google.api.field_behavior) = OPTIONAL];
   // Filter by consolidation_target_effective_balance - Effective balance in Gwei the registered validators of this group receive at the fork, from sources in any group (optional)
   UInt64Filter consolidation_target_effective_balance = 19 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by ignored_request_count - Requests naming a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted (optional)
+  // Filter by ignored_request_count - Requests for a validator of this group, from any sender, that the consensus layer would refuse or that would not apply at the fork, by the same evaluation. Valid requests a later one replaced are not counted (optional)
   UInt32Filter ignored_request_count = 20 [(google.api.field_behavior) = OPTIONAL];
   // Filter by planned_effective_balances - Effective balance in Gwei after the consolidations of the fork, of each registered validator that then holds more than 32 ETH, largest first. The other registered validators hold 32 ETH or less each: registered_effective_balance + consolidation_target_effective_balance minus the sum of this array in total (optional)
   ArrayUInt64Filter planned_effective_balances = 21 [(google.api.field_behavior) = OPTIONAL];

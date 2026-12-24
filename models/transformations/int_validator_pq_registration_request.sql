@@ -26,8 +26,9 @@ dependencies:
 -- its target. Otherwise it is a registration, and the first 40 are the PQ public key.
 --
 -- VALIDATOR_PQ_REGISTRATION_CONTRACT is the address of the contract, unset until the contract is deployed. Without it
--- no log matches. Intervals that ran without it, or with another address, count as done, so when it changes, clear
--- the intervals since the contract was deployed.
+-- no log matches, but the intervals still count as done. So after setting it, clear the intervals since the contract
+-- was deployed. When replacing one address with another, first truncate int_validator_pq_registration_request_local on
+-- the cluster too: a re-run only overwrites rows it produces again, so the old contract's rows would stay.
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH records AS (
     SELECT block_number, transaction_hash, log_index, lower(substring(assumeNotNull(data), 3)) AS record
