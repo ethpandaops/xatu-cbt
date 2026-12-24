@@ -96,6 +96,17 @@ table(
     "status LowCardinality(String)",
     "ReplacingMergeTree(updated_date_time) ORDER BY (validator_index, day_start_date)",
 )
+table(
+    "fct_validator_operation_daily",
+    "updated_date_time DateTime, day_start_date Date, operation LowCardinality(String), amount Nullable(UInt64)",
+    "ReplacingMergeTree(updated_date_time) ORDER BY (day_start_date, operation)",
+)
+table(
+    "fct_validator_exit_by_entity_daily",
+    "updated_date_time DateTime, day_start_date Date, organisation String, voluntary_exit_effective_balance UInt64, "
+    "exit_request_effective_balance UInt64",
+    "ReplacingMergeTree(updated_date_time) ORDER BY (day_start_date, organisation)",
+)
 
 # index: (address, ETH, organisation, operator)
 validators = {
@@ -172,6 +183,11 @@ insert("dim_validator", "validator_index, withdrawal_address, credential_type, a
 insert("fct_validator_balance_daily", "updated_date_time, day_start_date, validator_index, effective_balance, status",
        [(1, START // DAY + day, i, max((d, e) for d, e in held.items() if d <= day)[1] * ETH, "active_ongoing")
         for i, (_, held) in new.items() for day in range(16) if day >= min(held)])
+insert("fct_validator_operation_daily", "updated_date_time, day_start_date, operation, amount",
+       [(1, START // DAY, "deposit", 32 * ETH), (0, START // DAY, "deposit", 5 * ETH), (1, START // DAY, "top_up", 3 * ETH),
+        (1, START // DAY, "withdrawal_full", 64 * ETH), (1, START // DAY, "exit_request", None), (1, START // DAY + 1, "deposit", 7 * ETH)])
+insert("fct_validator_exit_by_entity_daily", "updated_date_time, day_start_date, organisation, voluntary_exit_effective_balance, exit_request_effective_balance",
+       [(1, START // DAY + 1, "a", 32 * ETH, 1 * ETH), (0, START // DAY + 1, "a", 9 * ETH, 0), (1, START // DAY + 1, "b", 0, 64 * ETH), (1, START // DAY + 2, "a", 0, 0)])
 render(MOVEMENT, 1000, START + 3600, START + 15 * DAY + 60)
 rows = f"SELECT %s FROM {MOVEMENT} FINAL WHERE day_start_date = {date('%d')}"
 arrays = ("(arraySlice(arrayMap(x -> x / 1000000000, activated_effective_balances), 1, 3), "
@@ -186,3 +202,5 @@ expect(rows % (f"requested_consolidation_effective_balance / {ETH}", 1), 32, "On
 expect(rows % (f"(active_validator_count, active_effective_balance / {ETH})", 3),
        f"({len(validators) - 3 + len(new)}, {sum(e for i, (_, e, _, _) in validators.items() if i not in (2, 3, 14)) + 2048 + 32 + 1024 + 32})",
        "Validators that left must not count as active")
+expect(f"SELECT groupArray((deposit_amount / {ETH}, exit_effective_balance / {ETH})) FROM (SELECT * FROM {MOVEMENT} FINAL ORDER BY day_start_date LIMIT 3)",
+       "[(35, NULL), (7, 97), (0, 0)]", "Deposits and exits must be the totals of their tables, and unknown exits NULL")

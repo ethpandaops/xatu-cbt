@@ -17,12 +17,18 @@ tags:
 dependencies:
   - "{{transformation}}.fct_validator_balance_daily"
   - "{{transformation}}.fct_validator_event"
+  - "{{transformation}}.fct_validator_operation_daily"
+  - "{{transformation}}.fct_validator_exit_by_entity_daily"
   - "{{transformation}}.dim_validator"
 ---
--- Active stake at the end of each day, what validators under 64 ETH asked to
--- consolidate that day, and what the validators activated on the day and on each of
--- the 14 days before it hold by then, as deposits top many of them up only later.
--- Each run rewrites every day it touches.
+-- Active stake at the end of each day, what was deposited, started to exit and was
+-- asked to be consolidated out of validators under 64 ETH that day, and what the
+-- validators activated on the day and on each of the 14 days before it hold by then,
+-- as deposits top many of them up only later. Each run rewrites every day it touches.
+--
+-- Deposits and exits are the totals of fct_validator_operation_daily and
+-- fct_validator_exit_by_entity_daily. The latter starts at Electra, so exits are NULL
+-- before it.
 --
 -- The snapshot of a day is the start of its last epoch, as in
 -- fct_validator_balance_daily. Requests count from the snapshot of the day before to
@@ -43,6 +49,19 @@ WITH
         FROM {{ index .dep "{{transformation}}" "fct_validator_balance_daily" "helpers" "from" }} FINAL
         WHERE day_start_date BETWEEN toDate(fromUnixTimestamp({{ .bounds.start }})) AND toDate(fromUnixTimestamp({{ .bounds.end }}))
           AND status IN ('active_ongoing', 'active_exiting', 'active_slashed')
+        GROUP BY day_start_date
+    ),
+    deposited AS (
+        SELECT day_start_date, sum(ifNull(amount, 0)) AS amount
+        FROM {{ index .dep "{{transformation}}" "fct_validator_operation_daily" "helpers" "from" }} FINAL
+        WHERE day_start_date BETWEEN toDate(fromUnixTimestamp({{ .bounds.start }})) AND toDate(fromUnixTimestamp({{ .bounds.end }}))
+          AND operation IN ('deposit', 'top_up')
+        GROUP BY day_start_date
+    ),
+    exited AS (
+        SELECT day_start_date, toNullable(sum(voluntary_exit_effective_balance + exit_request_effective_balance)) AS effective_balance
+        FROM {{ index .dep "{{transformation}}" "fct_validator_exit_by_entity_daily" "helpers" "from" }} FINAL
+        WHERE day_start_date BETWEEN toDate(fromUnixTimestamp({{ .bounds.start }})) AND toDate(fromUnixTimestamp({{ .bounds.end }}))
         GROUP BY day_start_date
     ),
     -- A validator consolidates once, so its first request is its only one. A request
@@ -106,11 +125,15 @@ SELECT
     d.day_start_date AS day_start_date,
     toUInt32(ac.validators) AS active_validator_count,
     toUInt64(ac.effective_balance) AS active_effective_balance,
+    toUInt64(de.amount) AS deposit_amount,
+    ex.effective_balance AS exit_effective_balance,
     toUInt64(r.effective_balance) AS requested_consolidation_effective_balance,
     arrayMap(days_ago -> toUInt64(g.effective_balances[toUInt8(days_ago)]), range(15)) AS activated_effective_balances,
     arrayMap(days_ago -> toUInt64(g.large_effective_balances[toUInt8(days_ago)]), range(15)) AS activated_large_effective_balances
 FROM days AS d
 GLOBAL INNER JOIN active AS ac ON ac.day_start_date = d.day_start_date
+GLOBAL LEFT JOIN deposited AS de ON de.day_start_date = d.day_start_date
+GLOBAL LEFT JOIN exited AS ex ON ex.day_start_date = d.day_start_date
 GLOBAL LEFT JOIN requested AS r ON r.day_start_date = d.day_start_date
 GLOBAL LEFT JOIN growth AS g ON g.day_start_date = d.day_start_date
 SETTINGS join_use_nulls = 0, parallel_distributed_insert_select = 0
