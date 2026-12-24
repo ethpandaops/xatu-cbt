@@ -177,10 +177,10 @@ expect(f"SELECT (uniqExact(day_start_date), countIf(organisation = 'before')) FR
        "Only days the bounds touch are written, under the current attribution")
 
 insert("dim_validator_attribution", "updated_date_time, validator_index, from_epoch, to_epoch, organisation, operator_organisation, operator",
-       [(2, i, 0, 1, "c", "o", "x") for i in (9, 10)] + [(2, i, 1, None, "e", "o", "x") for i in (9, 10)])
+       [(2, i, 0, 1, "", "", "") for i in range(11, 15)] + [(2, i, 1, None, "e", "o", "x") for i in range(11, 15)])
 render(UPTAKE, 3000, START, START + 1)
-expect(f"SELECT count() FROM {UPTAKE} FINAL WHERE day_start_date = {date(0)} AND organisation IN ('c', 'e')", 2,
-       "An entity a recount drops must keep a row of zeros")
+expect(rows % (0, "e", "o"), "(64, 0, 0)", "A recount must go by the current attribution")
+expect(rows % (0, "unknown", "unknown"), "(0, 0, 0)", "An entity a recount drops must go to zero")
 expect(f"SELECT max(updated_date_time) FROM {UPTAKE} FINAL WHERE day_start_date = {date(1)}", "toDateTime(2000)",
        "Other days must be left alone")
 
