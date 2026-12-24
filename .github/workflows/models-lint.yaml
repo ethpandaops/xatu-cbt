@@ -43,6 +43,8 @@ on:
       - 'migrations/*_validator_attribution.up.sql'
       - 'scripts/test-validator-queue-and-exits.py'
       - 'migrations/*_validator_queue_and_exits.up.sql'
+      - 'scripts/test-validator-consolidation-uptake.py'
+      - 'migrations/*_validator_consolidation_uptake.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -135,6 +137,20 @@ jobs:
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
           timeout 60 sh -c 'until docker exec clickhouse clickhouse-client -q "SELECT 1"; do sleep 1; done'
           docker exec -i clickhouse clickhouse-client --multiquery < "$RUNNER_TEMP/validator-queue-and-exits.sql"
+
+  validator_consolidation_uptake:
+    name: validator consolidation uptake fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test which stake is left to consolidate, asked for and newly activated
+        run: |
+          python3 scripts/test-validator-consolidation-uptake.py > "$RUNNER_TEMP/validator-consolidation-uptake.sql"
+          docker run -d --name clickhouse -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
+          timeout 60 sh -c 'until docker exec clickhouse clickhouse-client -q "SELECT 1"; do sleep 1; done'
+          docker exec -i clickhouse clickhouse-client --multiquery < "$RUNNER_TEMP/validator-consolidation-uptake.sql"
 
   finality:
     name: finality model fixtures
