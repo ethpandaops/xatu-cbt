@@ -43,6 +43,8 @@ on:
       - 'migrations/*_validator_attribution.up.sql'
       - 'scripts/test-validator-queue-and-exits.py'
       - 'migrations/*_validator_queue_and_exits.up.sql'
+      - 'scripts/test-validator-pq-registrations.py'
+      - 'migrations/*_validator_pq_registration.up.sql'
       - '.github/workflows/models-lint.yaml'
   workflow_dispatch:
 
@@ -135,6 +137,20 @@ jobs:
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
           timeout 60 sh -c 'until docker exec clickhouse clickhouse-client -q "SELECT 1"; do sleep 1; done'
           docker exec -i clickhouse clickhouse-client --multiquery < "$RUNNER_TEMP/validator-queue-and-exits.sql"
+
+  validator_pq_registrations:
+    name: validator PQ registration fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Test which registrations and consolidations count, and what they leave each group with
+        run: |
+          python3 scripts/test-validator-pq-registrations.py > "$RUNNER_TEMP/validator-pq-registrations.sql"
+          docker run -d --name clickhouse -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}"
+          timeout 60 sh -c 'until docker exec clickhouse clickhouse-client -q "SELECT 1"; do sleep 1; done'
+          docker exec -i clickhouse clickhouse-client --multiquery < "$RUNNER_TEMP/validator-pq-registrations.sql"
 
   finality:
     name: finality model fixtures
