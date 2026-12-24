@@ -102,7 +102,7 @@ table(
 table(
     "canonical_beacon_validators",
     "meta_network_name String, epoch_start_date_time DateTime, `index` UInt32, effective_balance Nullable(UInt64)",
-    "ReplacingMergeTree ORDER BY (epoch_start_date_time, `index`)",
+    "ReplacingMergeTree ORDER BY (meta_network_name, epoch_start_date_time, `index`)",
 )
 table(
     "fct_validator_operation_daily",
@@ -157,8 +157,10 @@ insert("fct_validator_balance_daily", BALANCES,
        [(1, START // DAY + day, i, 0 if status(i, day) == "withdrawal_done" else eth * ETH, status(i, day))
         for day in range(-20, 36) for i, (_, eth, _, _) in validators.items()])
 
-guard = statements(UPTAKE, 1000, START, START + 9 * DAY + 1)[0]
-print(f"{guard} -- {{ serverError FUNCTION_THROW_IF_VALUE_IS_NON_ZERO }}")
+# The guard's condition as a value, since the client exits with 0 when an expected error doesn't come
+for end, held in ((START + 9 * DAY, 0), (START + 9 * DAY + 1, 1)):
+    guard = re.search(r"throwIf\(\s*(.*),\s*'", statements(UPTAKE, 1000, START, end)[0], re.S)[1]
+    expect(f"SELECT {guard}", held, "A run past the latest epoch of dim_validator must be held, and no other")
 rows = (f"SELECT (consolidatable_effective_balance / {ETH}, queued_effective_balance / {ETH}, requested_effective_balance_next_28d / {ETH}) "
         f"FROM {UPTAKE} FINAL WHERE day_start_date = {date('%d')} AND organisation = '%s' AND operator_organisation = '%s'")
 for bounds, task in (((START + 3600, START + 7200), 1000), ((START + 3600, START + 4 * DAY), 2000)):
@@ -188,16 +190,17 @@ new = {
     21: (0, 1, {1: 1024}),
     22: (-1, -1, {-1: 32}),
     23: (-20, -15, {-15: 32}),
+    24: (-20, -20, {-20: 31}),
 }
 insert("fct_validator_balance_daily", BALANCES, [(0, START // DAY + d, i, 9 * ETH, "active_ongoing") for d, i in ((-1, 20), (1, 21))])
 insert("fct_validator_balance_daily", BALANCES,
        [(1, START // DAY + day, i, (max((d, e) for d, e in held.items() if d <= day)[1] if day >= active else 32) * ETH,
-         "active_ongoing" if day >= active else "pending_queued")
+         ("active_slashed" if i == 24 else "active_ongoing") if day >= active else "pending_queued" if day == active - 1 else "pending_initialized")
         for i, (known, active, held) in new.items() for day in range(known, 17)])
 exit_epoch = GENESIS + (snapshot(0) - 9) // 32 * 384
 insert("canonical_beacon_validators", "meta_network_name, epoch_start_date_time, `index`, effective_balance",
        [("mainnet", exit_epoch, 17, 64 * ETH), ("mainnet", exit_epoch, 18, 40 * ETH), ("mainnet", exit_epoch + 384, 18, 32 * ETH),
-        ("mainnet", exit_epoch, 6, 32 * ETH)])
+        ("mainnet", exit_epoch, 6, 32 * ETH), ("hoodi", exit_epoch, 18, 8 * ETH)])
 insert("fct_validator_operation_daily", "updated_date_time, day_start_date, operation, amount", [(0, START // DAY, "deposit", 5 * ETH)])
 insert("fct_validator_operation_daily", "updated_date_time, day_start_date, operation, amount",
        [(1, START // DAY, "deposit", 32 * ETH), (1, START // DAY, "top_up", 3 * ETH), (1, START // DAY, "withdrawal_full", 64 * ETH),
@@ -218,5 +221,5 @@ expect(rows % ("arraySum(activated_effective_balances)", 15), 1024 * ETH, "And n
 expect(rows % (f"(requested_consolidation_effective_balance / {ETH}, exit_effective_balance / {ETH}, deposit_amount / {ETH})", 0), "(33, 104, 35)",
        "A request at the snapshot must count that day, an exit once with the stake it had then, and deposits with top-ups")
 expect(rows % (f"(active_validator_count, active_effective_balance / {ETH})", 3),
-       f"({len(validators) - 3 + len(new)}, {sum(e for i, (_, e, _, _) in validators.items() if i not in (2, 3, 15)) + 2048 + 1024 + 32 + 32})",
+       f"({len(validators) - 3 + len(new)}, {sum(e for i, (_, e, _, _) in validators.items() if i not in (2, 3, 15)) + 2048 + 1024 + 32 + 32 + 31})",
        "Validators that left must not count as active")
