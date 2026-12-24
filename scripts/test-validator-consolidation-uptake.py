@@ -33,19 +33,21 @@ def target(name):
     table(name, columns, f"ReplacingMergeTree({version}) ORDER BY {key}")
 
 
-def render(model, task, start, end):
+def statements(model, task, start, end):
     sql = Path(f"models/transformations/{model}.sql").read_text().split("---\n", 2)[2]
     sql = re.sub(r'{{ index .dep "{{\w+}}" "(\w+)" "helpers" "from" }}', r"\1", sql)
-    sql = sql.replace("`{{ .self.database }}`.`{{ .self.table }}`", model)
+    sql = sql.replace("`{{ .self.database }}`.`{{ .self.table }}`", model).replace("`{{ .self.database }}`.", "")
     sql = re.sub(r"{{ if eq \.env\.NETWORK .*?}}(.*?){{ end }}", r"\1", sql, flags=re.S)
-    values = {".task.start": task, ".bounds.start": start, ".bounds.end": end, ".env.GENESIS_TIMESTAMP": GENESIS}
+    values = {".task.start": task, ".bounds.start": start, ".bounds.end": end, ".env.GENESIS_TIMESTAMP": GENESIS, ".env.NETWORK": "mainnet"}
     for name, value in values.items():
         sql = sql.replace("{{ %s }}" % name, str(value))
     if "{{" in sql:
         raise ValueError(f"{model} has a template this check cannot render: {re.findall(r'{{.*?}}', sql)}")
-    for statement in sql.split(";"):
-        if re.sub(r"--[^\n]*", "", statement).strip():
-            print(statement.strip() + ";")
+    return [s.strip() + ";" for s in sql.split(";") if re.sub(r"--[^\n]*", "", s).strip()]
+
+
+def render(model, task, start, end):
+    print("\n".join(statements(model, task, start, end)))
 
 
 def insert(table, columns, rows):
@@ -62,7 +64,7 @@ def snapshot(day):
 
 
 def event(index, kind, slot):
-    return (slot, GENESIS + slot * 12, index, kind)
+    return (slot, GENESIS + slot * 12, GENESIS + slot // 32 * 384, index, kind)
 
 
 def date(day):
@@ -74,20 +76,21 @@ for name in (UPTAKE, MOVEMENT):
     target(name)
 table(
     "dim_validator",
-    "validator_index UInt32, withdrawal_address Nullable(String), credential_type LowCardinality(String), "
-    "activation_epoch Nullable(UInt32)",
-    "ReplacingMergeTree ORDER BY validator_index",
+    "epoch_start_date_time DateTime, validator_index UInt32, withdrawal_address Nullable(String), "
+    "credential_type LowCardinality(String)",
+    "ReplacingMergeTree(epoch_start_date_time) ORDER BY validator_index",
 )
 table(
     "dim_validator_attribution",
-    "validator_index UInt32, from_epoch UInt32, to_epoch Nullable(UInt32), organisation LowCardinality(String), "
-    "allocator LowCardinality(String), operator_organisation LowCardinality(String), operator String, "
-    "principal LowCardinality(String), custodian LowCardinality(String)",
-    "ReplacingMergeTree ORDER BY (validator_index, from_epoch)",
+    "updated_date_time DateTime, validator_index UInt32, from_epoch UInt32, to_epoch Nullable(UInt32), "
+    "organisation LowCardinality(String), allocator LowCardinality(String), operator_organisation LowCardinality(String), "
+    "operator String, principal LowCardinality(String), custodian LowCardinality(String)",
+    "ReplacingMergeTree(updated_date_time) ORDER BY (validator_index, from_epoch)",
 )
 table(
     "fct_validator_event",
-    "slot UInt32, slot_start_date_time DateTime, validator_index UInt32, event_type LowCardinality(String)",
+    "slot UInt32, slot_start_date_time DateTime, epoch_start_date_time DateTime, validator_index UInt32, "
+    "event_type LowCardinality(String)",
     "ReplacingMergeTree ORDER BY (validator_index, slot_start_date_time, event_type)",
 )
 table(
@@ -97,110 +100,123 @@ table(
     "ReplacingMergeTree(updated_date_time) ORDER BY (validator_index, day_start_date)",
 )
 table(
+    "canonical_beacon_validators",
+    "meta_network_name String, epoch_start_date_time DateTime, `index` UInt32, effective_balance Nullable(UInt64)",
+    "ReplacingMergeTree ORDER BY (epoch_start_date_time, `index`)",
+)
+table(
     "fct_validator_operation_daily",
     "updated_date_time DateTime, day_start_date Date, operation LowCardinality(String), amount Nullable(UInt64)",
     "ReplacingMergeTree(updated_date_time) ORDER BY (day_start_date, operation)",
 )
-table(
-    "fct_validator_exit_by_entity_daily",
-    "updated_date_time DateTime, day_start_date Date, organisation String, voluntary_exit_effective_balance UInt64, "
-    "exit_request_effective_balance UInt64",
-    "ReplacingMergeTree(updated_date_time) ORDER BY (day_start_date, organisation)",
-)
+BALANCES = "updated_date_time, day_start_date, validator_index, effective_balance, status"
 
 # index: (address, ETH, organisation, operator)
 validators = {
-    # An address with three small validators and a large one
-    1: ("0xa", 32, "a", "x"), 2: ("0xa", 33, "a", "x"), 3: ("0xa", 32, "a", "x"), 4: ("0xa", 2048, "a", "x"),
-    # Alone at its address, or in its attribution there
-    5: ("0xb", 32, "a", "x"), 6: ("0xc", 32, "b", "x"), 7: ("0xc", 32, "b", "y"),
+    # An address with three small validators, a large one and one that holds just enough not to be small
+    1: ("0xa", 32, "a", "x"), 2: ("0xa", 33, "a", "x"), 3: ("0xa", 32, "a", "x"), 4: ("0xa", 2048, "a", "x"), 5: ("0xa", 512, "a", "x"),
+    # Alone at its address, and alone in its attribution there
+    6: ("0xb", 32, "b", "x"), 7: ("0xc", 32, "b", "x"), 8: ("0xc", 32, "b", "y"),
     # Mostly consolidated: two that average 64 ETH
-    8: ("0xd", 32, "c", "x"), 9: ("0xd", 96, "c", "x"),
-    # No attribution, and 0x00 credentials until the third day
-    10: ("0xe", 32, "", ""), 11: ("0xe", 32, "", ""), 12: ("0xe", 32, "", ""),
-    # Left 0x00 credentials behind only later than all of this
-    13: ("0xe", 32, "", ""),
+    9: ("0xd", 32, "c", "x"), 10: ("0xd", 96, "c", "x"),
+    # No attribution, one with 0x00 credentials until the third day and one with them until after all of this
+    11: ("0xe", 32, "", ""), 12: ("0xe", 32, "", ""), 13: ("0xe", 32, "", ""), 14: ("0xe", 32, "", ""),
     # A source that holds 2,048 ETH
-    14: ("0xa", 2048, "a", "x"),
+    15: ("0xa", 2048, "a", "x"),
+    # Left alone by one that asked to exit
+    16: ("0xf", 32, "d", "x"), 17: ("0xf", 32, "d", "x"),
+    18: ("0xb", 40, "b", "z"),
 }
-insert("dim_validator", "validator_index, withdrawal_address, credential_type, activation_epoch",
-       [(i, a, "0x00" if i == 13 else "0x01", 1000) for i, (a, _, _, _) in validators.items()])
-insert("dim_validator_attribution", "validator_index, from_epoch, to_epoch, organisation, operator_organisation, operator",
-       [(1, 0, 900, "before", "z", "z"), (1, 900, None, "a", "o", "x")]
-       + [(i, 0, None, o, o and "o", x) for i, (_, _, o, x) in validators.items() if i != 1])
+insert("dim_validator", "epoch_start_date_time, validator_index, withdrawal_address, credential_type",
+       [(START + 9 * DAY, i, a, "0x00" if i == 14 else "0x01") for i, (a, _, _, _) in validators.items()])
+insert("dim_validator_attribution", "updated_date_time, validator_index, from_epoch, to_epoch, organisation, operator_organisation, operator",
+       [(1, 1, 0, 900, "before", "z", "z"), (1, 1, 900, None, "a", "o", "x")]
+       + [(1, i, 0, None, o, o and "o", x) for i, (_, _, o, x) in validators.items() if i != 1])
 asked = {
     2: snapshot(0),  # the last slot of the first day's snapshot
     3: snapshot(0) + 1,  # the first after it
     1: snapshot(28),  # the last of the 28 days, and
-    11: snapshot(28) + 1,  # just past them
-    14: snapshot(1),
+    12: snapshot(28) + 1,  # just past them
+    15: snapshot(1),
 }
-insert("fct_validator_event", "slot, slot_start_date_time, validator_index, event_type",
+insert("fct_validator_event", "slot, slot_start_date_time, epoch_start_date_time, validator_index, event_type",
        [event(i, "consolidation_source", slot) for i, slot in asked.items()]
-       + [event(12, "bls_to_execution_change", snapshot(1) + 1), event(5, "voluntary_exit", snapshot(0) - 9)])
+       + [event(13, "bls_to_execution_change", snapshot(1) + 1), event(17, "voluntary_exit", snapshot(0) - 9),
+          event(17, "exit_request", snapshot(0) - 9), event(18, "voluntary_exit", snapshot(0) - 8)])
 
 
 def status(i, day):
     if i in asked and asked[i] <= snapshot(day):
-        return "active_exiting" if day < 3 or i in (1, 11) else "exited_unslashed" if day < 6 else "withdrawal_done"
-    return "active_exiting" if i == 5 else "active_ongoing"
+        return "active_exiting" if day < 3 or i in (1, 12) else "exited_unslashed" if day < 6 else "withdrawal_done"
+    return "active_exiting" if i in (17, 18) else "active_ongoing"
 
 
-insert("fct_validator_balance_daily", "updated_date_time, day_start_date, validator_index, effective_balance, status",
+# Rows a later one replaces go in first, as ClickHouse drops duplicates within an insert
+insert("fct_validator_balance_daily", BALANCES, [(0, START // DAY + d, i, 9 * ETH, "active_ongoing") for d in (0, 3, 28) for i in (1, 2, 11, 17)])
+insert("fct_validator_balance_daily", BALANCES,
        [(1, START // DAY + day, i, 0 if status(i, day) == "withdrawal_done" else eth * ETH, status(i, day))
-        for day in range(-1, 31) for i, (_, eth, _, _) in validators.items()]
-       + [(0, START // DAY, 1, 9999 * ETH, "active_ongoing")])
+        for day in range(-20, 36) for i, (_, eth, _, _) in validators.items()])
 
-render(UPTAKE, 1000, START + 3600, START + 2 * DAY)
+guard = statements(UPTAKE, 1000, START, START + 9 * DAY + 1)[0]
+print(f"{guard} -- {{ serverError FUNCTION_THROW_IF_VALUE_IS_NON_ZERO }}")
 rows = (f"SELECT (consolidatable_effective_balance / {ETH}, queued_effective_balance / {ETH}, requested_effective_balance_next_28d / {ETH}) "
         f"FROM {UPTAKE} FINAL WHERE day_start_date = {date('%d')} AND organisation = '%s' AND operator_organisation = '%s'")
-expect(rows % (0, "a", "o"), "(64, 33, 64)", "A request at the snapshot must be queued, and later ones asked for up to 28 days on")
+for bounds, task in (((START + 3600, START + 7200), 1000), ((START + 3600, START + 4 * DAY), 2000)):
+    render(UPTAKE, task, *bounds)
+    expect(rows % (0, "a", "o"), "(64, 33, 64)", "A request at the snapshot must be queued, and later ones asked for up to 28 days on")
+    expect(rows % (0, "b", "o"), "(0, 0, 0)", "Validators at other addresses or under other attributions must not count together")
+    expect(rows % (0, "c", "o"), "(0, 0, 0)", "A group that averages 64 ETH must have none left")
+    expect(rows % (0, "d", "o"), "(0, 0, 0)", "A validator that asked to exit must not count, nor the one it leaves alone")
+    expect(rows % (0, "unknown", "unknown"), "(64, 0, 0)", "Validators must only count once their 0x00 credentials are gone, and requests past 28 days not at all")
 expect(rows % (1, "a", "o"), "(32, 65, 32)", "One small validator beside a large one must still count once the others left")
-expect(rows % (0, "b", "o"), "(0, 0, 0)", "Validators under different attributions must not count together")
-expect(rows % (0, "c", "o"), "(0, 0, 0)", "A group that averages 64 ETH must have none left")
-expect(rows % (0, "unknown", "unknown"), "(64, 0, 0)", "Validators must count once their 0x00 credentials are gone, and requests past 28 days not at all")
+expect(rows % (4, "a", "o"), "(32, 65, 32)", "Sources must stay queued after they exit")
 expect(rows % (2, "unknown", "unknown"), "(96, 0, 32)", "A credential change must count from its own day on")
-expect(f"SELECT uniqExact(day_start_date) FROM {UPTAKE}", 3, "Only days the bounds touch are written")
+expect(f"SELECT (uniqExact(day_start_date), countIf(organisation = 'before')) FROM {UPTAKE}", "(5, 0)",
+       "Only days the bounds touch are written, under the current attribution")
 
-insert("dim_validator_attribution", "validator_index, from_epoch, to_epoch, organisation, operator_organisation, operator",
-       [(i, 0, 1, "c", "o", "x") for i in (8, 9)] + [(i, 1, None, "d", "o", "x") for i in (8, 9)])
-print("OPTIMIZE TABLE dim_validator_attribution_local FINAL;")
-render(UPTAKE, 2000, START, START + 1)
-expect(f"SELECT count() FROM {UPTAKE} FINAL WHERE day_start_date = {date(0)} AND organisation = 'c'", 1,
+insert("dim_validator_attribution", "updated_date_time, validator_index, from_epoch, to_epoch, organisation, operator_organisation, operator",
+       [(2, i, 0, 1, "c", "o", "x") for i in (9, 10)] + [(2, i, 1, None, "e", "o", "x") for i in (9, 10)])
+render(UPTAKE, 3000, START, START + 1)
+expect(f"SELECT count() FROM {UPTAKE} FINAL WHERE day_start_date = {date(0)} AND organisation IN ('c', 'e')", 2,
        "An entity a recount drops must keep a row of zeros")
-expect(f"SELECT max(updated_date_time) FROM {UPTAKE} FINAL WHERE day_start_date = {date(1)}", "toDateTime(1000)",
+expect(f"SELECT max(updated_date_time) FROM {UPTAKE} FINAL WHERE day_start_date = {date(1)}", "toDateTime(2000)",
        "Other days must be left alone")
 
-epoch = lambda day, second=0: -(-(START + day * DAY + second - GENESIS) // 384)
+# index: days its balance is known from, when it activated, and what it held from then on
 new = {
-    20: (epoch(0), {0: 32, 1: 2048}),  # activated on the first day, topped up on the next
-    21: (epoch(0, DAY - 1) - 1, {0: 32}),
-    22: (epoch(1), {1: 1024}),  # the first epoch of the second day
-    23: (epoch(0) - 1, {0: 32}),  # the last of the day before
+    20: (-2, 0, {0: 32, 1: 2048}),  # activated on the first day after two pending, topped up on the next
+    21: (0, 1, {1: 1024}),
+    22: (-1, -1, {-1: 32}),
+    23: (-20, -15, {-15: 32}),
 }
-insert("dim_validator", "validator_index, withdrawal_address, credential_type, activation_epoch",
-       [(i, "0xf", "0x02", e) for i, (e, _) in new.items()])
-insert("fct_validator_balance_daily", "updated_date_time, day_start_date, validator_index, effective_balance, status",
-       [(1, START // DAY + day, i, max((d, e) for d, e in held.items() if d <= day)[1] * ETH, "active_ongoing")
-        for i, (_, held) in new.items() for day in range(16) if day >= min(held)])
+insert("fct_validator_balance_daily", BALANCES, [(0, START // DAY + d, i, 9 * ETH, "active_ongoing") for d, i in ((-1, 20), (1, 21))])
+insert("fct_validator_balance_daily", BALANCES,
+       [(1, START // DAY + day, i, (max((d, e) for d, e in held.items() if d <= day)[1] if day >= active else 32) * ETH,
+         "active_ongoing" if day >= active else "pending_queued")
+        for i, (known, active, held) in new.items() for day in range(known, 17)])
+exit_epoch = GENESIS + (snapshot(0) - 9) // 32 * 384
+insert("canonical_beacon_validators", "meta_network_name, epoch_start_date_time, `index`, effective_balance",
+       [("mainnet", exit_epoch, 17, 64 * ETH), ("mainnet", exit_epoch, 18, 40 * ETH), ("mainnet", exit_epoch + 384, 18, 32 * ETH),
+        ("mainnet", exit_epoch, 6, 32 * ETH)])
+insert("fct_validator_operation_daily", "updated_date_time, day_start_date, operation, amount", [(0, START // DAY, "deposit", 5 * ETH)])
 insert("fct_validator_operation_daily", "updated_date_time, day_start_date, operation, amount",
-       [(1, START // DAY, "deposit", 32 * ETH), (0, START // DAY, "deposit", 5 * ETH), (1, START // DAY, "top_up", 3 * ETH),
-        (1, START // DAY, "withdrawal_full", 64 * ETH), (1, START // DAY, "exit_request", None), (1, START // DAY + 1, "deposit", 7 * ETH)])
-insert("fct_validator_exit_by_entity_daily", "updated_date_time, day_start_date, organisation, voluntary_exit_effective_balance, exit_request_effective_balance",
-       [(1, START // DAY + 1, "a", 32 * ETH, 1 * ETH), (0, START // DAY + 1, "a", 9 * ETH, 0), (1, START // DAY + 1, "b", 0, 64 * ETH), (1, START // DAY + 2, "a", 0, 0)])
-render(MOVEMENT, 1000, START + 3600, START + 15 * DAY + 60)
-rows = f"SELECT %s FROM {MOVEMENT} FINAL WHERE day_start_date = {date('%d')}"
+       [(1, START // DAY, "deposit", 32 * ETH), (1, START // DAY, "top_up", 3 * ETH), (1, START // DAY, "withdrawal_full", 64 * ETH),
+        (1, START // DAY, "exit_request", None), (1, START // DAY + 1, "deposit", 7 * ETH)])
 arrays = ("(arraySlice(arrayMap(x -> x / 1000000000, activated_effective_balances), 1, 3), "
           "arraySlice(arrayMap(x -> x / 1000000000, activated_large_effective_balances), 1, 3))")
-expect(rows % (arrays, 0), "([64, 32, 0], [0, 0, 0])", "Validators must count on the day their activation epoch starts")
-expect(rows % (arrays, 1), "([1024, 2080, 32], [1024, 2048, 0])", "Stake must be what it is on the day, by days since activation")
-expect(rows % ("(activated_effective_balances[15], length(activated_effective_balances))", 14), f"({2080 * ETH}, 15)",
+rows = f"SELECT %s FROM {MOVEMENT} FINAL WHERE day_start_date = {date('%d')}"
+for bounds, task in (((START + DAY + 60, START + DAY + 120), 1000), ((START + 3600, START + 15 * DAY + 60), 2000)):
+    render(MOVEMENT, task, *bounds)
+    expect(rows % (arrays, 1), "([1024, 2048, 32], [1024, 2048, 0])", "Stake must be what it is on the day, by days since activation")
+    expect(rows % (f"(requested_consolidation_effective_balance / {ETH}, exit_effective_balance, deposit_amount / {ETH})", 1), "(32, 0, 7)",
+           "A request after the snapshot must count the next day, large sources never, and a day without exits as zero")
+expect(rows % (arrays, 0), "([32, 32, 0], [0, 0, 0])", "Validators must count from the day they are no longer pending")
+expect(rows % ("arraySum(activated_effective_balances)", 0), 64 * ETH, "Those activated 15 days ago must not count")
+expect(rows % ("(activated_effective_balances[15], length(activated_effective_balances))", 14), f"({2048 * ETH}, 15)",
        "Validators must count until 14 days after they activated")
 expect(rows % ("arraySum(activated_effective_balances)", 15), 1024 * ETH, "And no longer")
-expect(rows % (f"requested_consolidation_effective_balance / {ETH}", 0), 33, "A request at the snapshot must count that day")
-expect(rows % (f"requested_consolidation_effective_balance / {ETH}", 1), 32, "One after it the next, and large sources never")
+expect(rows % (f"(requested_consolidation_effective_balance / {ETH}, exit_effective_balance / {ETH}, deposit_amount / {ETH})", 0), "(33, 104, 35)",
+       "A request at the snapshot must count that day, an exit once with the stake it had then, and deposits with top-ups")
 expect(rows % (f"(active_validator_count, active_effective_balance / {ETH})", 3),
-       f"({len(validators) - 3 + len(new)}, {sum(e for i, (_, e, _, _) in validators.items() if i not in (2, 3, 14)) + 2048 + 32 + 1024 + 32})",
+       f"({len(validators) - 3 + len(new)}, {sum(e for i, (_, e, _, _) in validators.items() if i not in (2, 3, 15)) + 2048 + 1024 + 32 + 32})",
        "Validators that left must not count as active")
-expect(f"SELECT groupArray((deposit_amount / {ETH}, exit_effective_balance / {ETH})) FROM (SELECT * FROM {MOVEMENT} FINAL ORDER BY day_start_date LIMIT 3)",
-       "[(35, NULL), (7, 97), (0, 0)]", "Deposits and exits must be the totals of their tables, and unknown exits NULL")

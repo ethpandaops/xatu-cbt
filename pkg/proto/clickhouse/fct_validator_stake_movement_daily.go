@@ -177,32 +177,28 @@ func BuildListFctValidatorStakeMovementDailyQuery(req *ListFctValidatorStakeMove
 	// Add filter for column: exit_effective_balance
 	if req.ExitEffectiveBalance != nil {
 		switch filter := req.ExitEffectiveBalance.Filter.(type) {
-		case *NullableUInt64Filter_Eq:
+		case *UInt64Filter_Eq:
 			qb.AddCondition("exit_effective_balance", "=", filter.Eq)
-		case *NullableUInt64Filter_Ne:
+		case *UInt64Filter_Ne:
 			qb.AddCondition("exit_effective_balance", "!=", filter.Ne)
-		case *NullableUInt64Filter_Lt:
+		case *UInt64Filter_Lt:
 			qb.AddCondition("exit_effective_balance", "<", filter.Lt)
-		case *NullableUInt64Filter_Lte:
+		case *UInt64Filter_Lte:
 			qb.AddCondition("exit_effective_balance", "<=", filter.Lte)
-		case *NullableUInt64Filter_Gt:
+		case *UInt64Filter_Gt:
 			qb.AddCondition("exit_effective_balance", ">", filter.Gt)
-		case *NullableUInt64Filter_Gte:
+		case *UInt64Filter_Gte:
 			qb.AddCondition("exit_effective_balance", ">=", filter.Gte)
-		case *NullableUInt64Filter_Between:
+		case *UInt64Filter_Between:
 			qb.AddBetweenCondition("exit_effective_balance", filter.Between.Min, filter.Between.Max.GetValue())
-		case *NullableUInt64Filter_In:
+		case *UInt64Filter_In:
 			if len(filter.In.Values) > 0 {
 				qb.AddInCondition("exit_effective_balance", UInt64SliceToInterface(filter.In.Values))
 			}
-		case *NullableUInt64Filter_NotIn:
+		case *UInt64Filter_NotIn:
 			if len(filter.NotIn.Values) > 0 {
 				qb.AddNotInCondition("exit_effective_balance", UInt64SliceToInterface(filter.NotIn.Values))
 			}
-		case *NullableUInt64Filter_IsNull:
-			qb.AddIsNullCondition("exit_effective_balance")
-		case *NullableUInt64Filter_IsNotNull:
-			qb.AddIsNotNullCondition("exit_effective_balance")
 		default:
 			// Unsupported filter type
 		}

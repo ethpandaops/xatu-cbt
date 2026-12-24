@@ -3,14 +3,13 @@ syntax = "proto3";
 package cbt;
 
 import "common.proto";
-import "google/protobuf/wrappers.proto";
 import "google/api/annotations.proto";
 import "google/api/field_behavior.proto";
 import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Active stake at the end of each day, stake deposited, starting to exit and, in validators under 64 ETH, asked to be consolidated that day, and how large the validators activated over the last two weeks have grown
+// Active stake at the end of each day, stake deposited, starting to exit and, in validators under 64 ETH, asked to be consolidated that day, and how large the validators activated over the last two weeks have grown. The latest day is still filling
 message FctValidatorStakeMovementDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -22,8 +21,8 @@ message FctValidatorStakeMovementDaily {
   uint64 active_effective_balance = 14;
   // Gwei deposited that day, for new validators and top-ups, from fct_validator_operation_daily
   uint64 deposit_amount = 15;
-  // Effective balance in Gwei of validators that started to exit that day, from fct_validator_exit_by_entity_daily. NULL before Electra, where that table starts
-  google.protobuf.UInt64Value exit_effective_balance = 16;
+  // Effective balance in Gwei of validators that started to exit that day, without consolidation sources and slashed validators
+  uint64 exit_effective_balance = 16;
   // Effective balance in Gwei of sources under 64 ETH in consolidations asked for that day
   uint64 requested_consolidation_effective_balance = 17;
   // Effective balance in Gwei at the end of the day of the validators activated that day, then of those activated each of the 14 days before it
@@ -45,8 +44,8 @@ message ListFctValidatorStakeMovementDailyRequest {
   UInt64Filter active_effective_balance = 4 [(google.api.field_behavior) = OPTIONAL];
   // Filter by deposit_amount - Gwei deposited that day, for new validators and top-ups, from fct_validator_operation_daily (optional)
   UInt64Filter deposit_amount = 5 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by exit_effective_balance - Effective balance in Gwei of validators that started to exit that day, from fct_validator_exit_by_entity_daily. NULL before Electra, where that table starts (optional)
-  NullableUInt64Filter exit_effective_balance = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by exit_effective_balance - Effective balance in Gwei of validators that started to exit that day, without consolidation sources and slashed validators (optional)
+  UInt64Filter exit_effective_balance = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by requested_consolidation_effective_balance - Effective balance in Gwei of sources under 64 ETH in consolidations asked for that day (optional)
   UInt64Filter requested_consolidation_effective_balance = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by activated_effective_balances - Effective balance in Gwei at the end of the day of the validators activated that day, then of those activated each of the 14 days before it (optional)
@@ -89,7 +88,7 @@ message GetFctValidatorStakeMovementDailyResponse {
 
 // Query fct_validator_stake_movement_daily data
 service FctValidatorStakeMovementDailyService {
-  // List records | Active stake at the end of each day, stake deposited, starting to exit and, in validators under 64 ETH, asked to be consolidated that day, and how large the validators activated over the last two weeks have grown
+  // List records | Active stake at the end of each day, stake deposited, starting to exit and, in validators under 64 ETH, asked to be consolidated that day, and how large the validators activated over the last two weeks have grown. The latest day is still filling
   rpc List(ListFctValidatorStakeMovementDailyRequest) returns (ListFctValidatorStakeMovementDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_validator_stake_movement_daily"

@@ -15,20 +15,20 @@ tags:
   - daily
   - validator
 dependencies:
+  - "{{external}}.canonical_beacon_validators"
   - "{{transformation}}.fct_validator_balance_daily"
   - "{{transformation}}.fct_validator_event"
   - "{{transformation}}.fct_validator_operation_daily"
-  - "{{transformation}}.fct_validator_exit_by_entity_daily"
-  - "{{transformation}}.dim_validator"
 ---
 -- Active stake at the end of each day, what was deposited, started to exit and was
 -- asked to be consolidated out of validators under 64 ETH that day, and what the
 -- validators activated on the day and on each of the 14 days before it hold by then,
 -- as deposits top many of them up only later. Each run rewrites every day it touches.
 --
--- Deposits and exits are the totals of fct_validator_operation_daily and
--- fct_validator_exit_by_entity_daily. The latter starts at Electra, so exits are NULL
--- before it.
+-- Deposits are the totals of fct_validator_operation_daily. Exits are counted here as
+-- in fct_validator_exit_by_entity_daily, which only starts at Electra. A validator counts as
+-- activated on the first day it isn't pending at the end of. dim_validator would say
+-- when, but it runs hours behind and has no history of its own to start from.
 --
 -- The snapshot of a day is the start of its last epoch, as in
 -- fct_validator_balance_daily. Requests count from the snapshot of the day before to
@@ -58,10 +58,24 @@ WITH
           AND operation IN ('deposit', 'top_up')
         GROUP BY day_start_date
     ),
+    -- A validator starts to exit once, by a signed exit or a request, or both in a block
+    exits AS (
+        SELECT validator_index, min(epoch_start_date_time) AS exit_started_epoch_time, toDate(min(slot_start_date_time)) AS exit_day
+        FROM {{ index .dep "{{transformation}}" "fct_validator_event" "helpers" "from" }} FINAL
+        WHERE event_type IN ('voluntary_exit', 'exit_request')
+          AND slot_start_date_time >= toDateTime(toDate(fromUnixTimestamp({{ .bounds.start }})))
+          AND slot_start_date_time < toDateTime(toDate(fromUnixTimestamp({{ .bounds.end }}))) + INTERVAL 1 DAY
+        GROUP BY validator_index
+    ),
     exited AS (
-        SELECT day_start_date, toNullable(sum(voluntary_exit_effective_balance + exit_request_effective_balance)) AS effective_balance
-        FROM {{ index .dep "{{transformation}}" "fct_validator_exit_by_entity_daily" "helpers" "from" }} FINAL
-        WHERE day_start_date BETWEEN toDate(fromUnixTimestamp({{ .bounds.start }})) AND toDate(fromUnixTimestamp({{ .bounds.end }}))
+        SELECT e.exit_day AS day_start_date, sum(ifNull(s.effective_balance, 0)) AS effective_balance
+        FROM exits AS e
+        GLOBAL INNER JOIN (
+            SELECT epoch_start_date_time, `index` AS validator_index, effective_balance
+            FROM {{ index .dep "{{external}}" "canonical_beacon_validators" "helpers" "from" }} FINAL
+            WHERE meta_network_name = '{{ .env.NETWORK }}'
+              AND (epoch_start_date_time, `index`) GLOBAL IN (SELECT exit_started_epoch_time, validator_index FROM exits)
+        ) AS s ON s.epoch_start_date_time = e.exit_started_epoch_time AND s.validator_index = e.validator_index
         GROUP BY day_start_date
     ),
     -- A validator consolidates once, so its first request is its only one. A request
@@ -91,10 +105,12 @@ WITH
         GROUP BY day_start_date
     ),
     activated AS (
-        SELECT validator_index, toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }} + assumeNotNull(activation_epoch) * 384)) AS activation_day
-        FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
-        WHERE activation_epoch IS NOT NULL
-          AND activation_day BETWEEN toDate(fromUnixTimestamp({{ .bounds.start }})) - 14 AND toDate(fromUnixTimestamp({{ .bounds.end }}))
+        SELECT validator_index, min(day_start_date) AS activation_day
+        FROM {{ index .dep "{{transformation}}" "fct_validator_balance_daily" "helpers" "from" }} FINAL
+        WHERE day_start_date BETWEEN toDate(fromUnixTimestamp({{ .bounds.start }})) - 15 AND toDate(fromUnixTimestamp({{ .bounds.end }}))
+          AND status NOT IN ('pending_initialized', 'pending_queued')
+        GROUP BY validator_index
+        HAVING activation_day > toDate(fromUnixTimestamp({{ .bounds.start }})) - 15
     ),
     grown AS (
         SELECT
@@ -126,7 +142,7 @@ SELECT
     toUInt32(ac.validators) AS active_validator_count,
     toUInt64(ac.effective_balance) AS active_effective_balance,
     toUInt64(de.amount) AS deposit_amount,
-    ex.effective_balance AS exit_effective_balance,
+    toUInt64(ex.effective_balance) AS exit_effective_balance,
     toUInt64(r.effective_balance) AS requested_consolidation_effective_balance,
     arrayMap(days_ago -> toUInt64(g.effective_balances[toUInt8(days_ago)]), range(15)) AS activated_effective_balances,
     arrayMap(days_ago -> toUInt64(g.large_effective_balances[toUInt8(days_ago)]), range(15)) AS activated_large_effective_balances

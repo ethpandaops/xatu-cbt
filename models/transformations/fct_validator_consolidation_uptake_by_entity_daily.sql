@@ -19,7 +19,6 @@ tags:
 dependencies:
   - "{{transformation}}.fct_validator_balance_daily"
   - "{{transformation}}.fct_validator_event"
-  - "{{transformation}}.dim_validator"
   - "{{transformation}}.dim_validator_attribution"
 ---
 -- How much stake each entity could still consolidate at the end of a day, and how
@@ -43,6 +42,12 @@ dependencies:
 -- The model stays 29 days and 2 hours behind (fill.buffer), so the 28 days are over and the
 -- balances and events up to their end are written. History starts at Electra on
 -- mainnet, when validators could first be consolidated.
+-- Withdrawal addresses and credential types come from dim_validator, which is no
+-- dependency: it only fills forward, and would hold back all of the history.
+SELECT throwIf(
+    (SELECT count() FROM `{{ .self.database }}`.`dim_validator` WHERE epoch_start_date_time >= fromUnixTimestamp({{ .bounds.end }})) = 0,
+    'dim_validator has not reached the end of the interval'
+);
 {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
 -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
 SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
@@ -99,7 +104,7 @@ WITH
         GLOBAL INNER JOIN days AS d ON d.day_start_date = b.day_start_date
         GLOBAL INNER JOIN (
             SELECT validator_index, withdrawal_address
-            FROM {{ index .dep "{{transformation}}" "dim_validator" "helpers" "from" }} FINAL
+            FROM `{{ .self.database }}`.`dim_validator` FINAL
             WHERE credential_type != '0x00'
         ) AS v ON v.validator_index = b.validator_index
         GLOBAL LEFT JOIN attribution AS a ON a.validator_index = b.validator_index

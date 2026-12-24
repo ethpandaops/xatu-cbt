@@ -3,10 +3,6 @@
 
 package clickhouse
 
-import (
-	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
-)
-
 // FctValidatorStakeMovementDailyRow is a ClickHouse-scannable result row for the fct_validator_stake_movement_daily table.
 // Field types match the SELECT column expressions produced by
 // BuildListFctValidatorStakeMovementDailyQuery and BuildGetFctValidatorStakeMovementDailyQuery: DateTime columns are unix
@@ -19,7 +15,7 @@ type FctValidatorStakeMovementDailyRow struct {
 	ActiveValidatorCount uint32 `ch:"active_validator_count" json:"active_validator_count"`
 	ActiveEffectiveBalance uint64 `ch:"active_effective_balance" json:"active_effective_balance"`
 	DepositAmount uint64 `ch:"deposit_amount" json:"deposit_amount"`
-	ExitEffectiveBalance *uint64 `ch:"exit_effective_balance" json:"exit_effective_balance"`
+	ExitEffectiveBalance uint64 `ch:"exit_effective_balance" json:"exit_effective_balance"`
 	RequestedConsolidationEffectiveBalance uint64 `ch:"requested_consolidation_effective_balance" json:"requested_consolidation_effective_balance"`
 	ActivatedEffectiveBalances []uint64 `ch:"activated_effective_balances" json:"activated_effective_balances"`
 	ActivatedLargeEffectiveBalances []uint64 `ch:"activated_large_effective_balances" json:"activated_large_effective_balances"`
@@ -39,9 +35,7 @@ func (r *FctValidatorStakeMovementDailyRow) ToProto() *FctValidatorStakeMovement
 	p.ActiveValidatorCount = r.ActiveValidatorCount
 	p.ActiveEffectiveBalance = r.ActiveEffectiveBalance
 	p.DepositAmount = r.DepositAmount
-	if r.ExitEffectiveBalance != nil {
-		p.ExitEffectiveBalance = wrapperspb.UInt64(*r.ExitEffectiveBalance)
-	}
+	p.ExitEffectiveBalance = r.ExitEffectiveBalance
 	p.RequestedConsolidationEffectiveBalance = r.RequestedConsolidationEffectiveBalance
 	p.ActivatedEffectiveBalances = r.ActivatedEffectiveBalances
 	p.ActivatedLargeEffectiveBalances = r.ActivatedLargeEffectiveBalances
