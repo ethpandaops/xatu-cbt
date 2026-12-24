@@ -3,13 +3,14 @@ syntax = "proto3";
 package cbt;
 
 import "common.proto";
+import "google/protobuf/wrappers.proto";
 import "google/api/annotations.proto";
 import "google/api/field_behavior.proto";
 import "clickhouse/annotations.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// Active stake at the end of each day, stake in validators under 64 ETH asked to be consolidated that day, and how large the validators activated over the last two weeks have grown
+// Active stake at the end of each day, stake deposited, starting to exit and, in validators under 64 ETH, asked to be consolidated that day, and how large the validators activated over the last two weeks have grown
 message FctValidatorStakeMovementDaily {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
@@ -19,12 +20,16 @@ message FctValidatorStakeMovementDaily {
   uint32 active_validator_count = 13;
   // Their effective balance in Gwei
   uint64 active_effective_balance = 14;
+  // Gwei deposited that day, for new validators and top-ups, from fct_validator_operation_daily
+  uint64 deposit_amount = 15;
+  // Effective balance in Gwei of validators that started to exit that day, from fct_validator_exit_by_entity_daily. NULL before Electra, where that table starts
+  google.protobuf.UInt64Value exit_effective_balance = 16;
   // Effective balance in Gwei of sources under 64 ETH in consolidations asked for that day
-  uint64 requested_consolidation_effective_balance = 15;
+  uint64 requested_consolidation_effective_balance = 17;
   // Effective balance in Gwei at the end of the day of the validators activated that day, then of those activated each of the 14 days before it
-  repeated uint64 activated_effective_balances = 16;
+  repeated uint64 activated_effective_balances = 18;
   // The part of it in validators holding 1,024 ETH or more, in the same order
-  repeated uint64 activated_large_effective_balances = 17;
+  repeated uint64 activated_large_effective_balances = 19;
 }
 
 // Request for listing fct_validator_stake_movement_daily records
@@ -38,24 +43,28 @@ message ListFctValidatorStakeMovementDailyRequest {
   UInt32Filter active_validator_count = 3 [(google.api.field_behavior) = OPTIONAL];
   // Filter by active_effective_balance - Their effective balance in Gwei (optional)
   UInt64Filter active_effective_balance = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by deposit_amount - Gwei deposited that day, for new validators and top-ups, from fct_validator_operation_daily (optional)
+  UInt64Filter deposit_amount = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Filter by exit_effective_balance - Effective balance in Gwei of validators that started to exit that day, from fct_validator_exit_by_entity_daily. NULL before Electra, where that table starts (optional)
+  NullableUInt64Filter exit_effective_balance = 6 [(google.api.field_behavior) = OPTIONAL];
   // Filter by requested_consolidation_effective_balance - Effective balance in Gwei of sources under 64 ETH in consolidations asked for that day (optional)
-  UInt64Filter requested_consolidation_effective_balance = 5 [(google.api.field_behavior) = OPTIONAL];
+  UInt64Filter requested_consolidation_effective_balance = 7 [(google.api.field_behavior) = OPTIONAL];
   // Filter by activated_effective_balances - Effective balance in Gwei at the end of the day of the validators activated that day, then of those activated each of the 14 days before it (optional)
-  ArrayUInt64Filter activated_effective_balances = 6 [(google.api.field_behavior) = OPTIONAL];
+  ArrayUInt64Filter activated_effective_balances = 8 [(google.api.field_behavior) = OPTIONAL];
   // Filter by activated_large_effective_balances - The part of it in validators holding 1,024 ETH or more, in the same order (optional)
-  ArrayUInt64Filter activated_large_effective_balances = 7 [(google.api.field_behavior) = OPTIONAL];
+  ArrayUInt64Filter activated_large_effective_balances = 9 [(google.api.field_behavior) = OPTIONAL];
 
   // The maximum number of fct_validator_stake_movement_daily to return.
   // If unspecified, at most 100 items will be returned.
   // The maximum value is 10000; values above 10000 will be coerced to 10000.
-  int32 page_size = 8 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 10 [(google.api.field_behavior) = OPTIONAL];
   // A page token, received from a previous `ListFctValidatorStakeMovementDaily` call.
   // Provide this to retrieve the subsequent page.
-  string page_token = 9 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 11 [(google.api.field_behavior) = OPTIONAL];
   // The order of results. Format: comma-separated list of fields.
   // Example: "foo,bar" or "foo desc,bar" for descending order on foo.
   // If unspecified, results will be returned in the default order.
-  string order_by = 10 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 12 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // Response for listing fct_validator_stake_movement_daily records
@@ -80,7 +89,7 @@ message GetFctValidatorStakeMovementDailyResponse {
 
 // Query fct_validator_stake_movement_daily data
 service FctValidatorStakeMovementDailyService {
-  // List records | Active stake at the end of each day, stake in validators under 64 ETH asked to be consolidated that day, and how large the validators activated over the last two weeks have grown
+  // List records | Active stake at the end of each day, stake deposited, starting to exit and, in validators under 64 ETH, asked to be consolidated that day, and how large the validators activated over the last two weeks have grown
   rpc List(ListFctValidatorStakeMovementDailyRequest) returns (ListFctValidatorStakeMovementDailyResponse) {
     option (google.api.http) = {
       get: "/api/v1/fct_validator_stake_movement_daily"

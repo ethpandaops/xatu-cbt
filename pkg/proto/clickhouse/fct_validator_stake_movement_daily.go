@@ -144,6 +144,70 @@ func BuildListFctValidatorStakeMovementDailyQuery(req *ListFctValidatorStakeMove
 		}
 	}
 
+	// Add filter for column: deposit_amount
+	if req.DepositAmount != nil {
+		switch filter := req.DepositAmount.Filter.(type) {
+		case *UInt64Filter_Eq:
+			qb.AddCondition("deposit_amount", "=", filter.Eq)
+		case *UInt64Filter_Ne:
+			qb.AddCondition("deposit_amount", "!=", filter.Ne)
+		case *UInt64Filter_Lt:
+			qb.AddCondition("deposit_amount", "<", filter.Lt)
+		case *UInt64Filter_Lte:
+			qb.AddCondition("deposit_amount", "<=", filter.Lte)
+		case *UInt64Filter_Gt:
+			qb.AddCondition("deposit_amount", ">", filter.Gt)
+		case *UInt64Filter_Gte:
+			qb.AddCondition("deposit_amount", ">=", filter.Gte)
+		case *UInt64Filter_Between:
+			qb.AddBetweenCondition("deposit_amount", filter.Between.Min, filter.Between.Max.GetValue())
+		case *UInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("deposit_amount", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *UInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("deposit_amount", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: exit_effective_balance
+	if req.ExitEffectiveBalance != nil {
+		switch filter := req.ExitEffectiveBalance.Filter.(type) {
+		case *NullableUInt64Filter_Eq:
+			qb.AddCondition("exit_effective_balance", "=", filter.Eq)
+		case *NullableUInt64Filter_Ne:
+			qb.AddCondition("exit_effective_balance", "!=", filter.Ne)
+		case *NullableUInt64Filter_Lt:
+			qb.AddCondition("exit_effective_balance", "<", filter.Lt)
+		case *NullableUInt64Filter_Lte:
+			qb.AddCondition("exit_effective_balance", "<=", filter.Lte)
+		case *NullableUInt64Filter_Gt:
+			qb.AddCondition("exit_effective_balance", ">", filter.Gt)
+		case *NullableUInt64Filter_Gte:
+			qb.AddCondition("exit_effective_balance", ">=", filter.Gte)
+		case *NullableUInt64Filter_Between:
+			qb.AddBetweenCondition("exit_effective_balance", filter.Between.Min, filter.Between.Max.GetValue())
+		case *NullableUInt64Filter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("exit_effective_balance", UInt64SliceToInterface(filter.In.Values))
+			}
+		case *NullableUInt64Filter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("exit_effective_balance", UInt64SliceToInterface(filter.NotIn.Values))
+			}
+		case *NullableUInt64Filter_IsNull:
+			qb.AddIsNullCondition("exit_effective_balance")
+		case *NullableUInt64Filter_IsNotNull:
+			qb.AddIsNotNullCondition("exit_effective_balance")
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: requested_consolidation_effective_balance
 	if req.RequestedConsolidationEffectiveBalance != nil {
 		switch filter := req.RequestedConsolidationEffectiveBalance.Filter.(type) {
@@ -263,7 +327,7 @@ func BuildListFctValidatorStakeMovementDailyQuery(req *ListFctValidatorStakeMove
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "day_start_date", "active_validator_count", "active_effective_balance", "requested_consolidation_effective_balance", "activated_effective_balances", "activated_large_effective_balances"}
+		validFields := []string{"updated_date_time", "day_start_date", "active_validator_count", "active_effective_balance", "deposit_amount", "exit_effective_balance", "requested_consolidation_effective_balance", "activated_effective_balances", "activated_large_effective_balances"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -275,7 +339,7 @@ func BuildListFctValidatorStakeMovementDailyQuery(req *ListFctValidatorStakeMove
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "active_validator_count", "active_effective_balance", "requested_consolidation_effective_balance", "activated_effective_balances", "activated_large_effective_balances"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "active_validator_count", "active_effective_balance", "deposit_amount", "exit_effective_balance", "requested_consolidation_effective_balance", "activated_effective_balances", "activated_large_effective_balances"}
 
 	return BuildParameterizedQuery("fct_validator_stake_movement_daily", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -295,7 +359,7 @@ func BuildGetFctValidatorStakeMovementDailyQuery(req *GetFctValidatorStakeMoveme
 	orderByClause := " ORDER BY day_start_date"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "active_validator_count", "active_effective_balance", "requested_consolidation_effective_balance", "activated_effective_balances", "activated_large_effective_balances"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "toString(`day_start_date`) AS `day_start_date`", "active_validator_count", "active_effective_balance", "deposit_amount", "exit_effective_balance", "requested_consolidation_effective_balance", "activated_effective_balances", "activated_large_effective_balances"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_validator_stake_movement_daily", columns, qb, orderByClause, 1, 0, options...)
