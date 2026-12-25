@@ -22,12 +22,18 @@ from datetime import datetime
 from typing import NamedTuple
 
 
+BOOLEAN = re.compile(r"0x0{63}[01]")
+# A Unix time in seconds, or zero.
+TIMESTAMP = re.compile(r"0x0{56}[0-9a-f]{8}")
+
+
 class Chain(NamedTuple):
     name: str
     chain_id: int
     rpc_urls_env: str
     contract: str
     selector: str
+    answer: re.Pattern
     withdrawals: str
     """Subquery of the chain's withdrawals on L1: withdrawal_hash, block_number and block_date_time."""
 
@@ -39,6 +45,7 @@ def op_stack(name, portal, chain_id, rpc_urls_env):
         rpc_urls_env,
         contract="0x4200000000000000000000000000000000000016",
         selector="0x82e3702d",
+        answer=BOOLEAN,
         withdrawals="SELECT withdrawal_hash, block_number, block_date_time FROM `{database}`.int_op_withdrawal_proof FINAL "
         f"WHERE portal = '{portal}'",
     )
@@ -55,11 +62,11 @@ CHAINS = [
         "SCROLL_RPC_URLS",
         contract="0x781e90f1c8fc4611c9b7497c3b47f99ef6969cbc",
         selector="0xe70fc93b",
+        answer=TIMESTAMP,
         withdrawals="SELECT message_hash AS withdrawal_hash, block_number, block_date_time "
         "FROM `{database}`.int_scroll_message_relay FINAL",
     ),
 ]
-WORD_RESULT = re.compile(r"0x[0-9a-f]{64}")
 
 BATCH_SIZE = 300
 INSERT_EVERY = 50
@@ -145,7 +152,7 @@ class Endpoint:
             self.finalized_block = int(block["number"], 16)
         data = self.chain.selector + withdrawal_hash[2:]
         result = self.call("eth_call", [{"to": self.chain.contract, "data": data}, "finalized"])
-        if not isinstance(result, str) or not WORD_RESULT.fullmatch(result):
+        if not isinstance(result, str) or not self.chain.answer.fullmatch(result):
             raise RpcError(f"unexpected result {str(result)[:80]}")
         return int(result, 16) != 0
 
