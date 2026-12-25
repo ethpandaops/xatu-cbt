@@ -99,6 +99,7 @@ class Endpoint:
         self.backoff = BACKOFF_START_SECONDS
         self.finalized_block = None
         self.finalized_at = None
+        self.has_answered = False
 
     def call(self, method, params):
         wait = Endpoint.last_call + Endpoint.interval - time.monotonic()
@@ -155,6 +156,7 @@ class Endpoint:
             Endpoint.interval = min(Endpoint.interval * 2, MAX_CALL_INTERVAL_SECONDS)
 
     def answered(self):
+        self.has_answered = True
         self.backoff = BACKOFF_START_SECONDS
 
 
@@ -308,7 +310,7 @@ def check_chain(chain, endpoints, withdrawals, insert, task_start, deadline):
             pending = []
     insert(pending)
     print(f"{chain.name}: {counts[True]} sent, {counts[False]} not sent, {counts[None]} unconfirmed")
-    return not tried or counts[True] + counts[False] > 0
+    return not tried or any(ep.has_answered for ep in endpoints)
 
 
 def main():
