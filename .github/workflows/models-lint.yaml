@@ -25,6 +25,8 @@ on:
       - 'migrations/*_bridge_*.up.sql'
       - 'scripts/test-arbitrum-config-event.py'
       - 'migrations/*_arbitrum_config_event.up.sql'
+      - 'scripts/test-privacy-pool-token-flow.py'
+      - 'migrations/*_privacy_pool_token_flow.up.sql'
       - 'scripts/test-staking-protocol-models.py'
       - 'migrations/*_staking_protocol.up.sql'
       - 'models/scripts/**'
@@ -178,6 +180,19 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/arbitrum-config-event.sql"
+
+  privacy-pool-token-flow:
+    name: Privacy pool token flow fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Compare each contract's token transfers with its own events
+        run: |
+          python3 scripts/test-privacy-pool-token-flow.py > "$RUNNER_TEMP/privacy-pool-token-flow.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/privacy-pool-token-flow.sql"
 
   staking_protocol:
     name: staking protocol model fixtures
