@@ -10,10 +10,10 @@ assertions:
       assertions:
         - type: equals
           column: rows
-          value: 107
+          value: 113
         - type: equals
           column: keys
-          value: 107
+          value: 113
     - name: Addresses are lowercase 0x-prefixed and ranges are ordered
       sql: |
         SELECT COUNT(*) AS bad_rows FROM dim_bridge_contract FINAL
@@ -34,7 +34,7 @@ assertions:
       assertions:
         - type: equals
           column: current_portals
-          value: 3
+          value: 4
         - type: equals
           column: unichain_factories
           value: 1
