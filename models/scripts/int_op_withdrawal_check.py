@@ -251,15 +251,16 @@ def pending_hashes(url, database, table, chain):
 
 
 def check_chain(chain, endpoints, hashes, insert, task_start, deadline):
-    """Reads one chain's hashes until the deadline. Returns whether any endpoint answered, or True with nothing to read."""
+    """Reads one chain's hashes until the deadline. Returns False when hashes were tried and no endpoint answered."""
     print(f"{chain.name}: reading {len(hashes)} withdrawal hashes from {', '.join(ep.host for ep in endpoints)}")
     if len(endpoints) < 2:
         print(f"Only one host in {chain.rpc_urls_env}, so no false answer can be confirmed")
-    pending, counts = [], {True: 0, False: 0, None: 0}
+    pending, counts, tried = [], {True: 0, False: 0, None: 0}, False
     for withdrawal_hash in hashes:
         if time.monotonic() > deadline:
             print("Out of time; the rest wait for the next run")
             break
+        tried = True
         answer = read(endpoints, withdrawal_hash)
         if answer is None:
             print("Every endpoint is backing off; stopping until the next run")
@@ -273,21 +274,28 @@ def check_chain(chain, endpoints, hashes, insert, task_start, deadline):
             pending = []
     insert(pending)
     print(f"{chain.name}: {counts[True]} sent, {counts[False]} not sent, {counts[None]} unconfirmed")
-    return not hashes or counts[True] + counts[False] > 0
+    return not tried or counts[True] + counts[False] > 0
 
 
 def main():
     task_start = int(os.environ.get("TASK_START", int(datetime.now().timestamp())))
     if "--dry-run" in sys.argv:
         args = [a for a in sys.argv[1:] if a != "--dry-run"]
-        chain = next(c for c in CHAINS if c.name == args[0])
+        chain = next((c for c in CHAINS if args and c.name == args[0]), None)
+        if chain is None:
+            print(f"Usage: --dry-run CHAIN HASH..., with CHAIN one of {', '.join(c.name for c in CHAINS)}", file=sys.stderr)
+            return 1
+        endpoints = endpoints_from_env(chain)
+        if not endpoints:
+            print(f"Skipping: {chain.rpc_urls_env} not set")
+            return 0
 
         def show(rows):
             for r in rows:
                 print(json.dumps(r))
 
         hashes = [a.lower() for a in args[1:]]
-        return 0 if check_chain(chain, endpoints_from_env(chain), hashes, show, task_start, time.monotonic() + RUN_SECONDS) else 1
+        return 0 if check_chain(chain, endpoints, hashes, show, task_start, time.monotonic() + RUN_SECONDS) else 1
 
     configured = [(chain, endpoints) for chain in CHAINS if (endpoints := endpoints_from_env(chain))]
     if not configured:
