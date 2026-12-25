@@ -23,8 +23,8 @@ from typing import NamedTuple
 
 
 BOOLEAN = re.compile(r"0x0{63}[01]")
-# A Unix time in seconds, or zero.
-TIMESTAMP = re.compile(r"0x0{56}[0-9a-f]{8}")
+# Zero, or a Unix time in seconds since 2021.
+TIMESTAMP = re.compile(r"0x0{56}(0{8}|[6-9a-f][0-9a-f]{7})")
 
 
 class Chain(NamedTuple):
