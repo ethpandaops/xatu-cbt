@@ -54,7 +54,7 @@ type FctBridgeContractChange struct {
 	SharedWith []string `protobuf:"bytes,22,rep,name=shared_with,json=sharedWith,proto3" json:"shared_with,omitempty"`
 	// Role of the contract in dim_bridge_contract at the block of the change
 	Role string `protobuf:"bytes,23,opt,name=role,proto3" json:"role,omitempty"`
-	// upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, game_type, dvn_config (LayerZero DVNs and confirmations) or config
+	// upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, provers, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, safeguard (a proof check, delay or limit that stands between a claim and its payout), game_type, dvn_config (LayerZero DVNs and confirmations) or config
 	ChangeType string `protobuf:"bytes,24,opt,name=change_type,json=changeType,proto3" json:"change_type,omitempty"`
 	// The change as its source model names it, such as implementation_slot_set, ownership_transferred, validators_set or uln_config_set
 	EventName string `protobuf:"bytes,25,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
@@ -269,7 +269,7 @@ type ListFctBridgeContractChangeRequest struct {
 	SharedWith *ArrayStringFilter `protobuf:"bytes,14,opt,name=shared_with,json=sharedWith,proto3" json:"shared_with,omitempty"`
 	// Filter by role - Role of the contract in dim_bridge_contract at the block of the change (optional)
 	Role *StringFilter `protobuf:"bytes,15,opt,name=role,proto3" json:"role,omitempty"`
-	// Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, game_type, dvn_config (LayerZero DVNs and confirmations) or config (optional)
+	// Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, provers, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, safeguard (a proof check, delay or limit that stands between a claim and its payout), game_type, dvn_config (LayerZero DVNs and confirmations) or config (optional)
 	ChangeType *StringFilter `protobuf:"bytes,16,opt,name=change_type,json=changeType,proto3" json:"change_type,omitempty"`
 	// Filter by subject - What the change applies to when it is not the contract itself: the role hash, validator, game type, or LayerZero app and remote endpoint as app@eid. Empty otherwise (optional)
 	Subject *StringFilter `protobuf:"bytes,17,opt,name=subject,proto3" json:"subject,omitempty"`

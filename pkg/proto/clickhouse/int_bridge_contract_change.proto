@@ -28,7 +28,7 @@ message IntBridgeContractChange {
   string address = 19;
   // Event name in snake case, such as ownership_transferred, role_granted, paused or config_update
   string event_name = 20;
-  // upgrade, admin, role, pause, initialize, config or custody
+  // upgrade, admin, role, pause, initialize, config, custody, verifier or safeguard
   string change_type = 21;
   // Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty
   string new_address = 22;
@@ -72,7 +72,7 @@ message ListIntBridgeContractChangeRequest {
   StringFilter address = 9;
   // Filter by event_name - Event name in snake case, such as ownership_transferred, role_granted, paused or config_update (optional)
   StringFilter event_name = 10;
-  // Filter by change_type - upgrade, admin, role, pause, initialize, config or custody (optional)
+  // Filter by change_type - upgrade, admin, role, pause, initialize, config, custody, verifier or safeguard (optional)
   StringFilter change_type = 11;
   // Filter by new_address - Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty (optional)
   StringFilter new_address = 12;

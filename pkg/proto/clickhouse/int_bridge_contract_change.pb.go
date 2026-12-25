@@ -46,7 +46,7 @@ type IntBridgeContractChange struct {
 	Address string `protobuf:"bytes,19,opt,name=address,proto3" json:"address,omitempty"`
 	// Event name in snake case, such as ownership_transferred, role_granted, paused or config_update
 	EventName string `protobuf:"bytes,20,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
-	// upgrade, admin, role, pause, initialize, config or custody
+	// upgrade, admin, role, pause, initialize, config, custody, verifier or safeguard
 	ChangeType string `protobuf:"bytes,21,opt,name=change_type,json=changeType,proto3" json:"change_type,omitempty"`
 	// Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty
 	NewAddress string `protobuf:"bytes,22,opt,name=new_address,json=newAddress,proto3" json:"new_address,omitempty"`
@@ -248,7 +248,7 @@ type ListIntBridgeContractChangeRequest struct {
 	Address *StringFilter `protobuf:"bytes,9,opt,name=address,proto3" json:"address,omitempty"`
 	// Filter by event_name - Event name in snake case, such as ownership_transferred, role_granted, paused or config_update (optional)
 	EventName *StringFilter `protobuf:"bytes,10,opt,name=event_name,json=eventName,proto3" json:"event_name,omitempty"`
-	// Filter by change_type - upgrade, admin, role, pause, initialize, config or custody (optional)
+	// Filter by change_type - upgrade, admin, role, pause, initialize, config, custody, verifier or safeguard (optional)
 	ChangeType *StringFilter `protobuf:"bytes,11,opt,name=change_type,json=changeType,proto3" json:"change_type,omitempty"`
 	// Filter by new_address - Address the event sets or names, such as the new owner, account, Safe module, implementation or lockbox, or empty (optional)
 	NewAddress *StringFilter `protobuf:"bytes,12,opt,name=new_address,json=newAddress,proto3" json:"new_address,omitempty"`
