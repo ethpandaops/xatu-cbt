@@ -25,6 +25,8 @@ on:
       - 'migrations/*_bridge_*.up.sql'
       - 'scripts/test-arbitrum-config-event.py'
       - 'migrations/*_arbitrum_config_event.up.sql'
+      - 'scripts/test-scroll-message-relay.py'
+      - 'migrations/*_l2_check_mantle_scroll.up.sql'
       - 'scripts/test-staking-protocol-models.py'
       - 'migrations/*_staking_protocol.up.sql'
       - 'models/scripts/**'
@@ -178,6 +180,19 @@ jobs:
           docker run --rm -i --entrypoint clickhouse \
             "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
             local --multiquery < "$RUNNER_TEMP/arbitrum-config-event.sql"
+
+  scroll-message-relay:
+    name: Scroll message relay fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Decode mainnet withdrawals relayed by Scroll's messenger
+        run: |
+          python3 scripts/test-scroll-message-relay.py > "$RUNNER_TEMP/scroll-message-relay.sql"
+          docker run --rm -i --entrypoint clickhouse \
+            "docker.ethquokkaops.io/dh/clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-26.2.5.45}" \
+            local --multiquery < "$RUNNER_TEMP/scroll-message-relay.sql"
 
   staking_protocol:
     name: staking protocol model fixtures

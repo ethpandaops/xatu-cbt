@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Reads L2ToL1MessagePasser.sentMessages on each OP Stack chain for the withdrawals proven on L1.
+"""Asks each L2 whether it sent the withdrawals proven, or on Scroll already paid, on L1.
 
+OP Stack chains and Mantle answer through L2ToL1MessagePasser.sentMessages, and Scroll through
+L2ScrollMessenger.messageSendTimestamp, which is zero for a message it never sent.
 A chain's endpoints come from its variable in CHAINS (comma separated, primary first); a chain without one is skipped.
 A withdrawal is sent before it is proven, so "not sent" only counts from an endpoint whose finalized block is newer than
 the first proof. `--dry-run CHAIN HASH...` reads the given hashes on one chain and prints the rows without ClickHouse.
@@ -22,19 +24,42 @@ from typing import NamedTuple
 
 class Chain(NamedTuple):
     name: str
-    portal: str
     chain_id: int
     rpc_urls_env: str
+    contract: str
+    selector: str
+    withdrawals: str
+    """Subquery of the chain's withdrawals on L1: withdrawal_hash, block_number and block_date_time."""
+
+
+def op_stack(name, portal, chain_id, rpc_urls_env):
+    return Chain(
+        name,
+        chain_id,
+        rpc_urls_env,
+        contract="0x4200000000000000000000000000000000000016",
+        selector="0x82e3702d",
+        withdrawals="SELECT withdrawal_hash, block_number, block_date_time FROM `{database}`.int_op_withdrawal_proof FINAL "
+        f"WHERE portal = '{portal}'",
+    )
 
 
 CHAINS = [
-    Chain("op_mainnet", "0xbeb5fc579115071764c7423a4f12edde41f106ed", 10, "OP_MAINNET_RPC_URLS"),
-    Chain("base", "0x49048044d57e1c92a77f79988d21fa8faf74e97e", 8453, "BASE_RPC_URLS"),
-    Chain("unichain", "0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2", 130, "UNICHAIN_RPC_URLS"),
+    op_stack("op_mainnet", "0xbeb5fc579115071764c7423a4f12edde41f106ed", 10, "OP_MAINNET_RPC_URLS"),
+    op_stack("base", "0x49048044d57e1c92a77f79988d21fa8faf74e97e", 8453, "BASE_RPC_URLS"),
+    op_stack("unichain", "0x0bd48f6b86a26d3a217d0fa6ffe2b491b956a7a2", 130, "UNICHAIN_RPC_URLS"),
+    op_stack("mantle", "0xc54cb22944f2be476e02decfcd7e3e7d3e15a8fb", 5000, "MANTLE_RPC_URLS"),
+    Chain(
+        "scroll",
+        534352,
+        "SCROLL_RPC_URLS",
+        contract="0x781e90f1c8fc4611c9b7497c3b47f99ef6969cbc",
+        selector="0xe70fc93b",
+        withdrawals="SELECT message_hash AS withdrawal_hash, block_number, block_date_time "
+        "FROM `{database}`.int_scroll_message_relay FINAL",
+    ),
 ]
-MESSAGE_PASSER = "0x4200000000000000000000000000000000000016"
-SENT_MESSAGES_SELECTOR = "0x82e3702d"
-BOOL_RESULT = re.compile(r"0x0{63}[01]")
+WORD_RESULT = re.compile(r"0x[0-9a-f]{64}")
 
 BATCH_SIZE = 300
 INSERT_EVERY = 50
@@ -66,10 +91,10 @@ class Endpoint:
     interval = CALL_INTERVAL_SECONDS
     last_call = 0.0
 
-    def __init__(self, url, host, chain_id):
+    def __init__(self, url, host, chain):
         self.url = url
         self.host = host
-        self.chain_id = chain_id
+        self.chain = chain
         self.blocked_until = 0.0
         self.backoff = BACKOFF_START_SECONDS
         self.finalized_block = None
@@ -108,20 +133,20 @@ class Endpoint:
         return reply["result"]
 
     def sent_message(self, withdrawal_hash):
-        """Returns sentMessages(withdrawal_hash) at the finalized tag. The first read checks the chain ID and notes
+        """Returns whether the L2 sent withdrawal_hash, at the finalized tag. The first read checks the chain ID and notes
         the finalized block."""
         if self.finalized_block is None:
             chain_id = self.call("eth_chainId", [])
-            if not isinstance(chain_id, str) or int(chain_id, 16) != self.chain_id:
-                raise RpcError(f"chain ID {str(chain_id)[:20]}, not {self.chain_id}")
+            if not isinstance(chain_id, str) or int(chain_id, 16) != self.chain.chain_id:
+                raise RpcError(f"chain ID {str(chain_id)[:20]}, not {self.chain.chain_id}")
             block = self.call("eth_getBlockByNumber", ["finalized", False])
             self.finalized_at = int(block["timestamp"], 16)
             self.finalized_block = int(block["number"], 16)
-        data = SENT_MESSAGES_SELECTOR + withdrawal_hash[2:]
-        result = self.call("eth_call", [{"to": MESSAGE_PASSER, "data": data}, "finalized"])
-        if not isinstance(result, str) or not BOOL_RESULT.fullmatch(result):
+        data = self.chain.selector + withdrawal_hash[2:]
+        result = self.call("eth_call", [{"to": self.chain.contract, "data": data}, "finalized"])
+        if not isinstance(result, str) or not WORD_RESULT.fullmatch(result):
             raise RpcError(f"unexpected result {str(result)[:80]}")
-        return result.endswith("1")
+        return int(result, 16) != 0
 
     def failed(self, error):
         self.blocked_until = time.monotonic() + self.backoff
@@ -143,7 +168,7 @@ def endpoints_from_env(chain):
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             print(f"Ignoring entry {position} of {chain.rpc_urls_env}: not an http(s) URL")
             continue
-        endpoints.setdefault(parsed.hostname, Endpoint(url, parsed.hostname, chain.chain_id))
+        endpoints.setdefault(parsed.hostname, Endpoint(url, parsed.hostname, chain))
     return list(endpoints.values())
 
 
@@ -230,8 +255,7 @@ def pending_withdrawals(url, database, table, chain):
                 min(block_date_time) AS first_proven_at,
                 max(block_number) AS last_proof_block,
                 max(block_date_time) AS last_proven_at
-            FROM `{database}`.int_op_withdrawal_proof FINAL
-            WHERE portal = '{chain.portal}'
+            FROM ({chain.withdrawals.format(database=database)})
             GROUP BY withdrawal_hash
         ) AS p
         GLOBAL LEFT JOIN (
