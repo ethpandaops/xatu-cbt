@@ -442,7 +442,7 @@ func BuildListIntScrollMessageRelayQuery(req *ListIntScrollMessageRelayRequest, 
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
-		orderByClause = BuildOrderByClause(orderFields, nil)
+		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
 		orderByClause = " ORDER BY _t.block_number" + ", _t.transaction_hash" + ", _t.log_index"

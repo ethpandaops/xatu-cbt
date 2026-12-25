@@ -292,7 +292,7 @@ func BuildListIntOpWithdrawalCheckQuery(req *ListIntOpWithdrawalCheckRequest, op
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
 		}
-		orderByClause = BuildOrderByClause(orderFields, nil)
+		orderByClause = BuildOrderByClause(orderFields)
 	} else {
 		// Default sorting by primary key
 		orderByClause = " ORDER BY _t.chain" + ", _t.withdrawal_hash" + ", _t.checked_date_time"
