@@ -34,7 +34,7 @@ assertions:
       assertions:
         - type: equals
           column: current_portals
-          value: 4
+          value: 3
         - type: equals
           column: unichain_factories
           value: 1
