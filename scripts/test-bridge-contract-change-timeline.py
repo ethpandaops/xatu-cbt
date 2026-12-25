@@ -161,17 +161,26 @@ for i, (chain, address, event, topic0, topic1, topic2, data) in enumerate(safegu
           f" (now(), 26690000, '2026-12-23 02:00:00', 1, '{TX}', {100 + i}, '{chain}', 'rollup', '{address}', '{event}',"
           f" 'safeguard', '{topic0}{events[topic0]}', '{topic1}', '{topic2}', '{data}');")
 
+DERIVE = "0xd330145c17fb6ef2a21acf1275ce683a305f58bb"
+PROVERS = ("0x" + "a1" * 20, "0x" + "a2" * 20, "0x" + "a3" * 20)
+# Mantle approved one proposer and removed another in December, and Derive's event only adds.
+for i, (address, prover, data) in enumerate(((MANTLE, PROVERS[0], f"0x{WORD}1"), (MANTLE, PROVERS[1], f"0x{WORD}0"), (DERIVE, PROVERS[2], "0x"))):
+    print("INSERT INTO int_bridge_contract_change (updated_date_time, block_number, block_date_time, transaction_index,"
+          " transaction_hash, log_index, chain, role, address, event_name, change_type, new_address, data) VALUES"
+          f" (now(), 26690000, '2026-12-23 02:00:00', 1, '{TX}', {200 + i}, 'mantle', 'rollup', '{address}', 'prover_set',"
+          f" 'role', '{prover}', '{data}');")
+
 for task_start in (1800000000, 1800000600):
     for statement in render("fct_bridge_contract_change", task_start):
         print(statement + ";")
     if task_start == 1800000000:
-        print("SELECT throwIf(count() != 30, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
+        print("SELECT throwIf(count() != 33, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
         print("DELETE FROM int_lighter_contract_change WHERE change = 'desert_mode';")
 print(next(s for s in render("fct_bridge_contract_change", 1800000000) if s.lstrip().startswith("DELETE")) + ";")
 
 checks = {
     "the second run replaced the first and dropped the change its source no longer has": (
-        "count() = 29 AND min(updated_date_time) = toDateTime(1800000600) AND countIf(event_name = 'desert_mode') = 0"
+        "count() = 32 AND min(updated_date_time) = toDateTime(1800000600) AND countIf(event_name = 'desert_mode') = 0"
     ),
     "Robinhood validators are permissions, one row per validator": (
         "countIf(chain = 'robinhood_chain' AND event_name = 'validators_set' AND change_type = 'permission' "
@@ -237,6 +246,12 @@ checks = {
         f"AND countIf(address = '{KATANA}' AND event_name = 'optimistic_mode_set' AND new_value = 'false') = 1 "
         f"AND countIf(address = '{MANTLE}' AND event_name = 'optimistic_mode_set' AND new_value = 'true') = 1 "
         f"AND countIf(address = '{SCROLL}' AND event_name = 'enforced_batch_mode_set' AND new_value = 'true') = 1"
+    ),
+    "a prover keeps whether it was added or removed": (
+        " AND ".join(
+            f"countIf(event_name = 'prover_set' AND change_type = 'permission' AND subject = '{p}' AND new_value = '{v}') = 1"
+            for p, v in zip(PROVERS, ("true", "false", "true"))
+        )
     ),
     "a delay and a limit read as numbers": (
         f"countIf(address = '{MANTLE}' AND previous_value = '43200' AND new_value = '60') = 1 "

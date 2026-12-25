@@ -99,6 +99,7 @@ WITH
             ) AS change_type,
             multiIf(
                 event_name IN ('role_granted', 'role_revoked', 'role_admin_changed', 'address_set'), topic1,
+                event_name = 'prover_set', new_address,
                 event_name = 'implementation_set', toString(reinterpretAsUInt256(reverse(unhex(substring(topic2, 3))))),
                 event_name IN ('implementation_args_set', 'init_bond_updated'),
                     toString(reinterpretAsUInt256(reverse(unhex(substring(topic1, 3))))),
@@ -115,6 +116,8 @@ WITH
                 ''
             ) AS previous_value,
             multiIf(
+                -- BatchSubmitterSet(address) only ever adds, and has no flag.
+                event_name = 'prover_set', if(substring(data, 66, 1) = '0', 'false', 'true'),
                 new_address != '', new_address,
                 event_name = 'disabled_proof_systems_set', toString(reinterpretAsUInt256(reverse(unhex(substring(topic2, 3))))),
                 -- EnableOptimisticMode() and DisableOptimisticMode() have no arguments.
