@@ -18,7 +18,8 @@ dependencies:
   - "{{external}}.canonical_execution_block"
   - "{{transformation}}.dim_bridge_contract"
 ---
--- Ownership, role, pause, Safe, initialization, configuration and custody-migration events of every contract in
+-- Ownership, role, pause, Safe, initialization, configuration, custody-migration, verifier and safeguard events of
+-- every contract in
 -- dim_bridge_contract. int_bridge_contract_implementation follows EIP-1967 proxy upgrades and admin changes, so
 -- Upgraded and AdminChanged are left to it. Each event names where its main address argument sits: topic1 to topic3, the first or
 -- second data word, or arg0 for an event whose first argument is indexed in some contract versions and not in
@@ -47,6 +48,27 @@ WITH
         SELECT *
         FROM values(
             'topic0 String, event_name String, change_type String, new_address_from String, previous_address_from String',
+            ('0x9e1ae22cdcb5e54aac52d5300febc530e4038351938887c72f1c1104ab6b29a9', 'disabled_proof_systems_set', 'safeguard', '', ''),
+            ('0x1f5c872f1ea93c57e43112ea449ee19ef5754488b87627b4c52456b0e5a4109a', 'optimistic_mode_set', 'safeguard', '', ''),
+            ('0x26cf5e39429c85f7657b1e1f24aa2eb5a5882942a3f4a0dcd42844579bf7850a', 'optimistic_mode_set', 'safeguard', '', ''),
+            ('0x334fa04f09bf04163481cd42794a867682f0b5ccb521db4fc4dbcca8a1e755ac', 'optimistic_mode_set', 'safeguard', '', ''),
+            ('0xd6756219c796b0d9bf065e40dcf1deea84ecb37744e35eb8ad8d89994bbfd0b5', 'enforced_batch_mode_set', 'safeguard', '', ''),
+            ('0x0f2c4300ff069aca82562a75dec8160a0c2c0753745a6a5a6ea7b681bfb36416', 'finalization_period_seconds_set', 'safeguard', '', ''),
+            ('0xbc3dc0cb5c15c51c81316450d44048838bb478b9809447d01c766a06f3e9f2c8', 'withdrawal_limit_set', 'safeguard', '', ''),
+            ('0xaa337f05ccfd81fbc39fbd530f908f063cacff0447b474391f34ea4c0bd5b6ad', 'state_root_set', 'safeguard', '', ''),
+            ('0x0243549a92b2412f7a3caf7a2e56d65b8821b91345363faa5f57195384065fcc', 'verifier_set', 'verifier', 'topic2', 'topic1'),
+            ('0x4a29db3fc6b42bda201e4b4d69ce8d575eeeba5f153509c0d0a342af0f1bd021', 'verifier_set', 'verifier', 'topic1', 'data0'),
+            ('0x390b73b2b067afcef04d30b573e4590c6e565519e370927dd777ca0ce8a55db0', 'verification_key_set', 'verifier', '', ''),
+            ('0xbf8cab6317796bfa97fea82b6d27c9542a08fa0821813cf2a57e7cff7fdc8156', 'verification_key_set', 'verifier', '', ''),
+            ('0x52167a3cea00e603c8c3bd1255523acd48319a62eea0c640241e0adf35589fe8', 'verification_key_set', 'verifier', '', ''),
+            ('0x5df38d395edc15b669d646569bd015513395070b5b4deb8a16300abb060d1b5a', 'prover_set', 'role', 'topic1', ''),
+            ('0x967f99d5d403870e4356ff46556df3a6b6ba1f50146639aaedfb9f248eb8661e', 'prover_set', 'role', 'topic1', ''),
+            ('0x32ce8b9c78b6dde5cd67cefce5bdd445bfb4797e18388b89b5abd11bc8d88fa0', 'prover_set', 'role', 'topic1', ''),
+            ('0x87b829356b3403d36217eff1f66ee48eacd0a69015153aba4f0de29fe5340c30', 'diamond_cut', 'upgrade', '', ''),
+            ('0x534f879afd40abb4e39f8e1b77a316be4c8e3521d9cf5a3a3db8959d574d4559', 'paused', 'pause', 'data0', ''),
+            ('0x36287ed6be33e8d1abe33ad8d38ab23b67a5126b7140660a8a25920bdc30a199', 'paused', 'pause', 'data0', ''),
+            ('0xd071d2b85dec4489435b541d2f0e2570db09b09db9efd8703948d44a433df65a', 'unpaused', 'pause', 'data0', ''),
+            ('0x3ddaeb19197ed3b5334f4c1cd5716f663d0f6dce30c52800bd1674da0b88e87a', 'unpaused', 'pause', '', ''),
             ('0xff513d80e2c7fa487608f70a618dfbc0cf415699dc69588c747e8c71566c88de', 'implementation_set', 'upgrade', 'topic1', ''),
             ('0x9416a153a346f93d95f94b064ae3f148b6460473c6e82b3f9fc2521b873fcd6c', 'address_set', 'upgrade', 'data0', 'data1'),
             ('0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0', 'ownership_transferred', 'admin', 'topic2', 'topic1'),

@@ -37,7 +37,7 @@ message FctBridgeContractChange {
   repeated string shared_with = 22;
   // Role of the contract in dim_bridge_contract at the block of the change
   string role = 23;
-  // upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, game_type, dvn_config (LayerZero DVNs and confirmations) or config
+  // upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, provers, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, safeguard (a proof check, delay or limit that stands between a claim and its payout), game_type, dvn_config (LayerZero DVNs and confirmations) or config
   string change_type = 24;
   // The change as its source model names it, such as implementation_slot_set, ownership_transferred, validators_set or uln_config_set
   string event_name = 25;
@@ -91,7 +91,7 @@ message ListFctBridgeContractChangeRequest {
   ArrayStringFilter shared_with = 14 [(google.api.field_behavior) = OPTIONAL];
   // Filter by role - Role of the contract in dim_bridge_contract at the block of the change (optional)
   StringFilter role = 15 [(google.api.field_behavior) = OPTIONAL];
-  // Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, game_type, dvn_config (LayerZero DVNs and confirmations) or config (optional)
+  // Filter by change_type - upgrade (new code), admin (proxy admin, Safe signers, guards and modules, governance), owner, pause, unpause, permission (roles, allowlists, validators, provers, sequencers, delegates), initialize, custody (moving bridged funds, or authorising the contracts that can move them), verifier, safeguard (a proof check, delay or limit that stands between a claim and its payout), game_type, dvn_config (LayerZero DVNs and confirmations) or config (optional)
   StringFilter change_type = 16 [(google.api.field_behavior) = OPTIONAL];
   // Filter by subject - What the change applies to when it is not the contract itself: the role hash, validator, game type, or LayerZero app and remote endpoint as app@eid. Empty otherwise (optional)
   StringFilter subject = 17 [(google.api.field_behavior) = OPTIONAL];

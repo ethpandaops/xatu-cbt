@@ -137,17 +137,50 @@ print(f"""INSERT INTO int_bridge_contract_change (updated_date_time, block_numbe
     (now(), 26629000, '2026-12-14 14:05:35', 1, '{TX}', 4, 'op_mainnet', 'eth_lockbox', '{SHARED_LOCKBOX}', 'initialized',
      'initialize', '', '', '0x7f26b83ff96e1f2b6a682f133852f6798a09c465da95921460cefb3847402498', '', '', '', '0x{WORD}1');""")
 
+ERA = "0x32400084c286cf3e17e7b677ea9583e60a000324"
+KATANA = "0x100d3ca4f97776a40a7d93db4abf0fea34230666"
+MANTLE = "0x31d543e7be1da6efdc2206ef7822879045b9f481"
+LINEA = "0xd19d4b5d358258f05d7b411e21a1460d11b0876f"
+SCROLL = "0xa13baf47339d63b743e7da8741db5456dac1e556"
+safeguards = [
+    # Real: ZKsync Era turned its second proof system off on 22 Dec 2026, Katana turned optimistic mode on and off in
+    # February, and Linea set its limit to 10,000 ETH. The rest have not happened on mainnet.
+    ("zksync_era", ERA, "disabled_proof_systems_set", "0x9e1ae22c", f"0x{WORD}0", f"0x{WORD}2", "0x"),
+    ("katana", KATANA, "optimistic_mode_set", "0x26cf5e39", "", "", "0x"),
+    ("katana", KATANA, "optimistic_mode_set", "0x334fa04f", "", "", "0x"),
+    ("linea", LINEA, "withdrawal_limit_set", "0xbc3dc0cb", "0x" + "0" * 24 + "89" * 20, "",
+     f"0x{10_000 * 10**18:064x}{WORD}0{WORD}0"),
+    ("mantle", MANTLE, "optimistic_mode_set", "0x1f5c872f", f"0x{WORD}1", "", f"0x{43200:064x}"),
+    ("mantle", MANTLE, "finalization_period_seconds_set", "0x0f2c4300", "", "", f"0x{43200:064x}{60:064x}"),
+    ("scroll", SCROLL, "enforced_batch_mode_set", "0xd6756219", "", "", f"0x{WORD}1{WORD}7"),
+]
+events = dict(re.findall(r"\('(0x\w{8})(\w{56})', '\w+', 'safeguard'", Path("models/transformations/int_bridge_contract_change.sql").read_text()))
+for i, (chain, address, event, topic0, topic1, topic2, data) in enumerate(safeguards):
+    print("INSERT INTO int_bridge_contract_change (updated_date_time, block_number, block_date_time, transaction_index,"
+          " transaction_hash, log_index, chain, role, address, event_name, change_type, topic0, topic1, topic2, data) VALUES"
+          f" (now(), 26690000, '2026-12-23 02:00:00', 1, '{TX}', {100 + i}, '{chain}', 'rollup', '{address}', '{event}',"
+          f" 'safeguard', '{topic0}{events[topic0]}', '{topic1}', '{topic2}', '{data}');")
+
+DERIVE = "0xd330145c17fb6ef2a21acf1275ce683a305f58bb"
+PROVERS = ("0x" + "a1" * 20, "0x" + "a2" * 20, "0x" + "a3" * 20)
+# Mantle approved one proposer and removed another in December, and Derive's event only adds.
+for i, (address, prover, data) in enumerate(((MANTLE, PROVERS[0], f"0x{WORD}1"), (MANTLE, PROVERS[1], f"0x{WORD}0"), (DERIVE, PROVERS[2], "0x"))):
+    print("INSERT INTO int_bridge_contract_change (updated_date_time, block_number, block_date_time, transaction_index,"
+          " transaction_hash, log_index, chain, role, address, event_name, change_type, new_address, data) VALUES"
+          f" (now(), 26690000, '2026-12-23 02:00:00', 1, '{TX}', {200 + i}, 'mantle', 'rollup', '{address}', 'prover_set',"
+          f" 'role', '{prover}', '{data}');")
+
 for task_start in (1800000000, 1800000600):
     for statement in render("fct_bridge_contract_change", task_start):
         print(statement + ";")
     if task_start == 1800000000:
-        print("SELECT throwIf(count() != 23, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
+        print("SELECT throwIf(count() != 33, 'fct_bridge_contract_change: first run wrote every change') FROM fct_bridge_contract_change FINAL;")
         print("DELETE FROM int_lighter_contract_change WHERE change = 'desert_mode';")
 print(next(s for s in render("fct_bridge_contract_change", 1800000000) if s.lstrip().startswith("DELETE")) + ";")
 
 checks = {
     "the second run replaced the first and dropped the change its source no longer has": (
-        "count() = 22 AND min(updated_date_time) = toDateTime(1800000600) AND countIf(event_name = 'desert_mode') = 0"
+        "count() = 32 AND min(updated_date_time) = toDateTime(1800000600) AND countIf(event_name = 'desert_mode') = 0"
     ),
     "Robinhood validators are permissions, one row per validator": (
         "countIf(chain = 'robinhood_chain' AND event_name = 'validators_set' AND change_type = 'permission' "
@@ -206,6 +239,23 @@ checks = {
         "AND new_value = 'confirmations=default required=none optional=default threshold=0') = 1 "
         f"AND countIf(change_type = 'dvn_config' AND subject = '{APP}@30102' "
         "AND new_value = 'confirmations=none required=default optional=none threshold=0') = 1"
+    ),
+    "a proof system turned off, and optimistic mode turned on and off, keep their values": (
+        f"countIf(address = '{ERA}' AND change_type = 'safeguard' AND previous_value = '0' AND new_value = '2') = 1 "
+        f"AND countIf(address = '{KATANA}' AND event_name = 'optimistic_mode_set' AND new_value = 'true') = 1 "
+        f"AND countIf(address = '{KATANA}' AND event_name = 'optimistic_mode_set' AND new_value = 'false') = 1 "
+        f"AND countIf(address = '{MANTLE}' AND event_name = 'optimistic_mode_set' AND new_value = 'true') = 1 "
+        f"AND countIf(address = '{SCROLL}' AND event_name = 'enforced_batch_mode_set' AND new_value = 'true') = 1"
+    ),
+    "a prover keeps whether it was added or removed": (
+        " AND ".join(
+            f"countIf(event_name = 'prover_set' AND change_type = 'permission' AND subject = '{p}' AND new_value = '{v}') = 1"
+            for p, v in zip(PROVERS, ("true", "false", "true"))
+        )
+    ),
+    "a delay and a limit read as numbers": (
+        f"countIf(address = '{MANTLE}' AND previous_value = '43200' AND new_value = '60') = 1 "
+        f"AND countIf(address = '{LINEA}' AND new_value = '10000000000000000000000') = 1"
     ),
     "an executor setting is config, not DVN config": "countIf(event_name = 'executor_config_set' AND change_type = 'config') = 1",
 }
