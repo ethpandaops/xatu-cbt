@@ -2,7 +2,8 @@
 """Reads L2ToL1MessagePasser.sentMessages on each OP Stack chain for the withdrawals proven on L1.
 
 A chain's endpoints come from its variable in CHAINS (comma separated, primary first); a chain without one is skipped.
-`--dry-run CHAIN HASH...` reads the given hashes on one chain and prints the rows without ClickHouse.
+A withdrawal is sent before it is proven, so "not sent" only counts from an endpoint whose finalized block is newer than
+the first proof. `--dry-run CHAIN HASH...` reads the given hashes on one chain and prints the rows without ClickHouse.
 """
 
 import base64
@@ -72,6 +73,7 @@ class Endpoint:
         self.blocked_until = 0.0
         self.backoff = BACKOFF_START_SECONDS
         self.finalized_block = None
+        self.finalized_at = None
 
     def call(self, method, params):
         wait = Endpoint.last_call + Endpoint.interval - time.monotonic()
@@ -113,6 +115,7 @@ class Endpoint:
             if not isinstance(chain_id, str) or int(chain_id, 16) != self.chain_id:
                 raise RpcError(f"chain ID {str(chain_id)[:20]}, not {self.chain_id}")
             block = self.call("eth_getBlockByNumber", ["finalized", False])
+            self.finalized_at = int(block["timestamp"], 16)
             self.finalized_block = int(block["number"], 16)
         data = SENT_MESSAGES_SELECTOR + withdrawal_hash[2:]
         result = self.call("eth_call", [{"to": MESSAGE_PASSER, "data": data}, "finalized"])
@@ -144,9 +147,9 @@ def endpoints_from_env(chain):
     return list(endpoints.values())
 
 
-def read(endpoints, withdrawal_hash):
-    """Returns (sent, endpoints that answered, error): True from any endpoint, False once two endpoints agree,
-    None otherwise. Returns None instead when every endpoint is backing off, so the run stops."""
+def read(endpoints, withdrawal_hash, proven_at):
+    """Returns (sent, endpoints that answered, error): True from any endpoint, False once two endpoints past proven_at
+    agree, None otherwise. Returns None instead when every endpoint is backing off, so the run stops."""
     now = time.monotonic()
     ordered = sorted(endpoints, key=lambda ep: ep.blocked_until > now)
     if all(ep.blocked_until - now > MAX_WAIT_SECONDS for ep in ordered):
@@ -173,6 +176,9 @@ def read(endpoints, withdrawal_hash):
         ep.answered()
         if sent:
             return True, [ep], ""
+        if ep.finalized_at <= proven_at:
+            errors.append(f"{ep.host}: finalized block {ep.finalized_block} is older than the proof")
+            continue
         not_sent.append(ep)
         if len(not_sent) == 2:
             return False, not_sent, ""
@@ -211,15 +217,19 @@ def clickhouse(url, query, data=None):
     return urllib.request.urlopen(req, timeout=300).read().decode()
 
 
-def pending_hashes(url, database, table, chain):
-    """Proven hashes without a true answer that were never read, or were last read over an hour ago and have no
-    answer or a false answer within 14 days of their last proof. Newest proofs first."""
+def pending_withdrawals(url, database, table, chain):
+    """(hash, first proof time) of proven withdrawals without a true answer that were never read, or were last read
+    over an hour ago and have no answer or a false answer within 14 days of their last proof. Newest proofs first."""
     out = clickhouse(
         url,
         f"""
-        SELECT p.withdrawal_hash
+        SELECT p.withdrawal_hash, toUnixTimestamp(p.first_proven_at)
         FROM (
-            SELECT withdrawal_hash, max(block_number) AS last_proof_block, max(block_date_time) AS last_proven_at
+            SELECT
+                withdrawal_hash,
+                min(block_date_time) AS first_proven_at,
+                max(block_number) AS last_proof_block,
+                max(block_date_time) AS last_proven_at
             FROM `{database}`.int_op_withdrawal_proof FINAL
             WHERE portal = '{chain.portal}'
             GROUP BY withdrawal_hash
@@ -247,21 +257,21 @@ def pending_hashes(url, database, table, chain):
         FORMAT JSONCompact
         """,
     )
-    return [r[0] for r in json.loads(out).get("data", [])] if out.strip() else []
+    return json.loads(out).get("data", []) if out.strip() else []
 
 
-def check_chain(chain, endpoints, hashes, insert, task_start, deadline):
-    """Reads one chain's hashes until the deadline. Returns False when hashes were tried and no endpoint answered."""
-    print(f"{chain.name}: reading {len(hashes)} withdrawal hashes from {', '.join(ep.host for ep in endpoints)}")
+def check_chain(chain, endpoints, withdrawals, insert, task_start, deadline):
+    """Reads one chain's withdrawals until the deadline. Returns False when some were tried and no endpoint answered."""
+    print(f"{chain.name}: reading {len(withdrawals)} withdrawal hashes from {', '.join(ep.host for ep in endpoints)}")
     if len(endpoints) < 2:
         print(f"Only one host in {chain.rpc_urls_env}, so no false answer can be confirmed")
     pending, counts, tried = [], {True: 0, False: 0, None: 0}, False
-    for withdrawal_hash in hashes:
+    for withdrawal_hash, proven_at in withdrawals:
         if time.monotonic() > deadline:
             print("Out of time; the rest wait for the next run")
             break
         tried = True
-        answer = read(endpoints, withdrawal_hash)
+        answer = read(endpoints, withdrawal_hash, proven_at)
         if answer is None:
             print("Every endpoint is backing off; stopping until the next run")
             break
@@ -294,12 +304,16 @@ def main():
             for r in rows:
                 print(json.dumps(r))
 
-        hashes = [a.lower() for a in args[1:]]
-        return 0 if check_chain(chain, endpoints, hashes, show, task_start, time.monotonic() + RUN_SECONDS) else 1
+        withdrawals = [(a.lower(), 0) for a in args[1:]]
+        return 0 if check_chain(chain, endpoints, withdrawals, show, task_start, time.monotonic() + RUN_SECONDS) else 1
 
-    configured = [(chain, endpoints) for chain in CHAINS if (endpoints := endpoints_from_env(chain))]
+    configured = []
+    for chain in CHAINS:
+        if endpoints := endpoints_from_env(chain):
+            configured.append((chain, endpoints))
+        else:
+            print(f"{chain.name}: skipped, {chain.rpc_urls_env} has no endpoint")
     if not configured:
-        print(f"Skipping: none of {', '.join(c.rpc_urls_env for c in CHAINS)} is set")
         return 0
 
     url, database, table = os.environ["CLICKHOUSE_URL"], os.environ["SELF_DATABASE"], os.environ["SELF_TABLE"]
@@ -314,7 +328,7 @@ def main():
         # Each chain gets an equal share of the run, plus what the chains before it left.
         deadline = start + RUN_SECONDS * position / len(configured)
         Endpoint.interval = CALL_INTERVAL_SECONDS
-        if not check_chain(chain, endpoints, pending_hashes(url, database, table, chain), insert, task_start, deadline):
+        if not check_chain(chain, endpoints, pending_withdrawals(url, database, table, chain), insert, task_start, deadline):
             silent.append(chain.name)
     if silent:
         print(f"ERROR: no endpoint answered for {', '.join(silent)}", file=sys.stderr)
