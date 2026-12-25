@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// One row per read of OP Stack L2ToL1MessagePasser.sentMessages for a withdrawal proven on L1. A true answer is final, false and NULL answers are read again on later runs.
+// One row per read of whether an L2 sent a withdrawal proven, or on Scroll paid, on L1. A true answer is final, false and NULL answers are read again on later runs.
 type IntOpWithdrawalCheck struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -29,13 +29,13 @@ type IntOpWithdrawalCheck struct {
 
 	// Timestamp when the record was last updated
 	UpdatedDateTime uint32 `protobuf:"varint,11,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// OP Stack chain whose L2ToL1MessagePasser was read, such as op_mainnet
+	// Chain that was asked: an OP Stack chain such as op_mainnet, or scroll
 	Chain string `protobuf:"bytes,12,opt,name=chain,proto3" json:"chain,omitempty"`
-	// Withdrawal hash proven on L1, lowercase 0x-prefixed
+	// Withdrawal hash proven on L1, or the hash of a Scroll message relayed on L1, lowercase 0x-prefixed
 	WithdrawalHash string `protobuf:"bytes,13,opt,name=withdrawal_hash,json=withdrawalHash,proto3" json:"withdrawal_hash,omitempty"`
 	// When the read ran
 	CheckedDateTime uint32 `protobuf:"varint,14,opt,name=checked_date_time,json=checkedDateTime,proto3" json:"checked_date_time,omitempty"`
-	// L2ToL1MessagePasser.sentMessages(withdrawal_hash) at the L2 finalized block: true when sent, false when two endpoints on different hosts both returned false, NULL when no answer was confirmed
+	// Whether the L2 sent it, at the L2 finalized block: L2ToL1MessagePasser.sentMessages, or on Scroll a non-zero L2ScrollMessenger.messageSendTimestamp. True when sent, false when two endpoints on different hosts both said no, NULL when no answer was confirmed
 	Sent *wrapperspb.BoolValue `protobuf:"bytes,15,opt,name=sent,proto3" json:"sent,omitempty"`
 	// Host of each endpoint whose answer is recorded, comma separated, empty when sent is NULL
 	RpcEndpoint string `protobuf:"bytes,16,opt,name=rpc_endpoint,json=rpcEndpoint,proto3" json:"rpc_endpoint,omitempty"`
@@ -139,15 +139,15 @@ type ListIntOpWithdrawalCheckRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Filter by chain - OP Stack chain whose L2ToL1MessagePasser was read, such as op_mainnet (PRIMARY KEY - required)
+	// Filter by chain - Chain that was asked: an OP Stack chain such as op_mainnet, or scroll (PRIMARY KEY - required)
 	Chain *StringFilter `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
-	// Filter by withdrawal_hash - Withdrawal hash proven on L1, lowercase 0x-prefixed (ORDER BY column 2 - optional)
+	// Filter by withdrawal_hash - Withdrawal hash proven on L1, or the hash of a Scroll message relayed on L1, lowercase 0x-prefixed (ORDER BY column 2 - optional)
 	WithdrawalHash *StringFilter `protobuf:"bytes,2,opt,name=withdrawal_hash,json=withdrawalHash,proto3" json:"withdrawal_hash,omitempty"`
 	// Filter by checked_date_time - When the read ran (ORDER BY column 3 - optional)
 	CheckedDateTime *UInt32Filter `protobuf:"bytes,3,opt,name=checked_date_time,json=checkedDateTime,proto3" json:"checked_date_time,omitempty"`
 	// Filter by updated_date_time - Timestamp when the record was last updated (optional)
 	UpdatedDateTime *UInt32Filter `protobuf:"bytes,4,opt,name=updated_date_time,json=updatedDateTime,proto3" json:"updated_date_time,omitempty"`
-	// Filter by sent - L2ToL1MessagePasser.sentMessages(withdrawal_hash) at the L2 finalized block: true when sent, false when two endpoints on different hosts both returned false, NULL when no answer was confirmed (optional)
+	// Filter by sent - Whether the L2 sent it, at the L2 finalized block: L2ToL1MessagePasser.sentMessages, or on Scroll a non-zero L2ScrollMessenger.messageSendTimestamp. True when sent, false when two endpoints on different hosts both said no, NULL when no answer was confirmed (optional)
 	Sent *NullableBoolFilter `protobuf:"bytes,5,opt,name=sent,proto3" json:"sent,omitempty"`
 	// Filter by rpc_endpoint - Host of each endpoint whose answer is recorded, comma separated, empty when sent is NULL (optional)
 	RpcEndpoint *StringFilter `protobuf:"bytes,6,opt,name=rpc_endpoint,json=rpcEndpoint,proto3" json:"rpc_endpoint,omitempty"`
@@ -342,7 +342,7 @@ type GetIntOpWithdrawalCheckRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// OP Stack chain whose L2ToL1MessagePasser was read, such as op_mainnet
+	// Chain that was asked: an OP Stack chain such as op_mainnet, or scroll
 	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"` // Primary key (required)
 }
 

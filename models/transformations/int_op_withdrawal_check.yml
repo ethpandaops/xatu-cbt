@@ -8,3 +8,4 @@ tags:
 exec: "python3 ${MODELS_SCRIPTS_PATH:-/models/scripts}/int_op_withdrawal_check.py"
 dependencies:
   - "{{transformation}}.int_op_withdrawal_proof"
+  - "{{transformation}}.int_scroll_message_relay"

@@ -7,17 +7,17 @@ import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/ethpandaops/xatu-cbt/pkg/proto/clickhouse";
 
-// One row per read of OP Stack L2ToL1MessagePasser.sentMessages for a withdrawal proven on L1. A true answer is final, false and NULL answers are read again on later runs.
+// One row per read of whether an L2 sent a withdrawal proven, or on Scroll paid, on L1. A true answer is final, false and NULL answers are read again on later runs.
 message IntOpWithdrawalCheck {
   // Timestamp when the record was last updated
   uint32 updated_date_time = 11;
-  // OP Stack chain whose L2ToL1MessagePasser was read, such as op_mainnet
+  // Chain that was asked: an OP Stack chain such as op_mainnet, or scroll
   string chain = 12;
-  // Withdrawal hash proven on L1, lowercase 0x-prefixed
+  // Withdrawal hash proven on L1, or the hash of a Scroll message relayed on L1, lowercase 0x-prefixed
   string withdrawal_hash = 13;
   // When the read ran
   uint32 checked_date_time = 14;
-  // L2ToL1MessagePasser.sentMessages(withdrawal_hash) at the L2 finalized block: true when sent, false when two endpoints on different hosts both returned false, NULL when no answer was confirmed
+  // Whether the L2 sent it, at the L2 finalized block: L2ToL1MessagePasser.sentMessages, or on Scroll a non-zero L2ScrollMessenger.messageSendTimestamp. True when sent, false when two endpoints on different hosts both said no, NULL when no answer was confirmed
   google.protobuf.BoolValue sent = 15;
   // Host of each endpoint whose answer is recorded, comma separated, empty when sent is NULL
   string rpc_endpoint = 16;
@@ -29,10 +29,10 @@ message IntOpWithdrawalCheck {
 
 // Request for listing int_op_withdrawal_check records
 message ListIntOpWithdrawalCheckRequest {
-  // Filter by chain - OP Stack chain whose L2ToL1MessagePasser was read, such as op_mainnet (PRIMARY KEY - required)
+  // Filter by chain - Chain that was asked: an OP Stack chain such as op_mainnet, or scroll (PRIMARY KEY - required)
   StringFilter chain = 1;
 
-  // Filter by withdrawal_hash - Withdrawal hash proven on L1, lowercase 0x-prefixed (ORDER BY column 2 - optional)
+  // Filter by withdrawal_hash - Withdrawal hash proven on L1, or the hash of a Scroll message relayed on L1, lowercase 0x-prefixed (ORDER BY column 2 - optional)
   StringFilter withdrawal_hash = 2;
 
   // Filter by checked_date_time - When the read ran (ORDER BY column 3 - optional)
@@ -40,7 +40,7 @@ message ListIntOpWithdrawalCheckRequest {
 
   // Filter by updated_date_time - Timestamp when the record was last updated (optional)
   UInt32Filter updated_date_time = 4;
-  // Filter by sent - L2ToL1MessagePasser.sentMessages(withdrawal_hash) at the L2 finalized block: true when sent, false when two endpoints on different hosts both returned false, NULL when no answer was confirmed (optional)
+  // Filter by sent - Whether the L2 sent it, at the L2 finalized block: L2ToL1MessagePasser.sentMessages, or on Scroll a non-zero L2ScrollMessenger.messageSendTimestamp. True when sent, false when two endpoints on different hosts both said no, NULL when no answer was confirmed (optional)
   NullableBoolFilter sent = 5;
   // Filter by rpc_endpoint - Host of each endpoint whose answer is recorded, comma separated, empty when sent is NULL (optional)
   StringFilter rpc_endpoint = 6;
@@ -73,7 +73,7 @@ message ListIntOpWithdrawalCheckResponse {
 
 // Request for getting a single int_op_withdrawal_check record by primary key
 message GetIntOpWithdrawalCheckRequest {
-  // OP Stack chain whose L2ToL1MessagePasser was read, such as op_mainnet
+  // Chain that was asked: an OP Stack chain such as op_mainnet, or scroll
   string chain = 1; // Primary key (required)
 }
 
@@ -84,7 +84,7 @@ message GetIntOpWithdrawalCheckResponse {
 
 // Query int_op_withdrawal_check data
 service IntOpWithdrawalCheckService {
-  // List records | One row per read of OP Stack L2ToL1MessagePasser.sentMessages for a withdrawal proven on L1. A true answer is final, false and NULL answers are read again on later runs.
+  // List records | One row per read of whether an L2 sent a withdrawal proven, or on Scroll paid, on L1. A true answer is final, false and NULL answers are read again on later runs.
   rpc List(ListIntOpWithdrawalCheckRequest) returns (ListIntOpWithdrawalCheckResponse);
   // Get record | Retrieve a single record by primary key
   rpc Get(GetIntOpWithdrawalCheckRequest) returns (GetIntOpWithdrawalCheckResponse);
