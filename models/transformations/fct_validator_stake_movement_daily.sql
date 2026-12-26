@@ -38,6 +38,28 @@ dependencies:
 -- are written after it. History starts 14 weeks before Electra on mainnet, when
 -- validators could first hold more than 32 ETH, so a quarter of activations is there
 -- from the start.
+-- CBT only checks that dependencies cover the interval, and what is written is not revisited.
+-- Validators would count as activated on the first day there is, so this fails the task, and CBT
+-- retries it, until no day from 15 before is missing. The first validators have a balance every
+-- day, and withdrawals make events every day.
+WITH
+    greatest(toDate(fromUnixTimestamp({{ .bounds.start }})) - 15, toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }}))) AS first_day,
+    toDate(fromUnixTimestamp({{ .bounds.end }})) AS last_day
+SELECT throwIf(
+    (
+        SELECT uniqExact(day_start_date)
+        FROM {{ index .dep "{{transformation}}" "fct_validator_balance_daily" "helpers" "from" }}
+        WHERE validator_index < 100
+          AND day_start_date BETWEEN first_day AND last_day
+    ) < dateDiff('day', first_day, last_day) + 1
+    OR (
+        SELECT uniqExact(toDate(slot_start_date_time))
+        FROM {{ index .dep "{{transformation}}" "fct_validator_event" "helpers" "from" }}
+        WHERE slot_start_date_time >= toDateTime(first_day)
+          AND slot_start_date_time < toDateTime(last_day + 1)
+    ) < dateDiff('day', first_day, last_day) + 1,
+    'balances or events miss a day from 15 days before the interval'
+);
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
     days AS (

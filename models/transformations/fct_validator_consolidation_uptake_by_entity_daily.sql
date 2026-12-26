@@ -48,6 +48,31 @@ SELECT throwIf(
     (SELECT count() FROM `{{ .self.database }}`.`dim_validator` WHERE epoch_start_date_time >= fromUnixTimestamp({{ .bounds.end }})) = 0,
     'dim_validator has not reached the end of the interval'
 );
+-- CBT only checks that dependencies cover the interval, and what is written is not revisited.
+-- The 28 days end after the interval, requests still in the queue can be as old as Electra, and
+-- credential changes matter up to the state in dim_validator. So this fails the task, and CBT
+-- retries it, until no day of those is missing. The first validators have a balance every day, and
+-- withdrawals make events every day.
+WITH
+    toDate(fromUnixTimestamp({{ .bounds.start }})) AS first_day,
+    toDate(fromUnixTimestamp({{ .bounds.end }})) + 28 AS last_day,
+    greatest(toDate('2025-05-07'), toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }}))) AS first_event_day,
+    greatest(last_day, (SELECT toDate(max(epoch_start_date_time)) FROM `{{ .self.database }}`.`dim_validator`)) AS last_event_day
+SELECT throwIf(
+    (
+        SELECT uniqExact(day_start_date)
+        FROM {{ index .dep "{{transformation}}" "fct_validator_balance_daily" "helpers" "from" }}
+        WHERE validator_index < 100
+          AND day_start_date BETWEEN first_day AND last_day
+    ) < dateDiff('day', first_day, last_day) + 1
+    OR (
+        SELECT uniqExact(toDate(slot_start_date_time))
+        FROM {{ index .dep "{{transformation}}" "fct_validator_event" "helpers" "from" }}
+        WHERE slot_start_date_time >= toDateTime(first_event_day)
+          AND slot_start_date_time < toDateTime(last_event_day + 1)
+    ) < dateDiff('day', first_event_day, last_event_day) + 1,
+    'balances up to the end of the 28 days or events since Electra miss a day'
+);
 {{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
 -- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
 SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');

@@ -157,10 +157,42 @@ insert("fct_validator_balance_daily", BALANCES,
        [(1, START // DAY + day, i, 0 if status(i, day) == "withdrawal_done" else eth * ETH, status(i, day))
         for day in range(-20, 36) for i, (_, eth, _, _) in validators.items()])
 
-# The guard's condition as a value, since the client exits with 0 when an expected error doesn't come
-for end, held in ((START + 9 * DAY, 0), (START + 9 * DAY + 1, 1)):
-    guard = re.search(r"throwIf\(\s*(.*),\s*'", statements(UPTAKE, 1000, START, end)[0], re.S)[1]
-    expect(f"SELECT {guard}", held, "A run past the latest epoch of dim_validator must be held, and no other")
+# One validator that is never active and only has withdrawals, on every day the models may look at
+electra = 1_746_576_000  # 7 May 2025
+covered = (START + 37 * DAY - electra) // DAY + 1
+print(f"INSERT INTO fct_validator_balance_daily ({BALANCES}) SELECT 1, toDate({electra}) + number, 99, 0, 'pending_initialized' "
+      f"FROM numbers({covered});")
+print("INSERT INTO fct_validator_event (slot, slot_start_date_time, epoch_start_date_time, validator_index, event_type) "
+      f"SELECT 0, {electra} + number * {DAY}, {electra} + number * {DAY}, 99, 'withdrawal_partial' FROM numbers({covered});")
+
+
+def held(model, position, start, end, lost=None, genesis=GENESIS):
+    """A guard's condition as a value, since the client exits with 0 when an expected error doesn't come"""
+    guard = re.sub(r"--[^\n]*\n", "", statements(model, 1000, start, end)[position])
+    guard = re.sub(r"throwIf\((.*),\s*'[^']*'\s*\);", r"(\1)", guard, flags=re.S)
+    guard = guard.replace(str(GENESIS), str(genesis))
+    if lost:
+        name, column, day = lost
+        guard = guard.replace(f"FROM {name}", f"FROM (SELECT * FROM {name} WHERE toDate({column}) != toDate({day}))")
+    return guard
+
+
+for end, value in ((START + 9 * DAY, 0), (START + 9 * DAY + 1, 1)):
+    expect(held(UPTAKE, 0, START, end), value, "A run past the latest epoch of dim_validator must be held, and no other")
+for end, value in ((START + 9 * DAY, 0), (START + 10 * DAY, 1)):
+    expect(held(UPTAKE, 1, START, end), value, "A run whose 28 days are not there yet must be held, and no other")
+late = held(UPTAKE, 1, START - 40 * DAY, START - 40 * DAY + 60, ("fct_validator_event", "slot_start_date_time", START + 9 * DAY))
+expect(late, 1, "Credential changes up to the state in dim_validator must be there")
+for name, column in (("fct_validator_balance_daily", "day_start_date"), ("fct_validator_event", "slot_start_date_time")):
+    before = int(name == "fct_validator_event")  # only events matter from before the interval
+    for day, value in ((electra, before), (START - DAY, before), (START, 1), (START + 28 * DAY, 1), (START + 29 * DAY, 0)):
+        expect(held(UPTAKE, 1, START + 60, START + 120, (name, column, day)), value, "Every day read, up to the end of the 28 days, must be there")
+    for day, value in ((START - 16 * DAY, 0), (START - 15 * DAY, 1), (START, 1), (START + DAY, 1), (START + 2 * DAY, 0)):
+        expect(held(MOVEMENT, 0, START + 60, START + DAY + 60, (name, column, day)), value, "Every day from 15 before must be there")
+    for model, position, value in ((UPTAKE, 1, before), (MOVEMENT, 0, 1)):
+        for day, waits in ((START - 6 * DAY, 0), (START - 5 * DAY, value)):
+            expect(held(model, position, START + 60, START + 120, (name, column, day), START - 5 * DAY), waits,
+                   "Days before genesis must not be waited for")
 rows = (f"SELECT (consolidatable_effective_balance / {ETH}, queued_effective_balance / {ETH}, requested_effective_balance_next_28d / {ETH}) "
         f"FROM {UPTAKE} FINAL WHERE day_start_date = {date('%d')} AND organisation = '%s' AND operator_organisation = '%s'")
 for bounds, task in (((START + 3600, START + 7200), 1000), ((START + 3600, START + 4 * DAY), 2000)):
