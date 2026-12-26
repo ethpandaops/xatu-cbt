@@ -38,12 +38,14 @@ dependencies:
 -- are written after it. History starts 14 weeks before Electra on mainnet, when
 -- validators could first hold more than 32 ETH, so a quarter of activations is there
 -- from the start.
+--
 -- CBT only checks that dependencies cover the interval, and what is written is not revisited.
 -- Validators would count as activated on the first day there is, so this fails the task, and CBT
--- retries it, until no day from 15 before is missing. The first validators have a balance every
--- day, and withdrawals make events every day.
+-- retries it, until no day from 15 before is missing, or from the day before for events. The first
+-- validators have a balance every day, and withdrawals make events every day.
 WITH
     greatest(toDate(fromUnixTimestamp({{ .bounds.start }})) - 15, toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }}))) AS first_day,
+    greatest(toDate(fromUnixTimestamp({{ .bounds.start }})) - 1, toDate(fromUnixTimestamp({{ .env.GENESIS_TIMESTAMP }}))) AS first_event_day,
     toDate(fromUnixTimestamp({{ .bounds.end }})) AS last_day
 SELECT throwIf(
     (
@@ -55,10 +57,10 @@ SELECT throwIf(
     OR (
         SELECT uniqExact(toDate(slot_start_date_time))
         FROM {{ index .dep "{{transformation}}" "fct_validator_event" "helpers" "from" }}
-        WHERE slot_start_date_time >= toDateTime(first_day)
+        WHERE slot_start_date_time >= toDateTime(first_event_day)
           AND slot_start_date_time < toDateTime(last_day + 1)
-    ) < dateDiff('day', first_day, last_day) + 1,
-    'balances or events miss a day from 15 days before the interval'
+    ) < dateDiff('day', first_event_day, last_day) + 1,
+    'balances from 15 days before the interval or events from the day before miss a day'
 );
 INSERT INTO `{{ .self.database }}`.`{{ .self.table }}`
 WITH
