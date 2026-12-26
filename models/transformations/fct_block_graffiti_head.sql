@@ -15,15 +15,19 @@ tags:
   - head
 dependencies:
   - "{{transformation}}.fct_block_head"
-  - "{{transformation}}.dim_node"
+  - "{{transformation}}.dim_validator_attribution"
   # The sentry graffiti covers the newest blocks, the cannon graffiti the older ones written before sentries recorded
   # it. Either is enough, and the head bounds the range.
   - - "{{external}}.beacon_api_eth_v2_beacon_block"
     - "{{external}}.canonical_beacon_block_graffiti"
 ---
+{{ if eq .env.NETWORK (or .env.STAKALYTICS_NETWORK "mainnet") }}
+-- On the Stakalytics network, fail until dim_validator_attribution has run, so a fresh deployment retries instead of storing unknown.
+SELECT throwIf((SELECT count() FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }}) = 0, 'dim_validator_attribution is empty');
+{{ end }}
 -- Graffiti and the proposer clients parsed from it for every block of the unfinalized chain, so the newest slots have
 -- clients before fct_block_graffiti has them at finality. Blocks with no graffiti from either source get no row.
--- The parsing is fct_block_graffiti's, and the two must change together.
+-- The parsing and the attribution are fct_block_graffiti's, and the two must change together.
 INSERT INTO
   `{{ .self.database }}`.`{{ .self.table }}`
 WITH
@@ -101,7 +105,10 @@ SELECT
         'unknown'
     ) AS execution_client,
     if(el_index > 0, code_commits[el_index], '') AS execution_client_commit,
-    ifNull(node.source, '') AS entity
+    ifNull(va.organisation, '') AS organisation,
+    ifNull(va.allocator, '') AS allocator,
+    ifNull(va.operator_organisation, '') AS operator_organisation,
+    ifNull(va.operator, '') AS operator
 FROM (
     SELECT
         *,
@@ -165,9 +172,13 @@ FROM (
         FROM head_graffiti
     )
 ) AS parsed
--- Entity is the current dim_node mapping of the proposer, not a historical snapshot.
-LEFT JOIN (
-    SELECT validator_index, source
-    FROM {{ index .dep "{{transformation}}" "dim_node" "helpers" "from" }} FINAL
-) AS node ON parsed.proposer_index = node.validator_index
+-- The attribution is the proposer's as of the block's epoch.
+GLOBAL ASOF LEFT JOIN (
+    SELECT validator_index, from_epoch, nullIf(organisation, '') AS organisation, nullIf(allocator, '') AS allocator,
+        nullIf(operator_organisation, '') AS operator_organisation, nullIf(operator, '') AS operator
+    FROM {{ index .dep "{{transformation}}" "dim_validator_attribution" "helpers" "from" }} FINAL
+    WHERE validator_index GLOBAL IN (SELECT proposer_index FROM head_blocks)
+) AS va
+    ON parsed.proposer_index = va.validator_index
+    AND parsed.epoch >= va.from_epoch
 SETTINGS join_use_nulls = 1

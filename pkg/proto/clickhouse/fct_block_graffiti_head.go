@@ -467,6 +467,126 @@ func BuildListFctBlockGraffitiHeadQuery(req *ListFctBlockGraffitiHeadRequest, op
 		}
 	}
 
+	// Add filter for column: organisation
+	if req.Organisation != nil {
+		switch filter := req.Organisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: allocator
+	if req.Allocator != nil {
+		switch filter := req.Allocator.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("allocator", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("allocator", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("allocator", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("allocator", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("allocator", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("allocator", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("allocator", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("allocator", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("allocator", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator_organisation
+	if req.OperatorOrganisation != nil {
+		switch filter := req.OperatorOrganisation.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator_organisation", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator_organisation", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator_organisation", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator_organisation", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator_organisation", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator_organisation", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator_organisation", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator_organisation", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
+	// Add filter for column: operator
+	if req.Operator != nil {
+		switch filter := req.Operator.Filter.(type) {
+		case *StringFilter_Eq:
+			qb.AddCondition("operator", "=", filter.Eq)
+		case *StringFilter_Ne:
+			qb.AddCondition("operator", "!=", filter.Ne)
+		case *StringFilter_Contains:
+			qb.AddLikeCondition("operator", "%" + filter.Contains + "%")
+		case *StringFilter_StartsWith:
+			qb.AddLikeCondition("operator", filter.StartsWith + "%")
+		case *StringFilter_EndsWith:
+			qb.AddLikeCondition("operator", "%" + filter.EndsWith)
+		case *StringFilter_Like:
+			qb.AddLikeCondition("operator", filter.Like)
+		case *StringFilter_NotLike:
+			qb.AddNotLikeCondition("operator", filter.NotLike)
+		case *StringFilter_In:
+			if len(filter.In.Values) > 0 {
+				qb.AddInCondition("operator", StringSliceToInterface(filter.In.Values))
+			}
+		case *StringFilter_NotIn:
+			if len(filter.NotIn.Values) > 0 {
+				qb.AddNotInCondition("operator", StringSliceToInterface(filter.NotIn.Values))
+			}
+		default:
+			// Unsupported filter type
+		}
+	}
+
 	// Add filter for column: entity
 	if req.Entity != nil {
 		switch filter := req.Entity.Filter.(type) {
@@ -522,7 +642,7 @@ func BuildListFctBlockGraffitiHeadQuery(req *ListFctBlockGraffitiHeadRequest, op
 	// Handle custom ordering if provided
 	var orderByClause string
 	if req.OrderBy != "" {
-		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "proposer_index", "graffiti_text", "graffiti_format", "consensus_client", "consensus_client_version", "consensus_client_commit", "execution_client", "execution_client_commit", "entity"}
+		validFields := []string{"updated_date_time", "slot", "slot_start_date_time", "epoch", "epoch_start_date_time", "block_root", "proposer_index", "graffiti_text", "graffiti_format", "consensus_client", "consensus_client_version", "consensus_client_commit", "execution_client", "execution_client_commit", "organisation", "allocator", "operator_organisation", "operator", "entity"}
 		orderFields, err := ParseOrderBy(req.OrderBy, validFields)
 		if err != nil {
 			return SQLQuery{}, fmt.Errorf("invalid order_by: %w", err)
@@ -534,7 +654,7 @@ func BuildListFctBlockGraffitiHeadQuery(req *ListFctBlockGraffitiHeadRequest, op
 	}
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "block_root", "proposer_index", "graffiti_text", "graffiti_format", "consensus_client", "consensus_client_version", "consensus_client_commit", "execution_client", "execution_client_commit", "entity"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "block_root", "proposer_index", "graffiti_text", "graffiti_format", "consensus_client", "consensus_client_version", "consensus_client_commit", "execution_client", "execution_client_commit", "organisation", "allocator", "operator_organisation", "operator", "entity"}
 
 	return BuildParameterizedQuery("fct_block_graffiti_head", columns, qb, orderByClause, limit, offset, options...)
 }
@@ -554,7 +674,7 @@ func BuildGetFctBlockGraffitiHeadQuery(req *GetFctBlockGraffitiHeadRequest, opti
 	orderByClause := " ORDER BY slot_start_date_time, block_root"
 
 	// Build column list
-	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "block_root", "proposer_index", "graffiti_text", "graffiti_format", "consensus_client", "consensus_client_version", "consensus_client_commit", "execution_client", "execution_client_commit", "entity"}
+	columns := []string{"toUnixTimestamp(`updated_date_time`) AS `updated_date_time`", "slot", "toUnixTimestamp(`slot_start_date_time`) AS `slot_start_date_time`", "epoch", "toUnixTimestamp(`epoch_start_date_time`) AS `epoch_start_date_time`", "block_root", "proposer_index", "graffiti_text", "graffiti_format", "consensus_client", "consensus_client_version", "consensus_client_commit", "execution_client", "execution_client_commit", "organisation", "allocator", "operator_organisation", "operator", "entity"}
 
 	// Return single record
 	return BuildParameterizedQuery("fct_block_graffiti_head", columns, qb, orderByClause, 1, 0, options...)
